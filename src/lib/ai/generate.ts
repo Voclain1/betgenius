@@ -14,7 +14,7 @@ import type { FixtureOdds } from "@/lib/odds";
 import { earlyMarketGuidance } from "@/lib/generation/earlyMarketGuidance";
 import { EARLY_FREE_GENERATION_INTENT } from "@/lib/ai/generationRisk";
 import { shortPriceSides, shortPriceBlock, shortPriceRetryBlock, isUnpayableDoubleChance } from "@/lib/shortPriceGuard";
-import { betterMarketBlock } from "@/lib/marketPricePolicy";
+import { betterMarketBlock, rankDrafts } from "@/lib/marketPricePolicy";
 import { automaticOddsFailure, automaticOddsRetryBlock, AutoOddsFloorError, type AutoOddsFailure } from "@/lib/autoOddsFloor";
 import { farAboveMarket, marketSanityRetryBlock, MarketSanityError } from "@/lib/marketSanity";
 import { recordGenerationFailure, resolveGenerationFailures } from "@/lib/generationFailures";
@@ -377,7 +377,9 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
     // pipeline treats as the primary.
     const ranked = Array.isArray(retry.output.predictions) ? retry.output.predictions : [];
     const usable = (p: Draft) => !unpayable(p) && !offMarket(p);
-    output = { ...retry.output, predictions: [...ranked.filter(usable), ...ranked.filter((p) => !usable(p))] };
+    // Usable picks in the order rankDrafts gives (price tier, then the strongest
+    // blend of the model's confidence and the bookmakers'), not the model's own order.
+    output = { ...retry.output, predictions: [...rankDrafts(priceOdds, ranked.filter(usable)).map((r) => r.draft), ...ranked.filter((p) => !usable(p))] };
     model = retry.model;
     const add = (x: number | null, y: number | null) => (x == null && y == null ? null : (x ?? 0) + (y ?? 0));
     usage = {

@@ -66,7 +66,7 @@ export async function POST(req: Request) {
   // approved, so this cannot be a single updateMany.
   const rows = await prisma.prediction.findMany({
     where: { id: { in: ids } },
-    include: { categories: true },
+    include: { categories: true, aiJob: { select: { prompt: true } } },
   });
 
   const publishing = action === "PUBLISH";
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
   const priceOdds = gated ? await oddsForRows(rows) : null;
   for (const row of rows) {
     try {
-      const priceProblem = priceOdds ? publishPriceProblem(row, priceOdds.get(row.id) ?? null) : null;
+      const priceProblem = priceOdds ? publishPriceProblem({ ...row, jobPrompt: row.aiJob?.prompt ?? null }, priceOdds.get(row.id) ?? null) : null;
       if (priceProblem) { results.push({ id: row.id, ok: false, error: `Not published: ${priceProblem}. Edit the pick to a market that pays, or archive it.` }); continue; }
       if (action === "MANAGE_CATEGORIES") {
         const current = row.categories.length ? row.categories.map((c) => c.category) : [row.category];
