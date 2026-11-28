@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { directedOptions } from "@/lib/directedMarkets";
 
 /**
  * "Request rewrite" control for a PENDING_REVIEW prediction — a toggle that
@@ -15,14 +16,23 @@ export function RewriteRequest({
   rewriteCount = 0,
   onDone,
   compact = false,
+  home = "Home",
+  away = "Away",
 }: {
   predictionId: string;
   rewriteCount?: number;
-  onDone?: (prediction: any) => void;
+  onDone?: (prediction: any, result?: any) => void;
   compact?: boolean;
+  /** Team names, so the market picker reads "Wolves to win" rather than "Home win". */
+  home?: string;
+  away?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [marketId, setMarketId] = useState("");
+  const options = directedOptions(home, away);
+  const chosen = options.find((o) => o.id === marketId) ?? null;
+  const groups = [...new Set(options.map((o) => o.group))];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,13 +43,14 @@ export function RewriteRequest({
       const res = await fetch(`/api/admin/predictions/${predictionId}/rewrite`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reviewerNote: note.trim() || undefined }),
+        body: JSON.stringify({ reviewerNote: note.trim() || undefined, ...(chosen ? { market: { marketType: chosen.marketType, selection: chosen.selection } } : {}) }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error?.message || j.error || "Rewrite failed");
       setNote("");
+      setMarketId("");
       setOpen(false);
-      onDone?.(j.prediction);
+      onDone?.(j.prediction, j);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -59,21 +70,33 @@ export function RewriteRequest({
   return (
     <div className="w-full space-y-2 rounded-md border border-brand-border bg-brand-bg p-3">
       <label className="block text-sm">
-        Direction for the rewrite <span className="text-gray-500">(optional)</span>
+        Write it as <span className="text-gray-500">(optional)</span>
+        <select value={marketId} onChange={(e) => setMarketId(e.target.value)}
+          className="mt-1 w-full rounded-md border border-brand-border bg-brand-card px-3 py-2 text-sm">
+          <option value="">Keep the current market (or the model&apos;s choice)</option>
+          {groups.map((g) => (
+            <optgroup key={g} label={g}>
+              {options.filter((o) => o.group === g).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm">
+        Direction <span className="text-gray-500">(optional)</span>
         <textarea
           rows={3}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={1000}
           autoFocus
-          placeholder='e.g. "focus more on the injury angle", "confidence feels too high given the h2h", "mention their away form specifically"'
+          placeholder='e.g. "focus on the injury angle", "keep it to three sentences", "lead with their away form"'
           className="mt-1 w-full rounded-md border border-brand-border bg-brand-card px-3 py-2 text-sm"
         />
       </label>
       <p className="text-xs text-gray-500">
-        Leave empty for a plain regenerate. Reuses the football data already fetched for this fixture — no new
-        API-Football requests — but <b>each rewrite runs a fresh analysis</b>. Iterate as many rounds as you need;
-        the previous draft is kept for audit.
+        Your market and direction are followed as an order. The football facts still have to come from the saved data,
+        and the confidence is what that data supports. Leave both empty for a plain fresh write. No new API-Football
+        requests; each rewrite is one model call, and the previous draft is kept for audit.
       </p>
       {error && <div className="text-sm text-red-400">{error}</div>}
       <div className="flex justify-end gap-2">
@@ -81,7 +104,7 @@ export function RewriteRequest({
           Cancel
         </button>
         <button className="btn btn-primary text-sm disabled:opacity-50" disabled={busy} onClick={submit}>
-          {busy ? "Rewriting…" : note.trim() ? "Rewrite with direction" : "Rewrite"}
+          {busy ? "Rewriting…" : chosen ? "Rewrite as this pick" : note.trim() ? "Rewrite with direction" : "Rewrite"}
         </button>
       </div>
     </div>

@@ -111,7 +111,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const parsed = Patch.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const { action, patch } = parsed.data;
-  const before = await prisma.prediction.findUnique({ where: { id: params.id }, include: { categories: true } });
+  const before = await prisma.prediction.findUnique({ where: { id: params.id }, include: { categories: true, aiJob: { select: { prompt: true } } } });
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const { correctionReason, leagueConfirmed, categories, marketType, selection, otherMarket, otherPick, ouLine, ouDirection, outcome, finalHomeScore, finalAwayScore, ...rest } =
@@ -268,7 +268,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     // save leaves it with, so changing the market and publishing in one go works.
     if (before.status !== "PUBLISHED") {
       const odds = (await oddsForRows([before])).get(before.id) ?? null;
-      const priceProblem = publishPriceProblem({ marketType: effectiveMarket.marketType, selection: effectiveMarket.selection, aiJobId: before.aiJobId }, odds);
+      const priceProblem = publishPriceProblem({ marketType: effectiveMarket.marketType, selection: effectiveMarket.selection, aiJobId: before.aiJobId, jobPrompt: before.aiJob?.prompt ?? null }, odds);
       if (priceProblem) return NextResponse.json({ error: `Not published: ${priceProblem}. Edit the pick to a market that pays, or archive it.` }, { status: 409 });
     }
   }

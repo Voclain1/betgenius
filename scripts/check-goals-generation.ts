@@ -125,7 +125,7 @@ check("closing instruction allows only 1.5 / 2.5 OVER, or nothing", /\{"line": 1
 const analysis = read("src/lib/ai/analysis.ts");
 check("the constraint is added only for goalsOnly (and never beside a handicap line)", /const goalsBlock = input\.goalsOnly && !hc \? goalsMarketBlock\(\) : input\.lowerRisk && !hc \? lowerRiskPickBlock\(input\.lowerRisk\.avoidPicks\) : "";/.test(analysis));
 check("...and the paid pass's lower-risk block only for that pass, so ordinary prompts are unchanged", /\.\.\.\(input\.intent === "VIP_PREMIUM" \? \{ lowerRisk: \{ avoidPicks: input\.avoidPicks \?\? \[\] \} \} : \{\}\)/.test(read("src/lib/ai/generate.ts")));
-check("ordinary generation keeps its instruction and its prompt layout", /: `Return JSON only\. marketType must be one of: \$\{AUTO_MARKET_TYPES\.join\(", "\)\}\.`;/.test(analysis) && /\$\{handicapBlock\}\$\{goalsBlock\}\$\{!hc && !input\.goalsOnly \? \(input\.shortPriceBlock \?\? ""\) : ""\}\r?\n\$\{marketInstruction\}`;/.test(analysis));
+check("ordinary generation keeps its instruction and its prompt layout", /: `Return JSON only\. marketType must be one of: \$\{AUTO_MARKET_TYPES\.join\(", "\)\}\.`;/.test(analysis) && /\$\{handicapBlock\}\$\{goalsBlock\}\$\{!hc && !input\.goalsOnly \? \(input\.shortPriceBlock \?\? ""\) : ""\}\r?\n\$\{marketInstruction\}\$\{directiveBlock\}`;/.test(analysis) && /const directiveBlock = directive \? mandatoryDirectionBlock/.test(analysis));
 check("the shared base prompt is untouched (still its original O/U example)", /"OVER_UNDER"     -> selection: \{ "line": number, "direction": "OVER" \| "UNDER" \}   \/\/ e\.g\. line 2\.5/.test(read("src/lib/ai/analysis.ts")));
 
 // ── 3. Persistence ─────────────────────────────────────────────────────────

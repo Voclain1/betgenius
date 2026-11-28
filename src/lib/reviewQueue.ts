@@ -15,16 +15,19 @@ import { prisma } from "@/lib/prisma";
 import { matchKey } from "@/lib/slug";
 import type { FixtureOdds } from "@/lib/odds";
 import { pricedOptions, priceVerdict, type PriceStatus } from "@/lib/marketPricePolicy";
+import { isAdminDirected } from "@/lib/directedMarkets";
 
 export type QueueRow = {
   id: string; marketType: string; selection: unknown; market: string; pick: string; confidence: number;
   homeTeam: string | null; awayTeam: string | null; leagueName: string | null; kickoff: Date | null;
   contextComplete: boolean; aiJobId: string | null; createdAt: Date;
   matchPreview?: string | null; reasoning?: string;
+  /** The generation job prompt, to tell whether an administrator ordered this market. */
+  jobPrompt?: string | null;
 };
 
 export type QueueItem = {
-  id: string; fixture: string; league: string | null; kickoff: string | null; market: string; pick: string; confidence: number;
+  id: string; home: string; away: string; fixture: string; league: string | null; kickoff: string | null; market: string; pick: string; confidence: number;
   price: { status: PriceStatus; label: string; median: number | null };
   /** Why this is not ready; empty when it is. */
   problems: string[];
@@ -44,14 +47,17 @@ export function classifyQueueRow(row: QueueRow, odds: FixtureOdds | null, now: D
   // A hand-written pick (no model job) is the admin's own call: its price is
   // shown but never makes it "needs attention" on its own.
   const generated = row.aiJobId != null;
-  if (generated && verdict.blocksPublication) problems.push(`Price too short or unverifiable: ${verdict.label}`);
+  // A market the administrator ordered with no price to check (a team total, say)
+  // is their call. A KNOWN price under the floor still blocks, ordered or not.
+  const directedUnpriced = isAdminDirected(row.jobPrompt) && verdict.status === "NO_PRICE";
+  if (generated && verdict.blocksPublication && !directedUnpriced) problems.push(`Price too short or unverifiable: ${verdict.label}`);
   if (!row.contextComplete) problems.push("Written without enough football evidence");
   const kickedOff = !!row.kickoff && row.kickoff.getTime() <= now.getTime();
   const betterOptions = problems.length && odds
     ? pricedOptions(odds, home, away).filter((o) => o.median >= 1.2).slice(0, 4).map((o) => `${o.label} (${o.median.toFixed(2)})`)
     : [];
   return {
-    id: row.id, fixture: `${home} v ${away}`, league: row.leagueName, kickoff: row.kickoff?.toISOString() ?? null,
+    id: row.id, home, away, fixture: `${home} v ${away}`, league: row.leagueName, kickoff: row.kickoff?.toISOString() ?? null,
     market: row.market, pick: row.pick, confidence: row.confidence,
     price: { status: verdict.status, label: verdict.label, median: verdict.median },
     problems, betterOptions, kickedOff, matchPreview: row.matchPreview ?? null, reasoning: row.reasoning ?? "",
@@ -59,9 +65,10 @@ export function classifyQueueRow(row: QueueRow, odds: FixtureOdds | null, now: D
 }
 
 /** Whether a generated row may not be published for its price (used by the bulk publish guard). */
-export function publishPriceProblem(row: Pick<QueueRow, "marketType" | "selection" | "aiJobId">, odds: FixtureOdds | null): string | null {
+export function publishPriceProblem(row: Pick<QueueRow, "marketType" | "selection" | "aiJobId" | "jobPrompt">, odds: FixtureOdds | null): string | null {
   if (row.aiJobId == null) return null;
   const v = priceVerdict(odds, row.marketType, row.selection);
+  if (v.status === "NO_PRICE" && isAdminDirected(row.jobPrompt)) return null;
   return v.blocksPublication ? v.label : null;
 }
 
@@ -83,10 +90,10 @@ export async function loadReviewQueue(now: Date = new Date()) {
     take: 300,
     select: {
       id: true, marketType: true, selection: true, market: true, pick: true, confidence: true, homeTeam: true, awayTeam: true,
-      leagueName: true, kickoff: true, contextComplete: true, aiJobId: true, createdAt: true, matchPreview: true, reasoning: true, homeTeamApiId: true, awayTeamApiId: true,
+      leagueName: true, kickoff: true, contextComplete: true, aiJobId: true, createdAt: true, matchPreview: true, reasoning: true, aiJob: { select: { prompt: true } }, homeTeamApiId: true, awayTeamApiId: true,
     },
   });
   const odds = await oddsForRows(rows);
-  const items = rows.map((r) => classifyQueueRow(r, odds.get(r.id) ?? null, now));
+  const items = rows.map((r) => classifyQueueRow({ ...r, jobPrompt: r.aiJob?.prompt ?? null }, odds.get(r.id) ?? null, now));
   return { ready: items.filter((i) => i.problems.length === 0), attention: items.filter((i) => i.problems.length > 0) };
 }

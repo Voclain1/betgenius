@@ -120,8 +120,11 @@ async function main() {
       (e: unknown) => e instanceof RewriteError && e.status === 422 && /reviewer/i.test(e.message), "a narrated reviewer note is refused");
     assert.equal(prompts.length, 1, "exactly one model request");
     const sent = norm(prompts[0].user);
-    assert.ok(sent.includes("PRIVATE EDITORIAL DIRECTION") && sent.includes(`"${note}"`), "the note reaches the model as private direction");
-    assert.ok(/Act on it silently/.test(sent) && !/directly and visibly/.test(sent), "...to steer, not to be narrated");
+    // The note is an ORDER (mandatoryDirectionBlock), not an advisory hint, so the
+    // model follows it. It is still private: never to be narrated into the text.
+    assert.ok(sent.includes("ADMINISTRATOR INSTRUCTION") && sent.includes(`"${note}"`), "the note reaches the model as a mandatory instruction");
+    assert.ok(/Follow it literally/.test(sent), "...to be followed, not weighed against the model's own preferences");
+    assert.ok(/Act on the order silently/.test(sent) && /never mention an administrator/.test(sent) && !/directly and visibly/.test(sent), "...to steer, not to be narrated");
     assert.ok(norm(prompts[0].system).includes("EDITORIAL STANDARDS"), "rewrites use the shared editorial standards");
     const afterReject = await prisma.prediction.findUniqueOrThrow({ where: { id: pending } });
     assert.deepEqual(afterReject, before, "refused rewrite: the draft, its history and its job are untouched");

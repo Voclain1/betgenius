@@ -118,3 +118,85 @@ evidence supports. Do not return a team total: its price cannot be verified
 here, and it is usually a near-formality (a team Under 2.5 pays about 1.03).
 `;
 }
+
+// ── Choosing among candidate picks ─────────────────────────────────────────
+
+/** Weight on the model's own confidence in the blended probability; the rest is the de-vigged market (same value and reason as marketSelection.ts). */
+const MODEL_WEIGHT = 0.3;
+/** A selection the market cannot corroborate (no de-vigged probability) has its stated confidence discounted by this factor. */
+const UNVERIFIED_DISCOUNT = 0.85;
+/** A published tip should be more likely than not on the blended view; below this a candidate is "weak". */
+const MIN_BLENDED = 55;
+/** Candidates whose blended probability is within this many points count as equally strong, and the better price wins. */
+const STRENGTH_BAND = 3;
+
+export type RankableDraft = { marketType: string; selection: unknown; confidence: number };
+export type RankedDraft<T extends RankableDraft> = {
+  draft: T;
+  median: number | null;
+  /** De-vigged market probability for this selection, 0-100, when the market quotes it. */
+  fair: number | null;
+  /** The model's confidence blended with the market (or discounted when the market cannot check it), 0-100. */
+  blended: number;
+  /** 0: priced at 1.20 or more. 1: priced 1.10 to 1.20. 2: no price to check. 3: too short or unpriceable, never a first choice. */
+  tier: 0 | 1 | 2 | 3;
+  weak: boolean;
+  verdict: PriceVerdict;
+};
+
+function fairProbability(odds: FixtureOdds | null, marketType: string, selection: unknown): number | null {
+  if (!odds) return null;
+  if (marketType === "DRAW_NO_BET") {
+    const side = (selection as { value?: string } | null)?.value;
+    const h = devigProbability(odds, "Match Winner", "Home")?.probability;
+    const a = devigProbability(odds, "Match Winner", "Away")?.probability;
+    if (h == null || a == null || !(h + a > 0)) return null;
+    return side === "HOME" ? (100 * h) / (h + a) : side === "AWAY" ? (100 * a) / (h + a) : null;
+  }
+  const mapped = toBookmakerSelection(marketType, selection);
+  return mapped ? devigProbability(odds, mapped.market, mapped.value)?.probability ?? null : null;
+}
+
+/**
+ * Order candidate picks best first, by rules a reviewer can read:
+ *   1. Price tier: a real price of 1.20+ beats 1.10-1.20, beats no price to
+ *      check, beats too-short (which is last and never a first choice).
+ *   2. Within a tier, the strongest pick: the blended probability (the model's
+ *      confidence weighed 30% against the de-vigged bookmaker probability, 70%),
+ *      so a model that overstates a market cannot win on its own say-so.
+ *   3. Picks within 3 points of each other count as equally strong; the better
+ *      price wins that tie.
+ * Candidates under 55% blended are "weak" and sort after every non-weak one.
+ * Stable for exact ties, so the model's own order breaks them.
+ */
+export function rankDrafts<T extends RankableDraft>(odds: FixtureOdds | null, drafts: readonly T[]): RankedDraft<T>[] {
+  const ranked = drafts.map((draft): RankedDraft<T> => {
+    const verdict = priceVerdict(odds, draft.marketType, draft.selection);
+    const fair = fairProbability(odds, draft.marketType, draft.selection);
+    const conf = Number.isFinite(draft.confidence) ? draft.confidence : 0;
+    const blended = fair != null ? MODEL_WEIGHT * conf + (1 - MODEL_WEIGHT) * fair : UNVERIFIED_DISCOUNT * conf;
+    const tier: RankedDraft<T>["tier"] = verdict.blocksPublication || verdict.status === "TOO_SHORT" ? 3
+      : verdict.status === "NO_PRICE" ? 2 : (verdict.median ?? 0) >= PREFERRED_ODDS ? 0 : 1;
+    return { draft, median: verdict.median, fair, blended, tier, weak: blended < MIN_BLENDED, verdict };
+  });
+  return ranked
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) =>
+      Number(a.r.weak) - Number(b.r.weak) || a.r.tier - b.r.tier
+      || Math.round(b.r.blended / STRENGTH_BAND) - Math.round(a.r.blended / STRENGTH_BAND)
+      || (b.r.median ?? 0) - (a.r.median ?? 0) || b.r.blended - a.r.blended || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/** One plain sentence for the reviewer: what was chosen, and why the others were not. */
+export function explainRanking<T extends RankableDraft>(ranked: readonly RankedDraft<T>[], label: (d: T) => string): string {
+  if (ranked.length === 0) return "";
+  const line = (r: RankedDraft<T>) => {
+    const price = r.median != null ? r.median.toFixed(2) : "no price";
+    const market = r.fair != null ? `bookmakers ${Math.round(r.fair)}%, ` : "";
+    return `${label(r.draft)} (${price}; ${market}blended ${Math.round(r.blended)}%)`;
+  };
+  const [best, ...rest] = ranked;
+  const why = (r: RankedDraft<T>) => r.tier === 3 ? "price too short" : r.weak ? "under 55% likely" : r.tier > best.tier ? "lower-tier price" : "weaker";
+  return `Chose ${line(best)}.` + (rest.length ? ` Passed over: ${rest.map((r) => `${label(r.draft)} (${why(r)})`).join(", ")}.` : "");
+}

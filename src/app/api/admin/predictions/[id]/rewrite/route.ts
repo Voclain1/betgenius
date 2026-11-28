@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
 import { rewritePrediction, RewriteError } from "@/lib/ai/rewrite";
 import { z } from "zod";
+import { validDirectedMarket } from "@/lib/directedMarkets";
 
 // One Gemini round-trip; no API-Football calls (see src/lib/ai/rewrite.ts).
 // Well inside the platform default, but set explicitly since the model call
@@ -16,6 +17,8 @@ const Body = z.object({
   reviewerNote: z.string().max(1000).optional(),
   // "repick" also looks for a better-priced market. See RewriteMode.
   mode: z.enum(["rewrite", "repick"]).optional(),
+  // An ordered market: the rewrite must write exactly this pick.
+  market: z.object({ marketType: z.string(), selection: z.unknown() }).optional(),
 });
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
@@ -25,14 +28,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
+  if (parsed.data.market && !validDirectedMarket({ marketType: parsed.data.market.marketType, selection: parsed.data.market.selection })) return NextResponse.json({ error: "That market cannot be ordered" }, { status: 400 });
   try {
-    const { prediction, archivedCount, priceCleared } = await rewritePrediction({
+    const { prediction, archivedCount, priceCleared, why, priceLabel } = await rewritePrediction({
       mode: parsed.data.mode,
+      market: parsed.data.market as any,
       predictionId: params.id,
       reviewerNote: parsed.data.reviewerNote,
       requestedById: session!.user.id,
     });
-    return NextResponse.json({ prediction, archivedCount, priceCleared });
+    return NextResponse.json({ prediction, archivedCount, priceCleared, why, priceLabel });
   } catch (err: any) {
     if (err instanceof RewriteError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("[rewrite]", err);

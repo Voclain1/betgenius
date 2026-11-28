@@ -646,7 +646,7 @@ export default function EditPrediction({ params }: { params: { id: string } }) {
       {p.status === "PENDING_REVIEW" && (
         <div className="card space-y-2">
           <h3 className="text-sm uppercase text-gray-400">Not happy with this draft?</h3>
-          <RewriteRequest predictionId={p.id} rewriteCount={p.rewriteCount} onDone={() => load()} />
+          <RewriteRequest predictionId={p.id} rewriteCount={p.rewriteCount} home={p.homeTeam ?? p.fixture?.homeTeam?.name ?? undefined} away={p.awayTeam ?? p.fixture?.awayTeam?.name ?? undefined} onDone={() => load()} />
         </div>
       )}
     </div>
