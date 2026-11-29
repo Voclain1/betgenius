@@ -66,9 +66,21 @@ assert.equal(
   NOW.getTime() + PAID_PERIOD_MS,
   "a first purchase ends exactly one paid period from now",
 );
-assert.equal(koboFor("VIP"), 2_000_000, "VIP is still NGN 20,000");
+assert.equal(koboFor("VIP"), 1_490_000, "VIP new rate is NGN 14,900");
 
 // ---------------------------------------------------------------------------
+// Legacy checkout amounts remain valid if the provider settles after repricing.
+const oldVipRef = "bg_VIP_" + "b".repeat(32);
+const oldVip = decideCheckoutGrant({ ...freshVipRow, paystackRef: oldVipRef }, "VIP",
+  { ...vipTxn, reference: oldVipRef, amount: 2_000_000 }, NOW);
+assert.equal(oldVip.granted, true, "pre-change VIP checkout still grants 30 days");
+const oldPremiumRef = "bg_PREMIUM_" + "c".repeat(32);
+assert.equal(
+  decideCheckoutGrant({ ...freshPremiumRow, paystackRef: oldPremiumRef }, "PREMIUM",
+    { ...premiumTxn, reference: oldPremiumRef, amount: 5_000_000 }, NOW).granted,
+  true, "pre-change Premium checkout still grants 30 days"
+);
+
 // 2. Premium success, at its own price — and the VIP price must not buy it.
 // ---------------------------------------------------------------------------
 const freshPremiumRow: CheckoutRow = {
@@ -88,7 +100,7 @@ const premiumTxn = {
 const premium = decideCheckoutGrant(freshPremiumRow, "PREMIUM", premiumTxn, NOW);
 assert.equal(premium.granted, true, "a valid Premium one-time payment grants access");
 assert.equal(premium.granted && premium.tier, "PREMIUM", "Premium is granted, not VIP");
-assert.equal(koboFor("PREMIUM"), 5_000_000, "Premium is still NGN 50,000");
+assert.equal(koboFor("PREMIUM"), 2_990_000, "Premium new rate is NGN 29,900");
 
 // ---------------------------------------------------------------------------
 // 3. Failed, abandoned and pending transactions grant nothing.
