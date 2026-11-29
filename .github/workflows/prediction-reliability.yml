@@ -45,6 +45,7 @@ jobs:
       - run: npm run check:payment-observability
       - run: npx tsc --noEmit
       - run: npx prisma db push --skip-generate
+      - run: npx tsx scripts/check-pricing-manual-postgres.ts
       - run: npx tsx scripts/check-paid-publication-postgres.ts
       - run: npx tsx scripts/check-duplicate-publication-postgres.ts
       - run: npx tsx scripts/check-reliability-postgres.ts
