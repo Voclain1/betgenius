@@ -24,7 +24,7 @@ function methodCopy(method: Method, tier: PaidTier, usdtNetwork: string): { titl
     case "FLUTTERWAVE":
       return { title: "Flutterwave", detail: "Pay on Flutterwave's secure checkout. Unlocks as soon as it's confirmed." };
     case "BANK":
-      return { title: "Direct bank transfer", detail: `Pay ${formatNgn(PLAN_PRICING[tier].ngn)} into our account. Unlocks once we confirm, usually within a few hours.` };
+      return { title: "Bank transfer — no card needed", detail: `Pay ${formatNgn(PLAN_PRICING[tier].ngn)} into our registered business account using any banking app. Access unlocks after we verify the transfer.` };
     case "USDT":
       return { title: `USDT (${usdtNetwork})`, detail: `Pay ${formatUsd(PLAN_PRICING[tier].usd)} in USDT. Unlocks once we confirm, usually within a few hours.` };
   }
@@ -209,7 +209,7 @@ export default function Pricing() {
             breaks the promise. */}
         <p>Online payments happen on {["Paystack", methods.includes("KORAPAY") && "Korapay", methods.includes("FLUTTERWAVE") && "Flutterwave"].filter(Boolean).join(" or ")}&apos;s secure checkout page, which shows the payment methods available to you; BetGenius never sees your card or bank details. Your plan unlocks as soon as the payment is confirmed, even if you have closed the page.</p>
         {(methods.includes("BANK") || methods.includes("USDT")) && (
-          <p>You can also pay {methods.includes("BANK") ? "straight into our bank account" : ""}{methods.includes("BANK") && methods.includes("USDT") ? " or " : ""}{methods.includes("USDT") ? "in USDT" : ""}. Those payments are confirmed by our team, usually within a few hours, and you get an email when your plan is active.</p>
+          <p>You can also pay {methods.includes("BANK") ? "by direct transfer to the business account shown at checkout, without entering any card details" : ""}{methods.includes("BANK") && methods.includes("USDT") ? " or " : ""}{methods.includes("USDT") ? "in USDT" : ""}. These payments require manual confirmation before access is activated. Please verify the recipient account name in your banking app.</p>
         )}
         <p>If you cancel or leave checkout, nothing changes and you can start again from this page at any time.</p>
         </section>
