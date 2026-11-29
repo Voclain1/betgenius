@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import type { PaidTier } from "@/lib/pricing";
+import { CHECKOUT_PRICE_VERSION, type PaidTier } from "@/lib/pricing";
 
 /**
  * The checkout reference encodes the tier being bought.
@@ -21,10 +21,10 @@ import type { PaidTier } from "@/lib/pricing";
  * The random half is what makes a reference single-use; Paystack rejects a
  * duplicate reference outright.
  */
-const PATTERN = /^bg_(VIP|PREMIUM)_[0-9a-f]{32}$/;
+const PATTERN = /^bg_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
 
 export function newCheckoutReference(tier: PaidTier): string {
-  return `bg_${tier}_${crypto.randomBytes(16).toString("hex")}`;
+  return `bg_${tier}_${CHECKOUT_PRICE_VERSION}_${crypto.randomBytes(16).toString("hex")}`;
 }
 
 /**
