@@ -74,12 +74,13 @@ async function main() {
   // --- Which methods show: only fully configured ones.
   assert.deepEqual(enabledMethods({}), []);
   assert.deepEqual(enabledMethods({ PAYSTACK_SECRET_KEY: "x" }), ["PAYSTACK"]);
+  assert.deepEqual(enabledMethods({ PAYSTACK_SECRET_KEY: "x", BANK_TRANSFER_BANK_NAME: "X", BANK_TRANSFER_ACCOUNT_NUMBER: "123", BANK_TRANSFER_ACCOUNT_NAME: "Nexagen Digital" }), ["PAYSTACK"], "bank transfer hidden until business account is verified");
   assert.deepEqual(enabledMethods({ FLUTTERWAVE_SECRET_KEY: "x" }), [], "no webhook secret, no Flutterwave");
   assert.deepEqual(enabledMethods({ KORAPAY_SECRET_KEY: "sk" }), ["KORAPAY"]);
   assert.deepEqual(enabledMethods({ BANK_TRANSFER_BANK_NAME: "OPay", BANK_TRANSFER_ACCOUNT_NUMBER: "1" }), [], "half a bank account is not a bank account");
   assert.deepEqual(
-    enabledMethods({ PAYSTACK_SECRET_KEY: "x", KORAPAY_SECRET_KEY: "k", FLUTTERWAVE_SECRET_KEY: "x", FLUTTERWAVE_SECRET_HASH: "h", BANK_TRANSFER_BANK_NAME: "OPay", BANK_TRANSFER_ACCOUNT_NUMBER: "1", BANK_TRANSFER_ACCOUNT_NAME: "BetGenius", USDT_WALLET_ADDRESS: "T..." }),
-    ["PAYSTACK", "KORAPAY", "FLUTTERWAVE", "BANK", "USDT"],
+    enabledMethods({ PAYSTACK_SECRET_KEY: "x", KORAPAY_SECRET_KEY: "k", FLUTTERWAVE_SECRET_KEY: "x", FLUTTERWAVE_SECRET_HASH: "h", BANK_TRANSFER_BANK_NAME: "OPay", BANK_TRANSFER_ACCOUNT_NUMBER: "1", BANK_TRANSFER_ACCOUNT_NAME: "Nexagen Digital", BANK_TRANSFER_BUSINESS_VERIFIED: "on", USDT_WALLET_ADDRESS: "T..." }),
+    ["PAYSTACK", "BANK", "KORAPAY", "FLUTTERWAVE", "USDT"],
   );
 
   // --- References: ours, recognised by the admin view, tier recoverable.
@@ -92,10 +93,10 @@ async function main() {
   assert.equal(tierFromFlutterwaveReference("bg_VIP_" + "0".repeat(32)), null);
 
   // --- Flutterwave: every check must pass.
-  const good = { status: "successful", tx_ref: fwRef, currency: "NGN", amount: 50000, customer: { email: "A@x.com" } };
+  const good = { status: "successful", tx_ref: fwRef, currency: "NGN", amount: 29900, customer: { email: "A@x.com" } };
   assert.deepEqual(flutterwaveMismatches(good, { reference: fwRef, email: "a@x.com" }), []);
   assert.deepEqual(flutterwaveMismatches({ ...good, status: "failed" }, { reference: fwRef, email: "a@x.com" }), ["NOT_SUCCESSFUL"]);
-  assert.deepEqual(flutterwaveMismatches({ ...good, amount: 20000 }, { reference: fwRef, email: "a@x.com" }), ["AMOUNT_MISMATCH"], "a VIP price cannot buy Premium");
+  assert.deepEqual(flutterwaveMismatches({ ...good, amount: 14900 }, { reference: fwRef, email: "a@x.com" }), ["AMOUNT_MISMATCH"], "a VIP price cannot buy Premium");
   assert.deepEqual(flutterwaveMismatches({ ...good, currency: "USD" }, { reference: fwRef, email: "a@x.com" }), ["CURRENCY_MISMATCH"]);
   assert.deepEqual(flutterwaveMismatches(good, { reference: fwRef, email: "b@x.com" }), ["CUSTOMER_MISMATCH"]);
   assert.deepEqual(flutterwaveMismatches({ ...good, tx_ref: "fw_PREMIUM_x" }, { reference: fwRef, email: "a@x.com" }), ["REFERENCE_MISMATCH"]);
@@ -107,6 +108,11 @@ async function main() {
   assert.equal(tierFromKorapayReference(fwRef), null);
   const { PLAN_PRICING } = await import("../src/lib/pricing");
   const kpGood = { status: "success", reference: kpRef, currency: "NGN", amount: PLAN_PRICING.VIP.ngn };
+  const oldFw = "fw_PREMIUM_" + "a".repeat(32);
+  assert.deepEqual(flutterwaveMismatches({ ...good, tx_ref: oldFw, amount: 50000 }, { reference: oldFw, email: "a@x.com" }), [], "old Flutterwave checkout retains its quote");
+  const oldKp = "kp_VIP_" + "b".repeat(32);
+  assert.deepEqual(korapayMismatches({ ...kpGood, reference: oldKp, amount: 20000 }, { reference: oldKp, amountKobo: 2_000_000 }), [], "old Korapay checkout retains its stored quote");
+  assert.deepEqual(korapayMismatches(kpGood, { reference: kpRef, amountKobo: PLAN_PRICING.VIP.ngn * 100 }), [], "current Korapay charge matches its stored quote");
   assert.deepEqual(korapayMismatches(kpGood, { reference: kpRef }), []);
   assert.deepEqual(korapayMismatches({ ...kpGood, amount: String(PLAN_PRICING.VIP.ngn) }, { reference: kpRef }), [], "amount may arrive as a string");
   assert.deepEqual(korapayMismatches({ ...kpGood, status: "processing" }, { reference: kpRef }), ["NOT_SUCCESSFUL"]);
@@ -136,7 +142,7 @@ async function main() {
 
   // --- Granting: exactly once, extends, never loses a month.
   const now = new Date("2026-10-11T12:00:00Z");
-  const base = { provider: "BANK" as const, tier: "VIP" as const, amountMinor: 2_000_000, currency: "NGN" as const, channel: "bank_transfer_direct", occurredAt: now, source: "ADMIN" };
+  const base = { provider: "BANK" as const, tier: "VIP" as const, amountMinor: 1_490_000, currency: "NGN" as const, channel: "bank_transfer_direct", occurredAt: now, source: "ADMIN" };
   {
     const { db, subs, attempts } = fakeDb();
     const r1 = await grantPayment({ ...base, reference: "manual_BG-AAAAAA", userId: "u1" }, db, now);

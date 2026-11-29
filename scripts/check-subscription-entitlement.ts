@@ -75,7 +75,7 @@ const pending = {
   userId: "user_1",
   userEmail: "payer@example.com",
   tier: "PREMIUM",
-  paystackRef: "bg_PREMIUM_" + "a".repeat(32),
+  paystackRef: "bg_PREMIUM_p2_" + "a".repeat(32),
   status: "ACTIVE", // preserved active row, mid-upgrade
 };
 const goodTxn = {

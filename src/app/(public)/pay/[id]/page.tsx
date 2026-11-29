@@ -51,6 +51,7 @@ export default async function PayPage({ params }: { params: { id: string } }) {
         <p className="text-gray-300">30 days of {name} for <strong className="text-gray-100">{amount}</strong>. Your plan is activated as soon as we confirm the payment.</p>
       </div>
 
+      {!usdt && <p className="text-sm leading-6 text-gray-300">Pay by direct transfer from any banking app. Confirm that the recipient name matches the business account shown below before sending. No card details are needed.</p>}
       <section className="card space-y-1">
         {rows.map(([label, value, copyable]) => (
           <div key={label} className="flex items-center justify-between gap-3 border-b border-brand-border py-2 last:border-0">

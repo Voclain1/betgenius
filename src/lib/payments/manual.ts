@@ -27,9 +27,13 @@ export async function openManualPayment(userId: string, tier: PaidTier, method: 
   const existing = await prisma.manualPayment.findFirst({
     where: { userId, tier, method, status: { in: ["AWAITING_PAYMENT", "SUBMITTED"] }, createdAt: { gte: new Date(Date.now() - REUSE_MS) } },
     orderBy: { createdAt: "desc" },
-    select: { id: true },
+    select: { id: true, amountNgn: true, amountUsdCents: true },
   });
-  if (existing) return existing.id;
+  // Do not reuse a payment request quoting an old price after a price change.
+  // Existing requests retain their original amount and remain payable.
+  const currentNgn = PLAN_PRICING[tier].ngn;
+  const currentUsdCents = method === "USDT" ? Math.round(PLAN_PRICING[tier].usd * 100) : null;
+  if (existing && existing.amountNgn === currentNgn && existing.amountUsdCents === currentUsdCents) return existing.id;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const row = await prisma.manualPayment.create({

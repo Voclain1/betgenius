@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { PLAN_PRICING, koboFor, type PaidTier } from "@/lib/pricing";
+import { PLAN_PRICING, CHECKOUT_PRICE_VERSION, koboFor, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
 import { classifyPaymentAttempt } from "@/lib/paystack/failureCategory";
 import { grantPayment } from "@/lib/payments/grant";
 
@@ -23,10 +23,10 @@ import { grantPayment } from "@/lib/payments/grant";
  * Korapay amounts are in naira (major units), unlike Paystack's kobo.
  */
 const BASE = "https://api.korapay.com/merchant/api/v1";
-const REFERENCE = /^kp_(VIP|PREMIUM)_[0-9a-f]{32}$/;
+const REFERENCE = /^kp_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
 
 export function newKorapayReference(tier: PaidTier): string {
-  return `kp_${tier}_${crypto.randomBytes(16).toString("hex")}`;
+  return `kp_${tier}_${CHECKOUT_PRICE_VERSION}_${crypto.randomBytes(16).toString("hex")}`;
 }
 
 export function tierFromKorapayReference(ref: string | null | undefined): PaidTier | null {
@@ -120,13 +120,13 @@ export type VerifiedKorapay = {
  * Every check a charge must pass to grant. Pure, so each rule is asserted in
  * scripts/check-payments.ts. Returns the problems; none means grant.
  */
-export function korapayMismatches(charge: VerifiedKorapay, expect: { reference: string }): string[] {
+export function korapayMismatches(charge: VerifiedKorapay, expect: { reference: string; amountKobo?: number | null }): string[] {
   const problems: string[] = [];
   const tier = tierFromKorapayReference(charge.reference);
   if (charge.status !== "success") problems.push("NOT_SUCCESSFUL");
   if (charge.reference !== expect.reference || !tier) problems.push("REFERENCE_MISMATCH");
   if (charge.currency !== "NGN") problems.push("CURRENCY_MISMATCH");
-  if (tier && Math.round(Number(charge.amount ?? 0) * 100) !== koboFor(tier)) problems.push("AMOUNT_MISMATCH");
+  if (tier && Math.round(Number(charge.amount ?? 0) * 100) !== (expect.amountKobo ?? koboForCheckoutReference(tier, expect.reference))) problems.push("AMOUNT_MISMATCH");
   return problems;
 }
 
@@ -143,7 +143,7 @@ export type KorapayOutcome =
 export async function applyKorapayCharge(reference: string, source: "CALLBACK" | "WEBHOOK", expectUserId?: string): Promise<KorapayOutcome> {
   const tier = tierFromKorapayReference(reference);
   if (!tier) return { outcome: "REJECTED", problems: ["NOT_OUR_REFERENCE"] };
-  const row = await prisma.paymentAttempt.findUnique({ where: { reference }, select: { userId: true } });
+  const row = await prisma.paymentAttempt.findUnique({ where: { reference }, select: { userId: true, amountKobo: true } });
   if (!row?.userId || (expectUserId && row.userId !== expectUserId)) return { outcome: "REJECTED", problems: ["USER_MISMATCH"] };
 
   let charge: VerifiedKorapay;
@@ -161,7 +161,7 @@ export async function applyKorapayCharge(reference: string, source: "CALLBACK" |
     return { outcome: "NOT_PAID", status: charge.status ?? null };
   }
 
-  const problems = korapayMismatches(charge, { reference });
+  const problems = korapayMismatches(charge, { reference, amountKobo: row.amountKobo });
   if (problems.length) {
     console.error("Korapay payment refused", { reference, problems });
     await prisma.paymentAttempt.update({ where: { reference }, data: { entitlementError: problems.join(",") } }).catch(() => null);
@@ -173,7 +173,7 @@ export async function applyKorapayCharge(reference: string, source: "CALLBACK" |
     provider: "KORAPAY",
     userId: row.userId,
     tier,
-    amountMinor: koboFor(tier),
+    amountMinor: row.amountKobo ?? koboForCheckoutReference(tier, reference),
     currency: "NGN",
     channel: charge.payment_method ?? null,
     occurredAt: charge.created_at ? new Date(charge.created_at) : new Date(),

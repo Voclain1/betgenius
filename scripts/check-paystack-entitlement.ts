@@ -35,4 +35,11 @@ const wrongUser = validateVerifiedEntitlement(pending, {
 });
 assert(wrongUser.some((mismatch) => mismatch.code === "USER_MISMATCH"));
 
-console.log("Paystack entitlement checks passed: valid accepted; malformed amount, reference, and user rejected.");
+// The incoming new price must never invalidate a previously quoted checkout.
+const newRef = "bg_VIP_p2_" + "d".repeat(32);
+const newPending = { ...pending, paystackRef: newRef };
+const newVerified = { ...verified, reference: newRef, amount: 1_490_000 };
+assert.deepEqual(validateVerifiedEntitlement(newPending, newVerified), [], "new quote accepted");
+assert.ok(validateVerifiedEntitlement(newPending, { ...newVerified, amount: 2_000_000 }).some(x => x.code === "AMOUNT_MISMATCH"), "old price cannot buy a newly quoted checkout");
+assert.ok(validateVerifiedEntitlement(pending, { ...verified, amount: 1_490_000 }).some(x => x.code === "AMOUNT_MISMATCH"), "new price cannot substitute for old quote");
+console.log("Paystack entitlement checks passed: legacy and current quoted prices, malformed amount, reference and user.");

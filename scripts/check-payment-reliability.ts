@@ -313,8 +313,8 @@ async function main() {
   // -------------------------------------------------------------------------
   // 1. The price is the server's, in kobo.
   // -------------------------------------------------------------------------
-  assert.equal(koboFor("VIP"), 2_000_000, "₦20,000 is 2,000,000 kobo");
-  assert.equal(koboFor("PREMIUM"), 5_000_000, "₦50,000 is 5,000,000 kobo");
+  assert.equal(koboFor("VIP"), 1_490_000, "₦14,900 is 1,490,000 kobo");
+  assert.equal(koboFor("PREMIUM"), 2_990_000, "₦29,900 is 2,990,000 kobo");
   const references = new Set(Array.from({ length: 2000 }, () => newCheckoutReference("VIP")));
   assert.equal(references.size, 2000, "every checkout gets its own reference; a retry cannot collide");
 

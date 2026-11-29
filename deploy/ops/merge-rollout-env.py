@@ -29,6 +29,9 @@ MODES = {
     # Pre-prediction match pages (issue #237): off | noindex | on. Defaults off
     # and is never promoted by the incoming secret.
     "MATCH_PREVIEW_MODE": {"off", "noindex", "on"},
+    # Enable only after the registered business-bank details have been validated.
+    # Preserved on the VPS; never activated implicitly by an incoming secret.
+    "BANK_TRANSFER_BUSINESS_VERIFIED": {"off", "on"},
 }
 
 
