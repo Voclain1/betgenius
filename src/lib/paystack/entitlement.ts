@@ -1,4 +1,4 @@
-import { koboFor, type PaidTier } from "@/lib/pricing";
+import { koboFor, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
 
 export type PendingEntitlement = {
   userId: string;
@@ -57,8 +57,10 @@ export function validateVerifiedEntitlement(
   if (transaction.currency !== "NGN") {
     mismatches.push({ code: "CURRENCY_MISMATCH", expected: "NGN", actual: transaction.currency ?? null });
   }
-  if (transaction.amount !== koboFor(pending.tier)) {
-    mismatches.push({ code: "AMOUNT_MISMATCH", expected: koboFor(pending.tier), actual: transaction.amount ?? null });
+  // Honor the server-issued quote even for payments completed after the price changes.
+  const quotedKobo = koboForCheckoutReference(pending.tier, pending.paystackRef);
+  if (transaction.amount !== quotedKobo) {
+    mismatches.push({ code: "AMOUNT_MISMATCH", expected: Number.isFinite(quotedKobo) ? quotedKobo : null, actual: transaction.amount ?? null });
   }
   if (!pending.paystackRef || transaction.reference !== pending.paystackRef) {
     mismatches.push({ code: "REFERENCE_MISMATCH", expected: pending.paystackRef, actual: transaction.reference ?? null });
