@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { PLAN_PRICING, koboFor, type PaidTier } from "@/lib/pricing";
+import { PLAN_PRICING, CHECKOUT_PRICE_VERSION, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
 import { classifyPaymentAttempt } from "@/lib/paystack/failureCategory";
 import { grantPayment } from "@/lib/payments/grant";
 
@@ -19,10 +19,10 @@ import { grantPayment } from "@/lib/payments/grant";
  * bg_<TIER>_ references: fw_<TIER>_<32 hex>.
  */
 const BASE = "https://api.flutterwave.com/v3";
-const REFERENCE = /^fw_(VIP|PREMIUM)_[0-9a-f]{32}$/;
+const REFERENCE = /^fw_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
 
 export function newFlutterwaveReference(tier: PaidTier): string {
-  return `fw_${tier}_${crypto.randomBytes(16).toString("hex")}`;
+  return `fw_${tier}_${CHECKOUT_PRICE_VERSION}_${crypto.randomBytes(16).toString("hex")}`;
 }
 
 export function tierFromFlutterwaveReference(ref: string | null | undefined): PaidTier | null {
@@ -92,7 +92,7 @@ export function flutterwaveMismatches(tx: VerifiedFlutterwave, expect: { referen
   if (tx.currency !== "NGN") problems.push("CURRENCY_MISMATCH");
   // `amount` is what was asked for; a fee passed to the customer shows in
   // charged_amount instead, so the price check stays exact.
-  if (tier && Math.round((tx.amount ?? 0) * 100) !== koboFor(tier)) problems.push("AMOUNT_MISMATCH");
+  if (tier && Math.round((tx.amount ?? 0) * 100) !== koboForCheckoutReference(tier, tx.tx_ref)) problems.push("AMOUNT_MISMATCH");
   if ((tx.customer?.email ?? "").trim().toLowerCase() !== expect.email.trim().toLowerCase()) problems.push("CUSTOMER_MISMATCH");
   return problems;
 }
@@ -167,7 +167,7 @@ export async function applyFlutterwaveTransaction(transactionId: string, source:
     provider: "FLUTTERWAVE",
     userId: user.id,
     tier,
-    amountMinor: koboFor(tier),
+    amountMinor: koboForCheckoutReference(tier, reference),
     currency: "NGN",
     channel: tx.payment_type ?? null,
     occurredAt,
