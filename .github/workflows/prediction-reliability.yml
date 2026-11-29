@@ -40,6 +40,8 @@ jobs:
       - run: npm run check:subscription-entitlement
       - run: npm run check:paystack-entitlement
       - run: npm run check:onetime-fallback
+      - run: npm run check:payments
+      - run: npm run check:payment-reliability
       - run: npx tsc --noEmit
       - run: npx prisma db push --skip-generate
       - run: npx tsx scripts/check-paid-publication-postgres.ts
