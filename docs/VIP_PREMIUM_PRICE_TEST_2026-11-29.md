@@ -24,24 +24,30 @@ Keep plan tiers, actual prediction access, 30-day entitlement, admin-only protec
 - An ordinary current-tier price **must not** buy an older, higher-price checkout (and vice versa), and tier substitution is rejected.
 - No database migration is needed.
 
-## Nexagen Digital: second option, only when verified
+## Kuda Business / NEXAGEN PLATFORMS LTD: second checkout option (not yet active)
 
-The website already implements direct bank payment and administrator approval. The checkout method selector now places a **Bank transfer — no card needed** option second, immediately after Paystack, ahead of Korapay, Flutterwave and USDT. Displayed transfer details remain server configured. The customer's recipient-account name MUST be the name actually confirmed in their banking app.
+On 29 November 2026 the owner created a **Kuda Business account in the legal company name NEXAGEN PLATFORMS LTD (RC 10015163)**. This supersedes the earlier plan to open Moniepoint or OPay accounts under Nexagen Digital. The bank transfer payee must be **NEXAGEN PLATFORMS LTD** (the registered parent), with BetGenius described as the prediction-analysis service being purchased. Do not put bank details into this repository.
 
-The owner intends to open a **registered Nexagen Digital business account** at either Moniepoint Business or OPay Business. No bank or account number has been supplied or invented. **Do not activate** direct bank transfer before the business account has been opened and ownership details verified.
+The existing direct bank payment workflow will place **Bank transfer — no card needed** second after Paystack (ahead of Korapay, Flutterwave, and USDT) when the operator enables it, and retains a unique reference, manual submission and administrative confirmation. Manual transfer is NOT instant or auto-confirmed.
 
-Activation requires both:
+**Kuda starter account is not yet ready to receive BetGenius production payments.** The account-creation screen shows ₦50,000 maximum per deposit and ₦300,000 maximum balance. Kuda's documented newly opened account policy further restricts **total incoming transfers to ₦20,000 during the first 24 hours**, which is below the current ₦29,900 Premium plan price. After 24 hours the account can still exceed the ₦300,000 balance cap as sales increase. Do not activate bank transfers until these restrictions are resolved.
+
+Kuda Full Business verification/Enhanced Due Diligence (EDD) should be completed: CAC certificate, status report, MEMART, director/shareholder details, board resolution if requested, official ID, business tax ID, beneficial owner/director self-consent, and business-address verification. Verify the actual tier and deposit limits shown inside the Kuda Business app. Kuda's business-account help pages list Tier 3 unlimited receiving/balance limits, but actual verification approval is authoritative.
+
+**Regulated activity check:** Kuda documents additional due diligence for gaming/betting/lottery businesses; BetGenius sells informational football-analysis subscriptions and does not accept bets or stakes. Do not assume Kuda has approved this activity merely because the holding company opened an account. Obtain a clear support/compliance confirmation that NEXAGEN PLATFORMS LTD may use this account for BetGenius prediction-analysis subscription receipts, describing the business accurately.
+
+Only once Full Business verification, operating limits and merchant/business-activity eligibility are cleared, configure real verified bank details **in private deployment secrets, never in this repo**:
 
 ```dotenv
-BANK_TRANSFER_BANK_NAME=<actual verified institution name>
-BANK_TRANSFER_ACCOUNT_NUMBER=<actual verified account number>
-BANK_TRANSFER_ACCOUNT_NAME=<actual verified recipient name, ideally Nexagen Digital>
+BANK_TRANSFER_BANK_NAME=Kuda
+BANK_TRANSFER_ACCOUNT_NUMBER=<owner-verified Kuda business account number>
+BANK_TRANSFER_ACCOUNT_NAME=NEXAGEN PLATFORMS LTD
 BANK_TRANSFER_BUSINESS_VERIFIED=on
 ```
 
-All four are needed to offer a new BANK checkout. The boolean flag is **off by default**, and the VPS deploy helper preserves it from an explicitly approved production activation rather than auto-promoting settings from the incoming secret. Put actual bank details only into the private server/GitHub `PROD_ENV_FILE` secret and verify the recipient name with a small real transfer before setting the flag to `on`. Never print account credentials or unrelated environment variables into CI logs. The user-facing `/pay/[id]` retains account-copy controls, a payment code, instructions, proof submission and manual activation. Do not describe the bank transfer as instantly activating the subscription or use an unsecured customer proof as payment verification.
+The last flag is **off by default** and persisted only after an intentional live activation, not automatically by a deployment secret. Make a small genuine transfer after the 24-hour new-account window and verify the correct beneficiary name, receipt, unique payment reference, admin reconciliation, email receipt and one 30-day subscription grant. Do not enable the flag until the real end-to-end transfer test passes and the owner approves go-live.
 
-Before launch, confirm account-holder legal name matches Nexagen Digital registration and that provider rules allow selling football analysis/prediction subscriptions. BetGenius does not process stakes or manage customer wagers.
+Kuda sources: https://business-support.kuda.com/en/articles/16035004-kuda-business-account-limits ; https://business-support.kuda.com/en/articles/15262921-cbn-24-hour-rule-for-new-accounts ; https://business-support.kuda.com/en/articles/16014428-how-to-open-a-full-business-account-with-kuda-business ; https://business-support.kuda.com/en/articles/9748635-documents-needed-to-open-a-business-account
 
 ## Measurement / 30-day decision
 
