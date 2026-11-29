@@ -23,7 +23,7 @@ export function enabledMethods(env: Record<string, string | undefined> = process
   if (env.PAYSTACK_SECRET_KEY) methods.push("PAYSTACK");
   // Direct business-bank transfer is the second checkout choice when configured;
   // hide it until the actual registered account details are supplied and verified.
-  if (env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_ACCOUNT_NUMBER && env.BANK_TRANSFER_ACCOUNT_NAME) methods.push("BANK");
+  if (env.BANK_TRANSFER_BUSINESS_VERIFIED === "on" && env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_ACCOUNT_NUMBER && env.BANK_TRANSFER_ACCOUNT_NAME) methods.push("BANK");
   if (env.KORAPAY_SECRET_KEY) methods.push("KORAPAY");
   if (env.FLUTTERWAVE_SECRET_KEY && env.FLUTTERWAVE_SECRET_HASH) methods.push("FLUTTERWAVE");
   if (env.USDT_WALLET_ADDRESS) methods.push("USDT");
