@@ -58,6 +58,6 @@ const plan = (fixtures: Array<{ ledger: ComboLedgerRow; rows: ComboFixtureRow[] 
   const gen = readFileSync("src/lib/ai/generate.ts", "utf8");
   ok(/cacheOnly: input\.intent === EARLY_FREE_GENERATION_INTENT \|\| input\.cacheOnlyEvidence === true/.test(gen) && /cacheOnly\) : null;/.test(gen), "cache-only covers evidence and odds");
   const route = readFileSync("src/app/api/admin/generate/run/route.ts", "utf8");
-  ok(/if \(banker\.ok && banker\.claimed === 0\) \{\s*const combo = await runComboPass/.test(route), "runs only when the Banker pass also had nothing to do");
+  ok(/if \(banker\.claimed === 0 && !\/already in progress\/\.test\(banker\.reason \?\? ""\)\) \{\s*const combo = await runComboPass/.test(route), "runs when the Banker pass had nothing to do or stood down for budget (cached data needs no API call), never beside another run");
 }
 console.log(`PASS: combo pass — ${n} assertions`);
