@@ -307,6 +307,9 @@ for (const stage of CHECKOUT_STAGES) assert(STAGE_COPY[stage], `${stage} has cop
 
 // Origin: only our own checkouts count toward the rates.
 assert.equal(attemptOrigin("bg_VIP_018c847a91cb5aed9a1af8f17f5d4e84", "u1"), "CHECKOUT");
+assert.equal(attemptOrigin("bg_VIP_p2_018c847a91cb5aed9a1af8f17f5d4e84", null), "CHECKOUT", "new-price Paystack checkout remains recognisable with no extra metadata");
+assert.equal(attemptOrigin("fw_PREMIUM_p2_018c847a91cb5aed9a1af8f17f5d4e84", null), "CHECKOUT", "new-price Flutterwave checkout remains ours");
+assert.equal(attemptOrigin("kp_PREMIUM_p2_018c847a91cb5aed9a1af8f17f5d4e84", null), "CHECKOUT", "new-price Korapay checkout remains ours");
 assert.equal(attemptOrigin("T781208455745086", "cmu6meep"), "LEGACY", "a pre-bg_ checkout with our metadata is ours");
 assert.equal(attemptOrigin("probe_render_1789746106", null), "EXTERNAL", "a script's probe is not a customer");
 assert.equal(attemptOrigin("T196391549214648", null), "EXTERNAL", "a payment BetGenius never initialised is not ours");

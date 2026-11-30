@@ -17,8 +17,8 @@ import type { SubscriptionTier } from "@/lib/enums";
 export type PaidTier = Extract<SubscriptionTier, "VIP" | "PREMIUM">;
 
 export const PLAN_PRICING: Record<PaidTier, { ngn: number; usd: number }> = {
-  VIP: { ngn: 20_000, usd: 15 },
-  PREMIUM: { ngn: 50_000, usd: 35 },
+  VIP: { ngn: 14_900, usd: 11 },
+  PREMIUM: { ngn: 29_900, usd: 21 },
 };
 
 /**
@@ -34,7 +34,27 @@ export function koboFor(tier: PaidTier): number {
   return PLAN_PRICING[tier].ngn * 100;
 }
 
-/** "₦20,000" — the primary, charged figure. */
+/**
+ * November 2026 price experiment. Pending transactions from the previous
+ * prices can settle after deployment and must retain their original quote.
+ * Current checkouts carry version p2 in their server-minted reference.
+ * Legacy Paystack-minted references also retain the old quote.
+ * For future pricing experiments, add a NEW immutable reference version.
+ */
+export const PREVIOUS_PLAN_NGN: Record<PaidTier, number> = {
+  VIP: 20_000,
+  PREMIUM: 50_000,
+};
+export const CHECKOUT_PRICE_VERSION = "p2";
+const VERSIONED_REFERENCE = /^(bg|fw|kp)_(VIP|PREMIUM)_(p2_)?[0-9a-f]{32}$/;
+
+export function koboForCheckoutReference(tier: PaidTier, reference: string | null | undefined): number {
+  const match = VERSIONED_REFERENCE.exec(reference ?? "");
+  if (match && match[2] !== tier) return Number.NaN; // reject a reference for a different tier
+  return (match?.[3] ? PLAN_PRICING[tier].ngn : PREVIOUS_PLAN_NGN[tier]) * 100;
+}
+
+/** Format the primary NGN charge. */
 export function formatNgn(ngn: number): string {
   return `₦${ngn.toLocaleString("en-NG")}`;
 }

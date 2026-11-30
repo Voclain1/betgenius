@@ -12,7 +12,7 @@ import { beforeExperimentalModel } from "@/lib/vipQuotaExperiment";
  */
 import { AUTO_MARKET_TYPES, type MarketType, type Selection } from "@/lib/markets";
 import { certaintyProhibitionBlock } from "@/lib/certaintyLanguage";
-import { internalTerminologyProhibitionBlock, editorialStandardsBlock, reviewerDirectionBlock, evidenceUpdateBlock } from "@/lib/houseVoice";
+import { internalTerminologyProhibitionBlock, editorialStandardsBlock, reviewerDirectionBlock, mandatoryDirectionBlock, evidenceUpdateBlock } from "@/lib/houseVoice";
 import { stripUnsupportedClaims } from "@/lib/ai/evidenceClaims";
 import { isModelUnavailable, isQuotaExhausted } from "@/lib/ai/retry";
 import type { MatchDigest } from "@/lib/ai/digest";
@@ -714,6 +714,12 @@ export type PredictionRequestInput = {
   digest: MatchDigest;
   /** Free-text admin direction for a rewrite, e.g. "the confidence feels too high given the h2h". */
   reviewerNote?: string | null;
+  /**
+   * An administrator's ORDER for a rewrite (see mandatoryDirectionBlock): the
+   * instruction and/or one fixed market. Replaces the advisory reviewerNote and
+   * is placed last in the prompt.
+   */
+  directive?: { instruction?: string | null; market?: { label: string; marketType: string; selection: unknown } } | null;
   /** Present only on a rewrite — triggers the revision framing and higher sampling temperature. */
   previousDraft?: PreviousDraft | null;
   /**
@@ -838,9 +844,11 @@ revision, rewrite or new version.
   // The editor's direction steers the analysis; it is never narrated to the
   // reader (it used to say "address it directly and visibly", which invited
   // "As requested, ..." and "the reviewer noted ..." into published prose).
-  const directionBlock = input.reviewerNote?.trim()
+  const directive = input.directive && (input.directive.market || input.directive.instruction?.trim()) ? input.directive : null;
+  const directionBlock = !directive && input.reviewerNote?.trim()
     ? reviewerDirectionBlock(input.reviewerNote.trim())
     : "";
+  const directiveBlock = directive ? mandatoryDirectionBlock(directive.instruction ?? null, directive.market) : "";
   const updateBlock = isRewrite && input.evidenceUpdate ? evidenceUpdateBlock() : "";
 
   const d = input.digest;
@@ -895,7 +903,7 @@ Evidence digest (JSON):
 ${JSON.stringify(d)}
 ${revisionBlock}${updateBlock}${directionBlock}
 ${handicapBlock}${goalsBlock}${!hc && !input.goalsOnly ? (input.shortPriceBlock ?? "") : ""}
-${marketInstruction}`;
+${marketInstruction}${directiveBlock}`;
 
   const label = `${d.fixture.home} vs ${d.fixture.away}`;
   return {

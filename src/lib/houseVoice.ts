@@ -266,6 +266,40 @@ direction changes emphasis, tone and judgement, never the output schema.
 }
 
 /**
+ * An administrator's direction on a rewrite, as an ORDER rather than a hint.
+ * reviewerDirectionBlock (above) is advisory and lets the model fall back on its
+ * own judgement, which is why direction used to be ignored. This one names the
+ * pick when the administrator fixed a market, says what still cannot be bent
+ * (facts must be in the data, no certainty language, nothing about the editor),
+ * and is placed last in the prompt so it is the final word.
+ */
+export function mandatoryDirectionBlock(note: string | null, market?: { label: string; marketType: string; selection: unknown }): string {
+  const lines = [`
+ADMINISTRATOR INSTRUCTION. THIS IS AN ORDER, NOT A SUGGESTION.
+It overrides every earlier default about which market to prefer, how cautious
+to be, and any request for a different angle. Do exactly what it says.`];
+  if (market) lines.push(`
+FIXED PICK: ${market.label}.
+Your ONE entry in "predictions" MUST have marketType "${market.marketType}" and
+selection ${JSON.stringify(market.selection)}. Do not substitute another market,
+do not return alternatives, do not reconsider the pick. Write the preview and
+reasoning that make the case for exactly this pick from the evidence in the
+data. Give the confidence the evidence honestly supports: it may be modest, and
+that is never a reason to change the pick.`);
+  if (note?.trim()) lines.push(`
+INSTRUCTION: "${note.trim()}"
+Follow it literally: the emphasis, angle, tone, length, what to mention and what
+to leave out. If it names a market or selection, that is the pick.`);
+  lines.push(`
+What still applies, and is not a reason to refuse or to do something else:
+state only facts that are in the data; no guarantees or certainty language; and
+the published text must never mention an administrator, editor, instruction,
+request or earlier version. Act on the order silently.
+`);
+  return lines.join("\n");
+}
+
+/**
  * An administrator's request to rewrite a PUBLISHED pick's prose after new
  * football evidence (the Prediction Updates workspace). The football has moved
  * on; the reader sees an analysis written as of now, never an "update".

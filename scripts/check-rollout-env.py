@@ -7,7 +7,7 @@ import tempfile
 
 MERGER = Path("deploy/ops/merge-rollout-env.py")
 FLAGS = ("EARLY_FIXTURE_MODE", "EARLY_FREE_PUBLICATION_MODE", "PREDICTION_REASSESSMENT_MODE")
-MARKET_FLAGS = ("MARKET_SELECTION_MODE", "MARKET_QUALITY_RANKING", "FREE_TIER_NEUTRAL_BANDS", "MATCH_PREVIEW_MODE")
+MARKET_FLAGS = ("MARKET_SELECTION_MODE", "MARKET_QUALITY_RANKING", "FREE_TIER_NEUTRAL_BANDS", "MATCH_PREVIEW_MODE", "BANK_TRANSFER_BUSINESS_VERIFIED")
 
 
 def run(previous: str | None, incoming: str):
@@ -103,11 +103,11 @@ def verify():
     assert "BANNER=EARLY_FIXTURE_MODE=on" in contents
     # PR #235 market flags: shadow persists, missing defaults off, never promoted
     # from the incoming secret, invalid values and duplicates rejected.
-    shadow_prev = "DATABASE_URL=x\nMARKET_SELECTION_MODE=shadow\nMARKET_QUALITY_RANKING=off\nFREE_TIER_NEUTRAL_BANDS=off\nMATCH_PREVIEW_MODE=noindex\n"
-    promote = "TOKEN=t\nMARKET_SELECTION_MODE=on\nMARKET_QUALITY_RANKING=on\nFREE_TIER_NEUTRAL_BANDS=on\nMATCH_PREVIEW_MODE=on\n"
+    shadow_prev = "DATABASE_URL=x\nMARKET_SELECTION_MODE=shadow\nMARKET_QUALITY_RANKING=off\nFREE_TIER_NEUTRAL_BANDS=off\nMATCH_PREVIEW_MODE=noindex\nBANK_TRANSFER_BUSINESS_VERIFIED=on\n"
+    promote = "TOKEN=t\nMARKET_SELECTION_MODE=on\nMARKET_QUALITY_RANKING=on\nFREE_TIER_NEUTRAL_BANDS=on\nMATCH_PREVIEW_MODE=on\nBANK_TRANSFER_BUSINESS_VERIFIED=on\n"
     kept, kept_contents, _, _ = run(shadow_prev, promote)
     assert kept.returncode == 0
-    for key, value in (("MARKET_SELECTION_MODE", "shadow"), ("MARKET_QUALITY_RANKING", "off"), ("FREE_TIER_NEUTRAL_BANDS", "off"), ("MATCH_PREVIEW_MODE", "noindex")):
+    for key, value in (("MARKET_SELECTION_MODE", "shadow"), ("MARKET_QUALITY_RANKING", "off"), ("FREE_TIER_NEUTRAL_BANDS", "off"), ("MATCH_PREVIEW_MODE", "noindex"), ("BANK_TRANSFER_BUSINESS_VERIFIED", "on")):
         assert kept_contents.count(f"{key}=") == 1 and f"{key}={value}" in kept_contents
     fresh, fresh_contents, _, _ = run(None, promote)
     assert fresh.returncode == 0 and all(f"{key}=off" in fresh_contents for key in MARKET_FLAGS)
@@ -116,7 +116,7 @@ def verify():
     again, again_contents, _, _ = run(kept_contents, promote)
     assert again.returncode == 0 and again_contents == kept_contents
     for corrupt in ("MARKET_SELECTION_MODE=enabled\n", "MARKET_QUALITY_RANKING=shadow\n", "MATCH_PREVIEW_MODE=true\n",
-                    "FREE_TIER_NEUTRAL_BANDS=on\nFREE_TIER_NEUTRAL_BANDS=off\n"):
+                    "FREE_TIER_NEUTRAL_BANDS=on\nFREE_TIER_NEUTRAL_BANDS=off\n", "BANK_TRANSFER_BUSINESS_VERIFIED=true\n"):
         bad, same, _, _ = run("DATABASE_URL=secret-value\n" + corrupt, incoming)
         assert bad.returncode != 0 and same == "DATABASE_URL=secret-value\n" + corrupt
         assert "secret-value" not in bad.stdout + bad.stderr

@@ -17,7 +17,8 @@ import { buildAnalysis } from "@/lib/predictionAnalysis";
 import { resolveGenerationRisk } from "@/lib/ai/generationRisk";
 import { proseViolations, describeProseViolations } from "@/lib/ai/proseGate";
 import { oddsForRows } from "@/lib/reviewQueue";
-import { betterMarketBlock, priceVerdict } from "@/lib/marketPricePolicy";
+import { betterMarketBlock, explainRanking, priceVerdict, rankDrafts } from "@/lib/marketPricePolicy";
+import { sameDirectedMarket, validDirectedMarket, type DirectedMarket } from "@/lib/directedMarkets";
 import { automaticOddsFailure } from "@/lib/autoOddsFloor";
 import { isUnpayableDoubleChance } from "@/lib/shortPriceGuard";
 import { farAboveMarket } from "@/lib/marketSanity";
@@ -54,7 +55,11 @@ export class RewriteError extends Error {
  */
 export type RewriteMode = "rewrite" | "repick";
 
-export async function rewritePrediction(opts: { predictionId: string; reviewerNote?: string | null; requestedById: string; mode?: RewriteMode }) {
+export async function rewritePrediction(opts: {
+  predictionId: string; reviewerNote?: string | null; requestedById: string; mode?: RewriteMode;
+  /** An ordered market: the pick MUST be this one. Enforced after the model answers (see below). */
+  market?: DirectedMarket | null;
+}) {
   const { predictionId, requestedById } = opts;
   const mode: RewriteMode = opts.mode ?? "rewrite";
   const reviewerNote = opts.reviewerNote?.trim() || null;
@@ -91,23 +96,36 @@ export async function rewritePrediction(opts: { predictionId: string; reviewerNo
   // same post-parse enforcement. Otherwise a rewrite could turn a row filed
   // under GOALS alone into, say, BTTS — losing its only category.
   const goalsOnly = prediction.provenance === GOALS_GENERATED_PROVENANCE;
-  // Prices on file, for a re-pick of an ordinary pick. A Goals row is one fixed
-  // market and a plain rewrite keeps the task as it was.
-  const repick = mode === "repick" && !goalsOnly;
-  const odds = repick ? (await oddsForRows([prediction])).get(prediction.id) ?? null : null;
+  // An ordered market is only meaningful for an ordinary pick: a Goals row is
+  // one fixed market. It always means "rewrite this as that pick", never a re-pick.
+  const directedMarket = !goalsOnly && opts.market ? opts.market : null;
+  if (opts.market && !directedMarket) throw new RewriteError("This pick is a fixed Goals market; its market cannot be changed here.", 409);
+  if (directedMarket && !validDirectedMarket(directedMarket)) throw new RewriteError("That market is not one that can be ordered.", 400);
+  // Prices on file: for a re-pick, and to tell the reviewer what an ordered
+  // market pays.
+  const repick = mode === "repick" && !goalsOnly && !directedMarket;
+  const odds = repick || directedMarket ? (await oddsForRows([prediction])).get(prediction.id) ?? null : null;
   const home = prediction.homeTeam ?? "Home";
   const away = prediction.awayTeam ?? "Away";
+  const labelOf = (m: { marketType: string; selection: unknown }) =>
+    deriveMarketAndPick(m.marketType as MarketType, m.selection as Selection, home, away, { market: "Other", pick: "" });
   const ruledOut = repick
     ? `\nTHE CURRENT PICK WAS RULED OUT BY THE REVIEWER: ${prediction.market}: ${prediction.pick} (${priceVerdict(odds, prediction.marketType, prediction.selection).label}). ` +
       `Do not return it again. Return 2 or 3 different markets, each supported by the evidence, strongest first.\n`
     : "";
-  const { output, usage, model } = await generatePredictionForFixture({
+  // The administrator's words are an ORDER (see mandatoryDirectionBlock), not
+  // the advisory note a Goals row still gets.
+  const ordered = !goalsOnly && (!!reviewerNote || !!directedMarket);
+  const ask = (extraInstruction = "") => generatePredictionForFixture({
     digest,
     tiers: riskRoute.promptTiers,
     riskCalibration: riskRoute.calibration !== "legacy",
     ...(repick ? { marketBreadth: "multi" as const, shortPriceBlock: ruledOut + betterMarketBlock(odds, home, away) } : {}),
     ...(goalsOnly ? { goalsOnly: true } : {}),
-    reviewerNote,
+    ...(ordered
+      ? { directive: { instruction: [reviewerNote, extraInstruction].filter(Boolean).join("\n"),
+          ...(directedMarket ? { market: { label: `${labelOf(directedMarket).market}: ${labelOf(directedMarket).pick}`, marketType: directedMarket.marketType, selection: directedMarket.selection } } : {}) } }
+      : { reviewerNote }),
     previousDraft: {
       matchPreview: prediction.matchPreview,
       reasoning: prediction.reasoning,
@@ -115,16 +133,41 @@ export async function rewritePrediction(opts: { predictionId: string; reviewerNo
       confidence: prediction.confidence,
     },
   });
-
-  const drafts = Array.isArray(output.predictions) ? output.predictions : [];
-  // The same price rules generation applies. A re-pick takes the first draft that
-  // clears them; if none does, the strongest draft is kept and flagged so the
+  let { output, usage, model } = await ask();
+  let drafts = Array.isArray(output.predictions) ? output.predictions : [];
+  // The ordered market is enforced here, not just asked for. If the model wrote
+  // anything else, ask once more naming exactly what it got wrong; if it still
+  // will not, say so rather than quietly writing a pick the administrator did
+  // not order.
+  if (directedMarket && !drafts.some((d) => sameDirectedMarket(d, directedMarket))) {
+    const again = await ask(`Your previous answer did not use the fixed pick. The pick is ${labelOf(directedMarket).pick}, marketType "${directedMarket.marketType}". Return exactly that and nothing else.`);
+    const add = (x: number | null, y: number | null) => (x == null && y == null ? null : (x ?? 0) + (y ?? 0));
+    usage = { promptTokens: add(usage.promptTokens, again.usage.promptTokens), outputTokens: add(usage.outputTokens, again.usage.outputTokens), totalTokens: add(usage.totalTokens, again.usage.totalTokens) };
+    output = again.output; model = again.model;
+    drafts = Array.isArray(output.predictions) ? output.predictions : [];
+    if (!drafts.some((d) => sameDirectedMarket(d, directedMarket))) {
+      throw new RewriteError(`The model would not write ${labelOf(directedMarket).pick}. The draft is unchanged: try the instruction again, or edit the pick by hand.`, 422);
+    }
+  }
+  // The same price rules generation applies, then a ranking by rules a reviewer
+  // can read (rankDrafts), not the model's order: the strongest candidate whose
+  // price clears wins. If none clears, the strongest is kept and flagged so the
   // reviewer sees it still needs attention rather than being told it is fixed.
   const clears = (p: (typeof drafts)[number]) =>
     !isUnpayableDoubleChance(odds, p.marketType, p.selection) && automaticOddsFailure(odds, p.marketType, p.selection) === null
     && !priceVerdict(odds, p.marketType, p.selection).blocksPublication && !farAboveMarket(odds, p);
-  const draft = goalsOnly ? pickGoalsDraft(drafts).pick : repick ? (drafts.find(clears) ?? drafts[0]) : drafts[0];
+  let why = "";
+  let draft: (typeof drafts)[number] | undefined;
+  if (goalsOnly) draft = pickGoalsDraft(drafts).pick ?? undefined;
+  else if (directedMarket) draft = drafts.find((d) => sameDirectedMarket(d, directedMarket));
+  else if (repick) {
+    const ranked = rankDrafts(odds, drafts);
+    const best = ranked.find((r) => clears(r.draft)) ?? ranked[0];
+    draft = best?.draft;
+    if (best) why = explainRanking([best, ...ranked.filter((r) => r !== best)], (d) => labelOf(d).pick);
+  } else draft = drafts[0];
   const priceCleared = !repick || (draft ? clears(draft) : false);
+  const priceLabel = draft ? priceVerdict(odds ?? null, draft.marketType, draft.selection).label : null;
   if (!draft) {
     throw new RewriteError(
       goalsOnly
@@ -183,7 +226,7 @@ export async function rewritePrediction(opts: { predictionId: string; reviewerNo
   const job = await prisma.aIJob.create({
     data: {
       userId: requestedById,
-      prompt: JSON.stringify({ rewriteOf: predictionId, reviewerNote }),
+      prompt: JSON.stringify({ rewriteOf: predictionId, reviewerNote, ...(directedMarket ? { directedMarket: { marketType: directedMarket.marketType, selection: directedMarket.selection } } : {}) }),
       model,
       rawOutput: JSON.stringify(output),
       status: "COMPLETED",
@@ -230,5 +273,5 @@ export async function rewritePrediction(opts: { predictionId: string; reviewerNo
   // change the market, so this is also what adds or removes GOALS.
   await setPredictionCategories(predictionId, updated.categories.map((c) => c.category), updated);
 
-  return { prediction: updated, job, archivedCount: history.length + 1, priceCleared };
+  return { prediction: updated, job, archivedCount: history.length + 1, priceCleared, why, priceLabel };
 }

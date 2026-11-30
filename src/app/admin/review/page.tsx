@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DuplicatePublishReview, type DuplicateChoice } from "@/components/admin/DuplicatePublishReview";
 import type { DuplicateReview } from "@/lib/duplicatePublication";
 import type { QueueItem } from "@/lib/reviewQueue";
+import { RewriteRequest } from "@/components/RewriteRequest";
 
 type Queue = { ready: QueueItem[]; attention: QueueItem[]; updatesAwaitingDecision: number };
 type BulkResult = { failed: { id: string; error?: string }[]; needsReview: DuplicateReview[]; reviews: DuplicateReview[]; clean: string[]; missing: string[]; updated: number; overridden: number };
@@ -26,9 +27,9 @@ async function bulk(action: "PUBLISH" | "ARCHIVE", ids: string[], extra: Record<
   return merged;
 }
 
-function Row({ item, ready, busy, working, onPublish, onArchive, onRewrite, onRepick }: {
+function Row({ item, ready, busy, working, onPublish, onArchive, onRewritten, onRepick }: {
   item: QueueItem; ready: boolean; busy: boolean; working: string | null;
-  onPublish: () => void; onArchive: () => void; onRewrite: () => void; onRepick: () => void;
+  onPublish: () => void; onArchive: () => void; onRewritten: (prediction: any, result?: any) => void; onRepick: () => void;
 }) {
   const mine = working?.startsWith(item.id) ? working.slice(item.id.length + 1) : null;
   return (
@@ -56,7 +57,7 @@ function Row({ item, ready, busy, working, onPublish, onArchive, onRewrite, onRe
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {ready && <button className="btn btn-primary text-sm" disabled={busy} onClick={onPublish}>Approve &amp; publish</button>}
         <button className={`btn text-sm ${ready ? "btn-ghost" : "btn-primary"}`} disabled={busy} onClick={onRepick}>{mine === "repick" ? "Finding a better pick…" : "Find better pick"}</button>
-        <button className="btn btn-ghost text-sm" disabled={busy} onClick={onRewrite}>{mine === "rewrite" ? "Rewriting…" : "Rewrite text"}</button>
+        <RewriteRequest predictionId={item.id} compact home={item.home} away={item.away} onDone={onRewritten} />
         <Link href={`/admin/predictions/${item.id}`} className="btn btn-ghost text-sm">Edit by hand</Link>
         <button className="btn btn-ghost text-sm" disabled={busy} onClick={onArchive}>Archive</button>
       </div>
@@ -123,10 +124,15 @@ export default function ReviewQueuePage() {
       const r = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof r.error === "string" ? r.error : "That did not work. Try again shortly.");
       setNotice(mode === "rewrite" ? "Rewritten. Read it, then approve." : r.priceCleared === false
-        ? "No better-priced market was supported by the evidence, so the strongest option is shown and still needs attention. Edit it by hand or archive it."
-        : `New pick: ${r.prediction?.pick ?? ""}. Read it, then approve.`);
+        ? `No better-priced market was supported by the evidence, so the strongest option is shown and still needs attention. ${r.why ?? ""} Order a market with Rewrite, edit it by hand, or archive it.`
+        : `New pick: ${r.prediction?.pick ?? ""}. ${r.why ?? ""} Read it, then approve.`);
     } catch (e) { setNotice(e instanceof Error ? e.message : "That did not work."); }
     finally { setBusy(false); setWorking(null); await load(); }
+  }
+
+  function rewritten(r: { why?: string; priceLabel?: string | null } | undefined) {
+    setNotice(`Rewritten${r?.priceLabel ? ` (price: ${r.priceLabel})` : ""}. Read it, then approve.`);
+    void load();
   }
 
   async function archive(id: string) {
@@ -171,7 +177,7 @@ export default function ReviewQueuePage() {
             {ready.length > 0 && <button className="btn btn-primary text-sm" disabled={busy} onClick={() => publish(ready.map((i) => i.id))}>Approve &amp; publish all {ready.length}</button>}
           </div>
           <ul className="space-y-3">
-            {ready.map((i) => <Row key={i.id} item={i} ready busy={busy} working={working} onPublish={() => publish([i.id])} onArchive={() => archive(i.id)} onRewrite={() => redo(i.id, "rewrite")} onRepick={() => redo(i.id, "repick")} />)}
+            {ready.map((i) => <Row key={i.id} item={i} ready busy={busy} working={working} onPublish={() => publish([i.id])} onArchive={() => archive(i.id)} onRewritten={(_p, r) => rewritten(r)} onRepick={() => redo(i.id, "repick")} />)}
           </ul>
           {ready.length === 0 && <p className="text-sm text-gray-400">Nothing is ready right now.</p>}
         </section>
@@ -181,7 +187,7 @@ export default function ReviewQueuePage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Needs attention</h2>
           <ul className="space-y-3">
-            {attention.map((i) => <Row key={i.id} item={i} ready={false} busy={busy} working={working} onPublish={() => undefined} onArchive={() => archive(i.id)} onRewrite={() => redo(i.id, "rewrite")} onRepick={() => redo(i.id, "repick")} />)}
+            {attention.map((i) => <Row key={i.id} item={i} ready={false} busy={busy} working={working} onPublish={() => undefined} onArchive={() => archive(i.id)} onRewritten={(_p, r) => rewritten(r)} onRepick={() => redo(i.id, "repick")} />)}
           </ul>
         </section>
       )}

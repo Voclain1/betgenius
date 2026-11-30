@@ -215,7 +215,7 @@ export default function AIPanel() {
                   <button className="btn btn-primary text-sm" onClick={() => act(p.id, "PUBLISH")}>Publish</button>
                   <button className="btn btn-ghost text-sm" onClick={() => act(p.id, "ARCHIVE")}>Archive</button>
                   {p.status === "PENDING_REVIEW" && (
-                    <RewriteRequest predictionId={p.id} rewriteCount={p.rewriteCount ?? 0} compact onDone={(np) => applyRewrite(p.id, np)} />
+                    <RewriteRequest predictionId={p.id} rewriteCount={p.rewriteCount ?? 0} compact home={p.homeTeam ?? undefined} away={p.awayTeam ?? undefined} onDone={(np) => applyRewrite(p.id, np)} />
                   )}
                 </div>
               </div>
