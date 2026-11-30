@@ -27,6 +27,7 @@
  * BANKER_PASS_MODE=off disables it.
  */
 import { lagosDateKey } from "@/lib/lagosDate";
+import { BANKER_MAX_PICKS } from "@/lib/geniusCuration";
 import { leaguePriorityRank } from "@/lib/leagues";
 import { matchKey } from "@/lib/slug";
 import { isPaidOnlyProvenance } from "@/lib/paidOnly";
@@ -36,8 +37,8 @@ import type { AutoOddsFailure } from "@/lib/autoOddsFloor";
 export const BANKER_PASS_INTENT = "BANKER_PASS" as const;
 export const BANKER_PASS_FLOOR = 75;
 export const BANKER_PASS_MIN_MARKET = 70;
-export const BANKER_PASS_PER_KICKOFF_DAY = 10;
-export const BANKER_PASS_DAILY_SPEND = 15;
+export const BANKER_PASS_PER_KICKOFF_DAY = 15;
+export const BANKER_PASS_DAILY_SPEND = 20;
 export const BANKER_PASS_RUN_LIMIT = 1;
 export const BANKER_PASS_MIN_LEAD_MS = 60 * 60_000;
 export const BANKER_PASS_BACKOFF_LOCK_PREFIX = "banker-pass-retry:";
@@ -164,7 +165,7 @@ export type BankerPublishBlock =
   | "NO_MATCH_CONTEXT" | "PRICE_CHECK_FAILED" | "TOO_CLOSE_TO_KICKOFF" | "ANOTHER_BANKER_ON_FIXTURE" | "PAID_ONLY" | "BANKER_DAY_FULL" | "NO_VERIFIED_PRICE";
 
 /** Banker's daily size (geniusCuration.ts BANKER_MAX_PICKS); the pass never publishes past it. */
-export const BANKER_DAY_MAX = 7;
+export const BANKER_DAY_MAX = BANKER_MAX_PICKS;
 
 /**
  * May this Banker-pass draft be published with no reviewer? Pure. A draft that
