@@ -823,10 +823,10 @@ export function classifyPaidTierDrift(rows: readonly PaidTierDriftRow[]): PaidTi
  * site-wide; see VIP_ROUTE_CUTOVER) is the evidence for selecting this way.
  */
 /**
- * Up to seven a day. A good card gives five to seven; a scarce one gives what
- * clears the floor, and three is a normal thin day. Never filled to a target.
+ * Up to ten a day (owner decision, 30 Nov 2026; was seven), provided each one
+ * clears the floor. A scarce day gives what clears it. Never filled to a target.
  */
-export const BANKER_MAX_PICKS = 7;
+export const BANKER_MAX_PICKS = 10;
 
 /** A Banker must clear the VIP bar. The floor is hard: a thin day gets fewer bankers, not weaker ones. */
 export const BANKER_CONFIDENCE_FLOOR = VIP_CONFIDENCE_FLOOR;

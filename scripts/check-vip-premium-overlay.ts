@@ -284,25 +284,31 @@ async function main() {
     const fresh = (p: number, books = 6, ageMin = 30) => ({ oddsJson: oddsFor(p, books), fetchedAt: new Date(NOW.getTime() - ageMin * 60_000), lastAttemptAt: null });
     const [a, b, c, d, e] = cands([[30, 20], [31, 20], [32, 20], [33, 20], [34, 20]]);
     const r = overlay.qualifyVipPremiumTargets([a, b, c, d, e], q([[a, fresh(78)], [b, fresh(86)], [c, fresh(86, 4)], [d, fresh(70)], [e, fresh(90, 6, 150)]]), NOW, 6);
-    eq("odds: fresh, 5+ books, market >= 75 qualify — strongest market first", r.targets.map((t: Any) => t.fixtureApiId), [9031, 9030]);
-    eq("odds: stale, thin (under 5 books) and sub-bar quotes are refused with a reason", r.skipped, { NO_QUOTED_MARKET: 1, MARKET_BELOW_BAR: 1, NO_FRESH_QUOTE: 1 });
-    eq("odds: freshly priced / qualified counts", [r.freshlyPriced, r.qualified], [4, 2]);
+    // Sellable targeting (owner decision, 30 Nov 2026): a selection at 75-87% in any confirmable market.
+    // d is a 70% home favourite: its match winner is below the bar but its derived Draw No Bet (83.8%) is sellable.
+    eq("odds: fresh, 5+ books, a SELLABLE selection (75-87%) qualifies — strongest first", r.targets.map((t: Any) => t.fixtureApiId), [9031, 9033, 9030]);
+    eq("odds: stale and thin (under 5 books) quotes are refused with a reason", r.skipped, { NO_QUOTED_MARKET: 1, NO_FRESH_QUOTE: 1 });
+    eq("odds: freshly priced / qualified counts", [r.freshlyPriced, r.qualified], [4, 3]);
+    const [g55, g90] = cands([[36, 20], [37, 20]]);
+    const rb = overlay.qualifyVipPremiumTargets([g55, g90], q([[g55, fresh(55)], [g90, fresh(90)]]), NOW, 6);
+    eq("odds: nothing reaches 75 -> MARKET_BELOW_BAR; everything at 75+ is too short to sell -> ONLY_TOO_SHORT", rb.skipped, { MARKET_BELOW_BAR: 1, ONLY_TOO_SHORT: 1 });
+    eq("odds: a 90% favourite (too short to sell in every market) is not targeted", rb.targets.length, 0);
     eq("odds: the limit is respected", overlay.qualifyVipPremiumTargets([a, b], q([[a, fresh(78)], [b, fresh(86)]]), NOW, 1).targets.length, 1);
 
     const experimentDay = a.kickoff.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
     const experimentQuotes = q([[a, fresh(90)], [b, fresh(78)]]);
     const expanded = { used: new Map([[experimentDay, 8]]), quota: 8, byDay: new Map([[experimentDay, 16]]) };
-    eq("experiment: additional allowance retains strongest-first ranking including >86.96 favourites", overlay.qualifyVipPremiumTargets([b,a], experimentQuotes, NOW, 1, expanded).targets.map((t: Any)=>t.fixtureApiId), [a.fixtureApiId]);
+    eq("experiment: additional allowance targets the sellable fixture, not the too-short 90% favourite", overlay.qualifyVipPremiumTargets([b,a], experimentQuotes, NOW, 1, expanded).targets.map((t: Any)=>t.fixtureApiId), [b.fixtureApiId]);
     eq("experiment: upper bound 16 is enforced", overlay.qualifyVipPremiumTargets([a,b], experimentQuotes, NOW, 1, {...expanded,used:new Map([[experimentDay,16]])}).targets.length,0);
     eq("experiment: baseline eight stays closed without per-day activation", overlay.qualifyVipPremiumTargets([a,b], experimentQuotes, NOW, 1, {used:expanded.used,quota:8}).targets.length,0);
     eq("experiment: missing activation on another day stays closed", overlay.qualifyVipPremiumTargets([a,b], experimentQuotes, NOW, 1, {...expanded,byDay:new Map([["2099-01-01",16]])}).targets.length,0);
-    eq("experiment: thin books are still rejected", overlay.qualifyVipPremiumTargets([a], q([[a,fresh(90,4)]]), NOW, 1, expanded).targets.length,0);
-    eq("experiment: stale quote is still rejected", overlay.qualifyVipPremiumTargets([a], q([[a,fresh(90,6,150)]]), NOW, 1, expanded).targets.length,0);
-    eq("experiment: market floor is still enforced", overlay.qualifyVipPremiumTargets([a], q([[a,fresh(70)]]), NOW, 1, expanded).targets.length,0);
+    eq("experiment: thin books are still rejected", overlay.qualifyVipPremiumTargets([a], q([[a,fresh(80,4)]]), NOW, 1, expanded).targets.length,0);
+    eq("experiment: stale quote is still rejected", overlay.qualifyVipPremiumTargets([a], q([[a,fresh(80,6,150)]]), NOW, 1, expanded).targets.length,0);
+    eq("experiment: market floor is still enforced", overlay.qualifyVipPremiumTargets([a], q([[a,fresh(55)]]), NOW, 1, expanded).targets.length,0);
 
     // Supply reliability: the warm-band skip record is diagnostic only.
-    eq("warm-band record: one entry per skipped warm-band candidate, with the reason", r.warmBandSkips.map((s: Any) => s.reason).sort(), ["MARKET_BELOW_BAR", "NO_FRESH_QUOTE", "NO_QUOTED_MARKET"]);
-    eq("warm-band record: the signal is kept when the quote was read", r.warmBandSkips.find((s: Any) => s.reason === "MARKET_BELOW_BAR")?.signal != null, true);
+    eq("warm-band record: one entry per skipped warm-band candidate, with the reason", r.warmBandSkips.map((s: Any) => s.reason).sort(), ["NO_FRESH_QUOTE", "NO_QUOTED_MARKET"]);
+    eq("warm-band record: a quote that was read but not sellable is recorded too", rb.warmBandSkips.map((s: Any) => s.reason).sort(), ["MARKET_BELOW_BAR", "ONLY_TOO_SHORT"]);
     eq("warm-band record: ...and null when no fresh quote existed", r.warmBandSkips.find((s: Any) => s.reason === "NO_FRESH_QUOTE")?.signal, null);
     eq("warm-band record: quote age is recorded", r.warmBandSkips.find((s: Any) => s.reason === "NO_FRESH_QUOTE")?.quoteAgeMinutes, 150);
     eq("warm-band record: targets are never listed", r.warmBandSkips.some((s: Any) => r.targets.some((t: Any) => t.matchKey === s.matchKey)), false);
@@ -535,9 +541,10 @@ async function main() {
     oddsCalls.length = 0;
 
     const sel = await pipeline.selectVipPremiumTargets(NOW, 6, { warmOdds: true });
-    eq("select: targets the covered fixture the market backs", sel.targets.map((t: Any) => t.matchKey), [f1.key]);
+    // f3 is a 70% favourite: its derived Draw No Bet (83.8%) is sellable, so it is a target too (sellable targeting).
+    eq("select: targets the covered fixtures with a sellable selection, strongest first", sel.targets.map((t: Any) => t.matchKey), [f1.key, f3.key]);
     eq("select: one odds call — the unpriced fixture inside 24h, nothing for the 30h one or the fresh one", oddsCalls, [f1.key]);
-    eq("select: funnel counts", [sel.considered, sel.inScope, sel.freshlyPriced, sel.qualified, sel.oddsCalls, sel.warmed], [3, 3, 2, 1, 1, 1]);
+    eq("select: funnel counts", [sel.considered, sel.inScope, sel.freshlyPriced, sel.qualified, sel.oddsCalls, sel.warmed], [3, 3, 2, 2, 1, 1]);
     eq("select: never writes the generation ledger", writes.filter((w) => w.startsWith("generationAttempt")), []);
 
     writes.length = 0;
@@ -545,9 +552,10 @@ async function main() {
     db.odds.set(f3.key, { oddsJson: oddsFor(88), fetchedAt: new Date(NOW.getTime() - 20 * 60_000), lastAttemptAt: null });
     const run = await worker.runVipPremiumGeneration({ authorId: "admin", limit: 6, now: NOW });
     eq("run: one fixture per run, however many qualify", [run.claimed, generated.length], [1, 1]);
-    eq("run: generates with the paid intent, on the target fixture", [generated[0]?.intent, generated[0]?.categories, generated[0]?.fixtureApiId], ["VIP_PREMIUM", ["FEATURED"], 9042]);
+    // f3 is now an 88% favourite: too short to sell in every market, so the attempt goes to f1 (84%).
+    eq("run: generates with the paid intent, on the sellable fixture (not the too-short favourite)", [generated[0]?.intent, generated[0]?.categories, generated[0]?.fixtureApiId], ["VIP_PREMIUM", ["FEATURED"], 9040]);
     eq("run: never writes the generation ledger", writes.filter((w) => w.startsWith("generationAttempt")), []);
-    check("run: reports its targeting diagnostics", run.vipPremium.qualified === 2 && run.vipPremium.targets.length === 1, run.vipPremium);
+    check("run: reports its targeting diagnostics", run.vipPremium.qualified === 1 && run.vipPremium.targets.length === 1 && run.vipPremium.skipped.ONLY_TOO_SHORT === 1, run.vipPremium);
 
     // The gate and automatic publication.
     const draft = (id: string, confidence: number, fx: ReturnType<typeof fixture>, o: { kickoff?: Date; now?: Date } = {}) => ({
@@ -648,7 +656,13 @@ async function main() {
     eq("odds floor: a confirmed 90% market earns no tier", overlay.paidTierFor({ confirmed: true, marketProbability: 90 }, 88), null);
     eq("odds floor: ...86% still earns PREMIUM", overlay.paidTierFor({ confirmed: true, marketProbability: 86 }, 84), "PREMIUM");
     const rShort = await gate(g, [draft("short88", 88, g)], 90, [ordinaryVip]);
-    check("odds floor: the gate promotes nothing on a 90% favourite's straight win, and archives it", rShort.promotedVip.length + rShort.promotedPremium.length === 0 && writes.includes("prediction.archive:short88"), { rShort, writes });
+    check("odds floor: the gate promotes nothing on a 90% favourite's straight win...", rShort.promotedVip.length + rShort.promotedPremium.length === 0, rShort);
+    check("...and, as the fixture's only draft, keeps it for admin review instead of archiving it (owner decision, 30 Nov 2026)",
+      rShort.heldForAdmin.some((h: Any) => h.predictionId === "short88") && !writes.includes("prediction.archive:short88"), { rShort, writes });
+    const { heldForAdminChoice } = pipeline;
+    eq("held for admin: the strongest draft (highest confidence, then smallest gap) is the one kept",
+      heldForAdminChoice([{ id: "a", row: { confidence: 74 }, verdict: { gapPP: 2 } }, { id: "b", row: { confidence: 74 }, verdict: { gapPP: 1 } }, { id: "c", row: { confidence: 70 }, verdict: { gapPP: 0 } }])?.id, "b");
+    eq("held for admin: nothing to keep from nothing", heldForAdminChoice([]), null);
 
     // The publish verdict itself, rule by rule.
     const pubRow = { provenance: "PREMIUM_GENERATED", intent: "VIP_PREMIUM", status: "PENDING_REVIEW", rewriteCount: 0, marketType: "MATCH_WINNER", confidence: 84, contextComplete: true, leagueApiId: 39, categories: ["VIP", "PREMIUM"] };
@@ -732,9 +746,13 @@ async function main() {
     const { lowerRiskPickBlock } = require("../src/lib/ai/analysis");
     const block = lowerRiskPickBlock(["Match Winner: Arsenal", "Goals Over/Under: Over 2.5"]);
     check("distinct: the prompt lists each existing pick and forbids repeating it", block.includes("  - Match Winner: Arsenal") && block.includes("  - Goals Over/Under: Over 2.5") && /Do not return any of them/.test(block));
-    check("distinct: ...steers to the lower-risk markets the odds check can price, not team totals or handicaps",
-      ["DOUBLE_CHANCE", "DRAW_NO_BET", "OVER_UNDER", "BTTS", "MATCH_WINNER"].every((m) => block.includes(m)) && !/TEAM_TOTAL|EUROPEAN_HANDICAP/.test(block));
-    check("distinct: ...and never names the product, a tier or the market price to the model", !/VIP|PREMIUM|tier|odds|price|bookmaker/i.test(block));
+    // Owner decision (30 Nov 2026): no market is dropped; when the safest choice is too short to sell,
+    // the model also offers match winner, win either half, team totals or a goals line. Never a handicap.
+    check("distinct: ...offers every suitable market, including win either half and team totals, never handicaps",
+      ["DOUBLE_CHANCE", "DRAW_NO_BET", "OVER_UNDER", "BTTS", "MATCH_WINNER", "WIN_EITHER_HALF", "TEAM_TOTAL"].every((m) => block.includes(m)) && !/EUROPEAN_HANDICAP/.test(block));
+    check("distinct: ...asks for alternatives when the safest choice is too short, without dropping it", /ALSO give the next\s+suitable market/.test(block) && /Do not drop\s+a market only because it is short/.test(block));
+    check("distinct: ...a short price is never a reason to inflate confidence, and the bar is never lowered", /short price is not a reason to inflate it/.test(block) && /Never lower your standard/.test(block));
+    check("distinct: ...and never names the product, a tier or a bookmaker to the model", !/VIP|PREMIUM|\btier\b|bookmaker|odds/i.test(block));
     check("distinct: with nothing on the fixture, there is no list", !/ALREADY on this fixture/.test(lowerRiskPickBlock([])));
 
     const feeds = code("src/lib/categoryPredictions.ts");

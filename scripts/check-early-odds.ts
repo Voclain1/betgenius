@@ -108,7 +108,8 @@ const normalQueueSource = readFileSync("src/lib/generation/queue.ts", "utf8");
 const selectiveSource = readFileSync("src/lib/generation/selectiveLeagues.ts", "utf8");
 const discoverySource = readFileSync("src/lib/generation/earlyFixtureDiscovery.ts", "utf8");
 assert.ok(generationContextSource.includes("cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT") &&
-  generationContextSource.includes("input.intent === EARLY_FREE_GENERATION_INTENT) : null") &&
+  generationContextSource.includes("const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT") &&
+  generationContextSource.includes("cacheOnly) : null") &&
   generationContextSource.includes("if (cacheOnly || fixtureApiId == null"),
   "early prediction creation reads cached form, standings, H2H and prices without provider refresh");
 assert.ok(selectorSource.includes("loadSelectiveTables(inWindow, now, opts.cacheOnly === true)") &&

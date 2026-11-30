@@ -170,21 +170,30 @@ check("7 2-4 incremental is inconclusive", researchDecision(30, 3, 0.2) === "INC
   const gen = src("src/lib/ai/generate.ts");
   const code = (text: string) => text.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
   const genLines = code(gen).filter((l) => /cacheOnly/.test(l));
-  const intentGated = /cacheOnly(?::| =) input\.intent === EARLY_FREE_GENERATION_INTENT\b/;
+  // The early FREE intent, or the explicit cacheOnlyEvidence opt-in that only the combo pass sets (checked below).
+  const intentGated = /cacheOnly(?::| =) input\.intent === EARLY_FREE_GENERATION_INTENT( \|\| input\.cacheOnlyEvidence === true)?\b/;
   const allowedGen = [
     intentGated, // digest assembly / evidence-reason flag
     /^\s*homeId: homeApiId, awayId: awayApiId, cacheOnly,\s*$/, // passes the intent-derived const
     /^\s*cacheOnly = false,\s*$/, // loadFixtureOdds parameter default: refreshes unless told otherwise
     /^\s*if \(cacheOnly \|\| fixtureApiId == null/, // the read of that parameter
+    /^\s*cacheOnly\) : null;\s*$/, // loadFixtureOdds receives the derived const
+    /^\s*\(!cacheOnly \|\| !sources\.stale\?\.length\);\s*$/, // stale cached parts make a cache-only row incomplete
+    /^\s*cacheOnlyEvidence\?: boolean;\s*$/, // the opt-in field
   ];
   const stray = genLines.filter((l) => !allowedGen.some((re) => re.test(l)));
   check("9 production generation sets cacheOnly only from the early FREE intent", genLines.length > 0 && stray.length === 0 && !/cacheOnly:\s*true/.test(gen));
-  check("9 generation's odds lookup is cache-only only for the early FREE intent",
-    /loadFixtureOdds\([^)]*\n?\s*input\.intent === EARLY_FREE_GENERATION_INTENT\)/.test(gen));
+  check("9 generation's odds lookup follows the same cache-only decision",
+    /loadFixtureOdds\([^)]*\n?\s*cacheOnly\) : null/.test(gen));
   const worker = src("src/lib/generation/worker.ts");
   const workerLines = code(worker).filter((l) => /cacheOnly/.test(l));
-  check("9 the worker derives cacheOnly only from the early FREE intent",
-    workerLines.length > 0 && workerLines.every((l) => /cacheOnly: opts\.intent === EARLY_FREE_GENERATION_INTENT/.test(l)));
+  // Combo pass (src/lib/comboPass.ts): cache-only unless the day's budget has room.
+  const comboPassLine = /const cacheOnly = !comboPassMayFetch\(|comboPass\.cacheOnly = cacheOnly|cacheOnlyEvidence: cacheOnly|cacheOnly: boolean \| null|stoodDown: null, considered: 0, skipped: \{\}, dayTargets: \{\}, target: null, cacheOnly: null/;
+  check("9 the worker derives cacheOnly only from the early FREE intent or the combo pass's budget check",
+    workerLines.length > 0 && workerLines.every((l) => /cacheOnly: opts\.intent === EARLY_FREE_GENERATION_INTENT/.test(l) || comboPassLine.test(l)));
+  // Only the worker's combo pass passes the opt-in (generate.ts declares the field).
+  check("9 only the combo pass opts generation into cache-only evidence",
+    (code(worker).join("\n").match(/cacheOnlyEvidence:/g) ?? []).length === 1 && /comboPass: true,\s*cacheOnlyEvidence: cacheOnly/.test(worker));
   const early = src("src/lib/generation/earlyGeneration.ts");
   check("9 early FREE generation also runs under the provider-call hard stop", /withNoFootballApiCalls\(\(\) => runGeneration\(\{[\s\S]*?intent: EARLY_FREE_GENERATION_INTENT/.test(early));
   const walk = (dir: string): string[] => readdirSync(join(__dirname, "..", dir)).flatMap((n) => {

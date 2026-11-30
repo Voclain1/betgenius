@@ -9,7 +9,7 @@
  *   REQUIRE_READ_ONLY=1 npx tsx scripts/diagnose-paid-drafts.ts [days]
  */
 import { PrismaClient } from "@prisma/client";
-import { evaluateMarketConfirmed, MC_MIN_MODEL_CONFIDENCE, MC_MAX_GAP_PP } from "../src/lib/marketConfirmed";
+import { evaluateMarketConfirmed, sellableSignal, lopsidednessSignal, MC_MIN_MODEL_CONFIDENCE, MC_MAX_GAP_PP } from "../src/lib/marketConfirmed";
 import { toBookmakerSelection, type FixtureOdds } from "../src/lib/odds";
 import { matchKey } from "../src/lib/slug";
 import { tooShortForPaid, PAID_MAX_MARKET_PROBABILITY } from "../src/lib/vipPremiumOverlay";
@@ -45,6 +45,8 @@ async function main() {
   let modelLowMarketOk = 0, marketOkModelOk = 0;
   const confBands: Record<string, number> = {};
   const byAvoid: Record<string, { jobs: number; confirmed: number }> = {};
+  // Targeting replay: would the sellable-selection rule have chosen this fixture?
+  const bySellable: Record<string, { jobs: number; confirmed: number; heldBest: number }> = {};
   // Outcomes, graded from any settled row on the same fixture (final score).
   type G = { n: number; won: number; ret: number; priced: number };
   const graded: Record<string, G> = {};
@@ -107,6 +109,13 @@ async function main() {
       first = false;
     }
     if (anyConfirmed) { jobsWithConfirmed++; ab.confirmed++; }
+    if (odds) {
+      const sig = sellableSignal(odds, 75, PAID_MAX_MARKET_PROBABILITY);
+      const old = lopsidednessSignal(odds);
+      const cls = sig.sellable ? `sellable:${sig.sellable.market}` : sig.strongest != null && sig.strongest >= 75 ? "onlyTooShort" : "belowBar";
+      const k = `${cls}|old:${old && old.probability >= 75 ? "qualified" : "notQualified"}`;
+      const g = (bySellable[k] ??= { jobs: 0, confirmed: 0, heldBest: 0 }); g.jobs++; if (anyConfirmed) g.confirmed++;
+    }
     if (allModelLow) jobsRejectedAtModel++;
   }
   out("paidDrafts", { days, jobs: jobsN, drafts, draftsPerJob: jobsN ? Math.round((drafts / jobsN) * 10) / 10 : null, jobsWithAConfirmedDraft: jobsWithConfirmed, jobsWhereEveryDraftIsBelowModelFloor: jobsRejectedAtModel, noCachedQuote: noQuote,
@@ -119,6 +128,7 @@ async function main() {
   out("targetSelection", { jobsWithRecordedTarget: withTarget, targetAlreadyInAvoidList: avoidHasTarget, draftsOnTargetSelection: draftIsTarget, ofWhichConfirmed: targetDraftConfirmed,
     targetDraftModelMean: mean(targetDraftConf), targetMarketMean: mean(targetMarketProb) });
   out("byAvoidList", { byAvoid });
+  out("targetingReplay", { note: "near-close cached quote; old = strongest match-winner/double-chance side at 75+, new = a selection at 75-87% in any confirmable market", bySellable });
   out("outcomesWhereMarketInPaidRange", { note: "drafts with market 75-87% on a settled fixture; return at FAIR price (no margin), so real returns are a few points lower",
     bands: Object.fromEntries(Object.entries(graded).map(([k, g]) => [k, { n: g.n, strike: Math.round((1000 * g.won) / g.n) / 10, fairReturn: g.priced ? Math.round((1000 * g.ret) / g.priced) / 10 : null }])) });
 }

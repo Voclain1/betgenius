@@ -47,6 +47,10 @@ on:
       - "scripts/check-editorial-voice-postgres.ts"
       - "scripts/check-market-quality-postgres.ts"
       - "scripts/check-early-h2h.ts"
+      - "scripts/check-banker-pass-postgres.ts"
+      - "src/lib/bankerPass.ts"
+      - "scripts/check-combo-pass-postgres.ts"
+      - "src/lib/comboPass.ts"
       - "src/lib/generation/earlyH2H.ts"
       - "src/lib/predictions.ts"
       - "src/lib/marketQualityReport.ts"
@@ -135,3 +139,5 @@ jobs:
       - run: npx tsx scripts/check-prediction-updates-postgres.ts
       - run: npx tsx scripts/check-editorial-voice-postgres.ts
       - run: npx tsx scripts/check-market-quality-postgres.ts
+      - run: npx tsx scripts/check-banker-pass-postgres.ts
+      - run: npx tsx scripts/check-combo-pass-postgres.ts

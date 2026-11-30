@@ -5,6 +5,7 @@ import type { FixtureOdds } from "@/lib/odds";
 import { lagosDateKey } from "@/lib/lagosDate";
 import {
   lopsidednessSignal,
+  sellableSignal,
   MC_MIN_BOOKMAKERS,
   MC_MAX_QUOTE_AGE_MS,
   MC_MIN_MARKET_PROBABILITY,
@@ -497,7 +498,8 @@ export type VipPremiumTarget = OverlayCandidate & {
 };
 
 /** NO_QUOTED_MARKET: no targetable market quoted by MC_MIN_BOOKMAKERS or more books (lopsidednessSignal drops thinner ones). */
-export type OddsSkipReason = "NO_FRESH_QUOTE" | "NO_QUOTED_MARKET" | "MARKET_BELOW_BAR" | "KICKOFF_DAY_QUOTA";
+/** ONLY_TOO_SHORT: something reaches the floor, but every such selection is too short to sell (above PAID_MAX_MARKET_PROBABILITY). */
+export type OddsSkipReason = "NO_FRESH_QUOTE" | "NO_QUOTED_MARKET" | "MARKET_BELOW_BAR" | "ONLY_TOO_SHORT" | "KICKOFF_DAY_QUOTA";
 
 /**
  * Why a candidate inside the warm band (kickoff within VIP_PREMIUM_WARM_WITHIN_MS)
@@ -559,10 +561,15 @@ export function qualifyVipPremiumTargets(
     current = { c, q, signal: null };
     if (!isFresh(q, now)) { skip("NO_FRESH_QUOTE"); continue; }
     freshlyPriced++;
-    const best = lopsidednessSignal(q!.oddsJson);
+    // A SELLABLE selection (75-87%) in any market the gate can confirm, not just
+    // the strongest match-winner side (sellableSignal, owner decision 30 Nov 2026).
+    const sig = sellableSignal(q!.oddsJson, VIP_MARKET_FLOOR, PAID_MAX_MARKET_PROBABILITY);
+    const best = sig.sellable;
     current.signal = best ? Number(best.probability.toFixed(1)) : null;
-    if (!best) { skip("NO_QUOTED_MARKET"); continue; }
-    if (best.probability < VIP_MARKET_FLOOR) { skip("MARKET_BELOW_BAR"); continue; }
+    if (!best) {
+      skip(sig.strongest == null ? "NO_QUOTED_MARKET" : sig.strongest < VIP_MARKET_FLOOR ? "MARKET_BELOW_BAR" : "ONLY_TOO_SHORT");
+      continue;
+    }
     if (kickoffDayQuota && (kickoffDayQuota.used.get(lagosDateKey(c.kickoff)) ?? 0) >= (kickoffDayQuota.byDay?.get(lagosDateKey(c.kickoff)) ?? kickoffDayQuota.quota)) { skip("KICKOFF_DAY_QUOTA"); continue; }
     if (c.viaSpareQuota) {
       const day = lagosDateKey(c.kickoff);

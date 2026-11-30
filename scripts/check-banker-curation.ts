@@ -59,7 +59,7 @@ function row(id: string, over: Partial<CurationRow> = {}): CurationRow {
   const plan = planBankerCuration(rows, NOW);
   check("the highest confidence picks lead, from any feed", JSON.stringify(plan.selectedIds.slice(0, 3)) === JSON.stringify(["ucl", "latvia", "epl"]));
   check(`never more than ${BANKER_MAX_PICKS}`, plan.selectedIds.length === BANKER_MAX_PICKS);
-  check("the daily cap allows a good day of five to seven", BANKER_MAX_PICKS === 7);
+  check("the daily cap is ten (owner decision, 30 Nov 2026)", BANKER_MAX_PICKS === 10);
 }
 
 // Competition priority only breaks ties.

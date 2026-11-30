@@ -122,6 +122,14 @@ export type GenerateFixtureInput = {
    */
   comboCategories?: string[];
   /**
+   * Build the evidence digest and read odds from caches only, never calling the
+   * football API (the early lane always does). The combo pass sets it unless the
+   * day's budget has room (src/lib/comboPass.ts).
+   */
+  cacheOnlyEvidence?: boolean;
+  /** Marks a combo-pass job (src/lib/comboPass.ts); stored in the prompt as its attempt record. */
+  comboPass?: boolean;
+  /**
    * Dedicated VIP/PREMIUM pass only: the selections already live on this
    * fixture, as "Market: Pick" labels. The model is told not to repeat them
    * and to look for a lower-risk market instead (lowerRiskPickBlock), and the
@@ -212,16 +220,17 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
     awayApiId,
     leagueApiId: input.leagueApiId ?? null,
     round: input.round ?? null,
-    // Early analysis NEVER refreshes missing team/standings/H2H caches.
-    // The ordinary and paid pipelines retain their existing cache-filling behavior.
-    cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT,
+    // Early analysis NEVER refreshes missing team/standings/H2H caches, nor
+    // does a cache-only combo pass. The ordinary and paid pipelines retain their
+    // existing cache-filling behavior.
+    cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT || input.cacheOnlyEvidence === true,
   });
 
   // No model can support match statistics or confidence when there is zero
   // sporting evidence. Deferring BEFORE the model call prevents fabricated
   // recent scores from becoming reviewable tips and saves model tokens.
   // The generation ledger retains the fixture for a later evidence retry.
-  const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT;
+  const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT || input.cacheOnlyEvidence === true;
   if (!hasSubstantiveFootballEvidence(digest)) {
     throw new FootballEvidenceUnavailableError(unavailableEvidenceReason({
       homeId: homeApiId, awayId: awayApiId, cacheOnly,
@@ -268,7 +277,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   const checksMarket = !input.handicapLine && input.intent !== "VIP_PREMIUM";
   const guardsShortPrice = !input.manual && !input.handicapLine && input.intent !== "VIP_PREMIUM";
   const quote = checksMarket ? await loadFixtureOdds(homeApiId, awayApiId, input.kickoff, input.fixtureApiId,
-    input.intent === EARLY_FREE_GENERATION_INTENT) : null;
+    cacheOnly) : null;
   const odds = quote?.odds ?? null;
   // Our cache fetch time for this quote, recorded with any selection decision.
   const quoteFetchedAt = quote?.fetchedAt ?? null;
@@ -406,7 +415,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // means the football API failed silently (bad key, plan restriction, rate
   // limit) rather than the fixture genuinely having no data.
   const contextComplete = hasSubstantiveFootballEvidence(digest) &&
-    (input.intent !== EARLY_FREE_GENERATION_INTENT || !sources.stale?.length);
+    (!cacheOnly || !sources.stale?.length);
 
   // Market selection (src/lib/ai/marketSelectionStep.ts): alternatives must
   // pass the same evidence, structure, certainty and voice gates as the

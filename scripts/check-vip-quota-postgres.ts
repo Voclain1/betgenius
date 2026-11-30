@@ -116,9 +116,10 @@ async function main(){
  assert.equal(await prisma.notificationEvent.count({where:{predictionId:paid.id,type:"NEW_PREDICTION"}}),1);
  await prisma.prediction.update({where:{id:paid.id},data:{kickoff:new Date(Date.now()-1000)}});
  assert.equal((await autoPublishVipPremiumPrediction(paid.id,user.id)).published,false);
- // Exercise actual selection with a rich eligible pool: strongest favourite
- // remains first, and no quote warming/network request is made.
- for (const [id,probability] of [[600,.90],[601,.80]] as const) {
+ // Exercise actual selection with a rich eligible pool: the strongest SELLABLE
+ // fixture is first, and no quote warming/network request is made.
+ // 86%: the strongest SELLABLE level (paid ceiling ~86.96%); a 90% favourite would be too short to target.
+ for (const [id,probability] of [[600,.86],[601,.80]] as const) {
    const k=`${id*10}-${id*10+1}-${kickoff.toISOString().slice(0,10)}`;
    await prisma.generationAttempt.create({data:{matchKey:k,fixtureApiId:id,leagueApiId:39,homeTeam:"Eligible Home",awayTeam:"Eligible Away",kickoff,status:"SUCCEEDED",predictionIds:[]}});
    await prisma.prediction.create({data:{...common,fixtureApiId:id,homeTeamApiId:id*10,awayTeamApiId:id*10+1,category:"FEATURED",status:"PUBLISHED",marketType:"BTTS",selection:{value:"YES"},market:"BTTS",pick:"Yes",provenance:"STANDARD_CURATED"}});

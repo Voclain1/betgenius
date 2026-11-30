@@ -13,7 +13,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { runEuropeanClubGeneration, runGeneration, runGoalsGeneration, runVipPremiumGeneration } from "@/lib/generation/worker";
+import { runEuropeanClubGeneration, runGeneration, runGoalsGeneration, runVipPremiumGeneration, runBankerPass, runComboPass } from "@/lib/generation/worker";
 import { tooShortForPaid } from "@/lib/vipPremiumOverlay";
 import { probeGoalsFixture } from "@/lib/goalsPipeline";
 import {
@@ -180,6 +180,7 @@ async function handleGenerationRequest(req: Request): Promise<NextResponse> {
         duplicateFixture: gate.duplicateFixture.length,
         repeatsExistingPick: gate.repeatsExisting.length,
         archivedDrafts: gate.archived,
+        heldForAdmin: gate.heldForAdmin.map(describe),
         heldForRequote: gate.heldForRequote,
         published: gate.published.length,
         publicationOutcome: paidPublicationOutcome({
@@ -316,6 +317,19 @@ async function handleGenerationRequest(req: Request): Promise<NextResponse> {
   });
   if (regularComboTargeting && report.comboPlan) regularComboTargeting.plan = report.comboPlan;
 
+  // Nothing left for the ordinary pass (the early lane holds the slate): the
+  // regular engine spends this slot on the Banker pass instead of idling
+  // (src/lib/bankerPass.ts). Scheduled ordinary runs only, never a targeted one.
+  if (wantsRegularCombo && !matchKeys && !leagueApiIds?.length && report.ok && report.claimed === 0) {
+    const banker = await runBankerPass({ authorId });
+    Object.assign(report, { bankerPass: { ...banker.bankerPass, ok: banker.ok, reason: banker.reason, claimed: banker.claimed, apiCallsSpent: banker.apiCallsSpent } });
+    // Still nothing to do: a combo for an early-covered fixture (src/lib/comboPass.ts).
+    if (banker.ok && banker.claimed === 0) {
+      const combo = await runComboPass({ authorId });
+      Object.assign(report, { comboPass: { ...combo.comboPass, ok: combo.ok, reason: combo.reason, claimed: combo.claimed, apiCallsSpent: combo.apiCallsSpent } });
+    }
+  }
+
   if (targeting) return NextResponse.json({ ...report, betOfTheDay: targeting }, { status: 200 });
   if (doublesTargeting) return NextResponse.json({ ...report, sameGameDoubles: doublesTargeting }, { status: 200 });
   if (regularComboTargeting) return NextResponse.json({ ...report, regularCombo: regularComboTargeting }, { status: 200 });
@@ -363,8 +377,10 @@ async function getUnattributed(req: Request) {
       : `claimed ${p?.claimed ?? 0}, succeeded ${p?.succeeded ?? 0}, failed ${p?.failed ?? 0}, predictions ${p?.predictionsCreated ?? 0}` +
         (p?.reservedForPaidTier ? `, reserved ${p.reservedForPaidTier} for paid tier` : "") +
         (p?.coverage ? `, scope ${p.coverage.mode} (${p.coverage.higherTierCount} higher-tier)` : "") +
-        (p?.vipPremium ? `, paid overlay${p.vipPremium.widened ? ` (widened: ${p.vipPremium.coreFixtures ?? 0} core)` : ""}: ${p.vipPremium.considered} covered, ${p.vipPremium.inScope} eligible, ${p.vipPremium.oddsCalls ?? 0} odds calls, ${p.vipPremium.freshlyPriced} fresh, ${p.vipPremium.qualified} qualified, promoted VIP ${p.vipPremium.promotedVip?.length ?? 0} / PREMIUM ${p.vipPremium.promotedPremium?.length ?? 0}, published ${p.vipPremium.published ?? 0}, held ${p.vipPremium.publishHeld?.length ?? 0}` : "") +
+        (p?.vipPremium ? `, paid overlay${p.vipPremium.widened ? ` (widened: ${p.vipPremium.coreFixtures ?? 0} core)` : ""}: ${p.vipPremium.considered} covered, ${p.vipPremium.inScope} eligible, ${p.vipPremium.oddsCalls ?? 0} odds calls, ${p.vipPremium.freshlyPriced} fresh, ${p.vipPremium.qualified} qualified, promoted VIP ${p.vipPremium.promotedVip?.length ?? 0} / PREMIUM ${p.vipPremium.promotedPremium?.length ?? 0}, published ${p.vipPremium.published ?? 0}, held ${p.vipPremium.publishHeld?.length ?? 0}${p.vipPremium.heldForAdmin?.length ? `, for admin review ${p.vipPremium.heldForAdmin.length}` : ""}` : "") +
         (p?.europeanClubs ? `, european clubs: ${p.europeanClubs.target ? `${p.europeanClubs.target.fixture} (${p.europeanClubs.target.club}), kept ${p.europeanClubs.judgement?.kept ? 1 : 0}, archived ${p.europeanClubs.judgement?.archived?.length ?? 0}` : `stood down: ${p.europeanClubs.stoodDown ?? "nothing to do"}`}` : "") +
+        (p?.bankerPass ? (p.bankerPass.stoodDown ? `, banker pass stood down: ${p.bankerPass.stoodDown}` : `, banker pass: ${p.bankerPass.claimed ?? 0} assessed, published ${p.bankerPass.published ?? 0}, held ${p.bankerPass.held ?? 0}, archived ${p.bankerPass.archived ?? 0}`) : "") +
+        (p?.comboPass ? (p.comboPass.stoodDown ? `, combo pass stood down: ${p.comboPass.stoodDown}` : `, combo pass: ${p.comboPass.combo ? "combo " + p.comboPass.combo.pick : "no compatible pair"}${p.comboPass.cacheOnly ? " (cached data)" : ""}`) : "") +
         (p?.goals ? (p.goals.stoodDown ? `, goals stood down: ${p.goals.stoodDown}` : `, goals: ${p.goals.considered} covered fixtures considered, published ${p.goals.published ?? 0}, held for review ${p.goals.heldForReview ?? 0}`) : ""),
   );
   return response;

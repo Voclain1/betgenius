@@ -269,10 +269,12 @@ async function main() {
       `${await prov(belowModel.id)} / ${await prov(belowMarket.id)}`,
     );
 
-    // The pass runs on fixtures ordinary generation already covered, so a
-    // finally-rejected draft would only duplicate the ordinary picks there.
+    // Owner decision (30 Nov 2026): when no draft on a fixture clears the gate,
+    // its strongest draft is kept in review for an admin (publish, move to
+    // another category, or rewrite) instead of archived. Never promoted.
     const status = async (id: string) => (await prisma.prediction.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
-    check("a finally-rejected draft is archived, not left for review", (await status(belowModel.id)) === "ARCHIVED", await status(belowModel.id));
+    check("a fixture's only, finally-rejected draft is kept for admin review, not archived", (await status(belowModel.id)) === "PENDING_REVIEW" && gate.heldForAdmin.some((h) => h.predictionId === belowModel.id), await status(belowModel.id));
+    check("...and is never promoted to a paid tier", (await prov(belowModel.id)) === STANDARD_CURATED_PROVENANCE && (await tags(belowModel.id)).every((t) => t !== "VIP" && t !== "PREMIUM"));
     check("a stale-quote draft stays in review to be re-judged", (await status(staleQuote.id)) === "PENDING_REVIEW", await status(staleQuote.id));
 
     console.log("\nintent — agreeing with the market is not enough:");

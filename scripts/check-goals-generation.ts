@@ -379,8 +379,9 @@ async function publicationAndProbe() {
   // It cannot invoke applyReviewAction directly or approve ordinary drafts.
   const earlyPublication = code("src/lib/generation/earlyPublication.ts");
   check(
-    "applyReviewAction is restricted to bulk review and gated Goals publication",
-    reviewCallers.length === 2 && reviewCallers.every((f) => /bulk\/route\.ts$|goalsPipeline\.ts$/.test(f)),
+    // bankerPass.ts: the gated Banker-pass publication (and archive below its floor), 30 Nov 2026.
+    "applyReviewAction is restricted to bulk review and the gated Goals and Banker-pass publications",
+    reviewCallers.length === 3 && reviewCallers.every((f) => /bulk\/route\.ts$|goalsPipeline\.ts$|bankerPass\.ts$/.test(f)),
     reviewCallers,
   );
   check("early FREE publisher is off by default and uses price-verified atomic publication",
