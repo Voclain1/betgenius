@@ -418,6 +418,42 @@ export function lopsidednessSignal(odds: FixtureOdds | null): {
 }
 
 /**
+ * The strongest SELLABLE selection the cached market quotes: the highest
+ * de-vigged probability inside [floor, ceiling], over every market the paid
+ * gate can confirm (match winner, double chance, every quoted goals line, BTTS,
+ * and Draw No Bet derived from 1X2), each quoted by MC_MIN_BOOKMAKERS or more.
+ *
+ * WHY (owner decision, 30 Nov 2026). Paid targeting used lopsidednessSignal,
+ * the strongest match-winner / double-chance side. Over 30 days that averaged
+ * 90.6%, above the paid ceiling (~87%, a pick too short to sell), so the model
+ * then had to find another market and most attempts failed. A fixture worth a
+ * paid attempt is one with a selection the gate could actually sell.
+ *
+ * `strongest` is the strongest quoted selection at any price, so a caller can
+ * tell "nothing reaches the floor" from "everything is too short to sell".
+ */
+export function sellableSignal(odds: FixtureOdds | null, floor: number, ceiling: number): {
+  sellable: { probability: number; market: TrimmedMarket; value: string; bookmakers: number } | null;
+  strongest: number | null;
+} {
+  if (!odds?.markets) return { sellable: null, strongest: null };
+  const candidates: Array<{ market: TrimmedMarket; value: string; derivedDnb?: "Home" | "Away" }> = [...TARGETABLE_SELECTIONS];
+  for (const sel of marketOf(odds, "Goals Over/Under") ?? []) if (parseOverUnder(sel.value)) candidates.push({ market: "Goals Over/Under", value: sel.value });
+  candidates.push({ market: "Both Teams Score", value: "Yes" }, { market: "Both Teams Score", value: "No" });
+  candidates.push({ market: "Match Winner", value: "Home (draw no bet)", derivedDnb: "Home" }, { market: "Match Winner", value: "Away (draw no bet)", derivedDnb: "Away" });
+  let sellable: { probability: number; market: TrimmedMarket; value: string; bookmakers: number } | null = null;
+  let strongest: number | null = null;
+  for (const c of candidates) {
+    const d = c.derivedDnb ? drawNoBetProbability(odds, c.derivedDnb) : devigProbability(odds, c.market, c.value);
+    if (!d || d.bookmakers < MC_MIN_BOOKMAKERS) continue;
+    if (strongest == null || d.probability > strongest) strongest = d.probability;
+    if (d.probability >= floor && d.probability <= ceiling && (!sellable || d.probability > sellable.probability))
+      sellable = { probability: d.probability, market: c.market, value: c.value, bookmakers: d.bookmakers };
+  }
+  return { sellable, strongest };
+}
+
+/**
  * Picks the single selection to keep when a fixture produces several passing ones.
  *
  * Highest min(model, market) first — the pick whose WEAKER side is strongest,
