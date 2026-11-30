@@ -33,38 +33,39 @@ export default async function PayPage({ params }: { params: { id: string } }) {
     ? [
         ["Network", `USDT on ${wallet.network}`, false],
         ["Wallet address", wallet.address, true],
-        ["Amount", amount, false],
+        ["Amount", amount, true],
         ["Memo / note", row.code, true],
       ]
     : [
         ["Bank", bank.bankName, false],
         ["Account number", bank.accountNumber, true],
         ["Account name", bank.accountName, false],
-        ["Amount", amount, false],
+        ["Amount", amount, true],
         ["Narration", row.code, true],
       ];
 
   return (
-    <div className="mx-auto max-w-xl space-y-6 py-4">
-      <div className="space-y-2">
+    <div className="mx-auto max-w-xl space-y-5 pb-28 pt-6">
+      <div className="space-y-3">
+        <Link href="/pricing" className="inline-block text-sm font-semibold text-brand">← Back to plans</Link>
         <h1 className="text-3xl font-bold tracking-tight">Pay for {name} {usdt ? "with USDT" : "by bank transfer"}</h1>
-        <p className="text-gray-300">30 days of {name} for <strong className="text-gray-100">{amount}</strong>. Your plan is activated as soon as we confirm the payment.</p>
+        <div className="rounded-2xl border border-brand/40 bg-brand/5 p-5"><p className="text-sm text-gray-400">{name} · 30-day access</p><p className="mt-2 text-4xl font-bold tracking-tight">{amount}</p><p className="mt-2 text-sm text-gray-400">One-time payment · Access after verification</p></div>
       </div>
 
       {!usdt && <p className="text-sm leading-6 text-gray-300">Pay by direct transfer from any banking app. Confirm that the recipient name matches the business account shown below before sending. No card details are needed.</p>}
-      <section className="card space-y-1">
+      <section className="card space-y-2"><h2 className="text-lg font-semibold">1. {usdt ? "Send USDT" : "Transfer details"}</h2>
         {rows.map(([label, value, copyable]) => (
-          <div key={label} className="flex items-center justify-between gap-3 border-b border-brand-border py-2 last:border-0">
+          <div key={label} className="flex items-center justify-between gap-3 border-b border-brand-border py-3 last:border-0">
             <div className="min-w-0">
               <div className="text-xs text-gray-400">{label}</div>
-              <div className="break-all font-semibold text-gray-100">{value}</div>
+              <div className="break-words font-semibold text-gray-100">{value}</div>
             </div>
             {copyable && <CopyValue value={value} label={label} />}
           </div>
         ))}
       </section>
 
-      <ul className="space-y-2 text-sm leading-6 text-gray-300">
+      <ul className="rounded-xl border border-brand-border p-4 space-y-2 text-sm leading-6 text-gray-300">
         {usdt ? (
           <>
             <li>Send exactly <strong className="text-gray-100">{amount}</strong>, on the <strong className="text-gray-100">{wallet.network}</strong> network only. USDT sent on another network can't be recovered.</li>
@@ -99,7 +100,8 @@ export default async function PayPage({ params }: { params: { id: string } }) {
           </>
         ) : (
           <>
-            <h2 className="text-lg font-semibold text-gray-100">Done paying?</h2>
+            <h2 className="text-lg font-semibold text-gray-100">2. Confirm your payment</h2>
+            <p className="text-sm text-gray-400">Submit your details only after sending the payment. Access is granted after manual verification.</p>
             <SubmitManualPayment id={row.id} method={row.method} initial="" />
           </>
         )}
