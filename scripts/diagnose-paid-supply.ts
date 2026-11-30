@@ -93,6 +93,25 @@ async function main() {
     if (key !== prevKey) out("vipRunHistory", { at: r.ranAt.toISOString(), ...row });
     prevKey = key;
   }
+  // Errors and pass details of the latest runs (what failed, and what the idle passes did).
+  for (const job of ["generate-vip-premium", "generate-ordinary"]) {
+    const latest = await db.jobRun.findMany({ where: { job, ranAt: { gte: new Date(+now - 6 * H) } }, orderBy: { ranAt: "desc" }, take: 24, select: { ranAt: true, detail: true } });
+    const errs: Record<string, number> = {};
+    const passes: Array<Record<string, unknown>> = [];
+    for (const r of latest) {
+      const d = (r.detail ?? {}) as Record<string, any>;
+      for (const res of (d.results ?? []) as Array<{ ok: boolean; error?: string }>) if (!res.ok && res.error) errs[res.error.replace(/\d+/g, "#").slice(0, 160)] = (errs[res.error.replace(/\d+/g, "#").slice(0, 160)] ?? 0) + 1;
+      if (job === "generate-ordinary") passes.push({ at: r.ranAt.toISOString().slice(11, 16), claimed: d.claimed, coverage: d.coverage?.mode ?? null,
+        banker: d.bankerPass ? { stoodDown: d.bankerPass.stoodDown, claimed: d.bankerPass.claimed, published: d.bankerPass.published, held: d.bankerPass.held, archived: d.bankerPass.archived, skipped: d.bankerPass.skipped, error: d.bankerPass.reason } : null,
+        combo: d.comboPass ? { stoodDown: d.comboPass.stoodDown, claimed: d.comboPass.claimed, combo: d.comboPass.combo?.pick ?? null, cacheOnly: d.comboPass.cacheOnly, skipped: d.comboPass.skipped, error: d.comboPass.reason } : null });
+    }
+    out("recentRunErrors", { job, errors: errs, ...(job === "generate-ordinary" ? { passes } : {}) });
+  }
+  const bankerRows = await db.prediction.findMany({ where: { provenance: "BANKER_GENERATED", createdAt: { gte: new Date(+now - 6 * H) } }, select: { status: true, confidence: true, marketType: true, kickoff: true, createdAt: true } });
+  out("bankerPassRows", { rows: bankerRows.map((r) => ({ status: r.status, confidence: r.confidence, market: r.marketType, created: r.createdAt.toISOString().slice(11, 16) })) });
+  const comboRows = await db.prediction.findMany({ where: { marketType: "SAME_GAME_DOUBLE", createdAt: { gte: new Date(+now - 6 * H) } }, select: { status: true, createdAt: true, aiJobId: true } });
+  out("recentCombos", { count: comboRows.length, byStatus: count(comboRows, (r) => r.status) });
+
   // Spare-quota (thin-day widening) shadow and odds readiness for the latest runs.
   for (const r of hist.filter((_, i) => i % 8 === 0 || i === hist.length - 1).filter((r) => +r.ranAt > +now - 36 * H)) {
     const v = ((r.detail ?? {}) as Record<string, any>).vipPremium ?? {};
