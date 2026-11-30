@@ -66,6 +66,8 @@ jobs:
         run: npx tsx scripts/check-historical-evidence.ts
       - name: Market selection, price verification, homepage ranking and goals outlook (prediction quality)
         run: npx tsx scripts/check-market-selection.ts
+      - name: Banker pass
+        run: npx tsx scripts/check-banker-pass.ts
       - name: Editorial voice (preview/reasoning briefs, reviewer direction, expanded house-voice scan, rewrite gates)
         run: npx tsx scripts/check-editorial-voice.ts
       - name: Prediction updates workspace (evidence diff, decision rules, quota order, admin-only guards)

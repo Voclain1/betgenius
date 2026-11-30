@@ -44,6 +44,7 @@ import { coverageRollout, laneCompetitionIds } from "@/lib/generation/competitio
 import type { GenerationTier } from "@/lib/leagues";
 import { GOALS_INTENT, GOALS_PERSISTED_CATEGORIES, GOALS_RUN_LIMIT, type GoalsPlan } from "@/lib/goalsGeneration";
 import { autoPublishGoalsPrediction, backOffGoalsFixture, selectGoalsTargets } from "@/lib/goalsPipeline";
+import { BANKER_PASS_INTENT, BANKER_PASS_RUN_LIMIT, backOffBankerFixture, bankerPassMode, selectBankerTargets, settleBankerDraft, type BankerPlan } from "@/lib/bankerPass";
 import { VIP_PREMIUM_INTENT, VIP_PREMIUM_RUN_LIMIT } from "@/lib/vipPremiumOverlay";
 import { backOffVipPremiumFixture, existingPicksOnFixture, selectVipPremiumTargets, type TargetSelection } from "@/lib/vipPremiumPipeline";
 import { EUROPEAN_CLUB_INTENT, EUROPEAN_LANE_POLICY } from "@/lib/europeanClubs";
@@ -564,6 +565,79 @@ export async function runGoalsGeneration(opts: { authorId: string; limit?: numbe
 
     base.quotaRemaining = (await getUsageSnapshot()).remaining;
     return { ...base, elapsedMs: Date.now() - startedAt, goals };
+  } finally {
+    await releaseLock(holder);
+  }
+}
+
+export type BankerPassRunReport = RunReport & {
+  bankerPass: {
+    stoodDown: string | null; considered: number; skipped: BankerPlan["skipped"]; spentTodayBefore: number;
+    targets: Array<{ fixture: string; kickoff: string; league: string; marketSignal: number }>;
+    drafts: Array<{ fixture: string; pick: string; confidence: number; outcome: string; blocks: string[] }>;
+    published: number; held: number; archived: number;
+  };
+};
+
+/**
+ * The Banker pass (src/lib/bankerPass.ts): the regular engine's own, fresh-
+ * evidence assessment of fixtures the early lane alone covered, published to
+ * Banker only when it clears the floor. Runs when an ordinary run finds nothing
+ * to generate. Shares the generation-run lease; never writes the ledger. Its
+ * attempt record is the BANKER_PASS-intent AIJob, plus an AppLock backoff when
+ * a run throws before one is written.
+ */
+export async function runBankerPass(opts: { authorId: string; now?: Date }): Promise<BankerPassRunReport> {
+  const startedAt = Date.now();
+  const now = opts.now ?? new Date();
+  const bankerPass: BankerPassRunReport["bankerPass"] = { stoodDown: null, considered: 0, skipped: {}, spentTodayBefore: 0, targets: [], drafts: [], published: 0, held: 0, archived: 0 };
+  const base: RunReport = {
+    ok: true, claimed: 0, succeeded: 0, failed: 0, abandoned: 0, predictionsCreated: 0,
+    cacheHits: 0, fetches: 0, apiCallsSpent: 0, discoveryCalls: 0, quotaRemaining: 0, elapsedMs: 0, results: [], kickoffMismatches: [],
+  };
+  if (bankerPassMode() === "off") return { ...base, elapsedMs: 0, bankerPass: { ...bankerPass, stoodDown: "BANKER_PASS_MODE=off" } };
+  const holder = await acquireLock(now);
+  if (!holder) return { ...base, ok: false, reason: "another generation run is already in progress", elapsedMs: Date.now() - startedAt, bankerPass };
+  try {
+    const usage = await getUsageSnapshot();
+    base.quotaRemaining = usage.remaining;
+    if (usage.remaining < MIN_QUOTA_HEADROOM) {
+      return { ...base, ok: false, reason: `api-football daily budget nearly exhausted (${usage.remaining} left)`, elapsedMs: Date.now() - startedAt, bankerPass };
+    }
+    const plan = await selectBankerTargets(now, BANKER_PASS_RUN_LIMIT);
+    Object.assign(bankerPass, { stoodDown: plan.stoodDown, considered: plan.considered, skipped: plan.skipped, spentTodayBefore: plan.spentToday,
+      targets: plan.targets.map((t) => ({ fixture: `${t.homeTeam} vs ${t.awayTeam}`, kickoff: t.kickoff.toISOString(), league: t.leagueName, marketSignal: Math.round(t.marketSignal * 10) / 10 })) });
+    base.claimed = plan.targets.length;
+    for (const t of plan.targets) {
+      const label = `${t.homeTeam} vs ${t.awayTeam}`;
+      try {
+        const { predictions, sources } = await generateAndPersistPrediction({
+          home: t.homeTeam, away: t.awayTeam, league: t.leagueName, leagueApiId: t.leagueApiId,
+          kickoff: t.kickoff.toISOString(), round: t.round,
+          // The Banker route (legacy calibration, BANKER prompt tier); persisted to BANKER only.
+          categories: ["BANKER"], intent: BANKER_PASS_INTENT, authorId: opts.authorId,
+          homeTeamApiId: t.homeTeamApiId, awayTeamApiId: t.awayTeamApiId, fixtureApiId: t.fixtureApiId,
+        });
+        for (const src of [sources.homeTeam, sources.awayTeam, sources.standings, sources.h2h]) {
+          if (src === "cache") base.cacheHits++; else if (src === "fetched") base.fetches++;
+        }
+        base.apiCallsSpent += sources.apiCalls;
+        base.succeeded++;
+        base.predictionsCreated += predictions.length;
+        for (const p of predictions) {
+          const settled = await settleBankerDraft(p.id, opts.authorId, new Date());
+          bankerPass[settled.outcome === "published" ? "published" : settled.outcome === "archived" ? "archived" : "held"]++;
+          bankerPass.drafts.push({ fixture: label, pick: p.pick, confidence: p.confidence, outcome: settled.outcome, blocks: settled.blocks });
+        }
+        base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: true, predictions: predictions.length });
+      } catch (err: any) {
+        await backOffBankerFixture(t.fixtureApiId, now);
+        base.failed++;
+        base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: false, error: err?.message ?? String(err) });
+      }
+    }
+    base.quotaRemaining = (await getUsageSnapshot()).remaining;
+    return { ...base, elapsedMs: Date.now() - startedAt, bankerPass };
   } finally {
     await releaseLock(holder);
   }
