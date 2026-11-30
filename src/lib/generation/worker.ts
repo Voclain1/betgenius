@@ -44,6 +44,8 @@ import { coverageRollout, laneCompetitionIds } from "@/lib/generation/competitio
 import type { GenerationTier } from "@/lib/leagues";
 import { GOALS_INTENT, GOALS_PERSISTED_CATEGORIES, GOALS_RUN_LIMIT, type GoalsPlan } from "@/lib/goalsGeneration";
 import { autoPublishGoalsPrediction, backOffGoalsFixture, selectGoalsTargets } from "@/lib/goalsPipeline";
+import { COMBO_PASS_RUN_LIMIT, backOffComboFixture, comboPassMayFetch, comboPassMode, selectComboTargets, type ComboPlan } from "@/lib/comboPass";
+import { doublesQuotaRemaining } from "@/lib/doublesTargeting";
 import { BANKER_PASS_INTENT, BANKER_PASS_RUN_LIMIT, backOffBankerFixture, bankerPassMode, selectBankerTargets, settleBankerDraft, type BankerPlan } from "@/lib/bankerPass";
 import { VIP_PREMIUM_INTENT, VIP_PREMIUM_RUN_LIMIT } from "@/lib/vipPremiumOverlay";
 import { backOffVipPremiumFixture, existingPicksOnFixture, selectVipPremiumTargets, type TargetSelection } from "@/lib/vipPremiumPipeline";
@@ -638,6 +640,74 @@ export async function runBankerPass(opts: { authorId: string; now?: Date }): Pro
     }
     base.quotaRemaining = (await getUsageSnapshot()).remaining;
     return { ...base, elapsedMs: Date.now() - startedAt, bankerPass };
+  } finally {
+    await releaseLock(holder);
+  }
+}
+
+export type ComboPassRunReport = RunReport & {
+  comboPass: {
+    stoodDown: string | null; considered: number; skipped: ComboPlan["skipped"]; dayTargets: ComboPlan["dayTargets"];
+    target: { fixture: string; kickoff: string; league: string } | null; cacheOnly: boolean | null;
+    combo: { fixture: string; pick: string; ceiling: number } | null;
+  };
+};
+
+/**
+ * The combo pass (src/lib/comboPass.ts): a same-game combo for a fixture the
+ * early lane alone covered, built by the existing REGULAR_COMBO job from cached
+ * evidence unless the day's budget has room. Goes to Combo Bets for review like
+ * every regular combo. Shares the generation-run lease; never writes the ledger.
+ */
+export async function runComboPass(opts: { authorId: string; now?: Date }): Promise<ComboPassRunReport> {
+  const startedAt = Date.now();
+  const now = opts.now ?? new Date();
+  const comboPass: ComboPassRunReport["comboPass"] = { stoodDown: null, considered: 0, skipped: {}, dayTargets: {}, target: null, cacheOnly: null, combo: null };
+  const base: RunReport = {
+    ok: true, claimed: 0, succeeded: 0, failed: 0, abandoned: 0, predictionsCreated: 0,
+    cacheHits: 0, fetches: 0, apiCallsSpent: 0, discoveryCalls: 0, quotaRemaining: 0, elapsedMs: 0, results: [], kickoffMismatches: [],
+  };
+  if (comboPassMode() === "off") return { ...base, comboPass: { ...comboPass, stoodDown: "COMBO_PASS_MODE=off" } };
+  const remainingSpend = await doublesQuotaRemaining(now);
+  if (remainingSpend <= 0) return { ...base, comboPass: { ...comboPass, stoodDown: "daily combo spend ceiling reached" } };
+  const holder = await acquireLock(now);
+  if (!holder) return { ...base, ok: false, reason: "another generation run is already in progress", elapsedMs: Date.now() - startedAt, comboPass };
+  try {
+    const usage = await getUsageSnapshot();
+    base.quotaRemaining = usage.remaining;
+    const plan = await selectComboTargets(now, COMBO_PASS_RUN_LIMIT);
+    Object.assign(comboPass, { considered: plan.considered, skipped: plan.skipped, dayTargets: plan.dayTargets });
+    const t = plan.targets[0];
+    if (!t) return { ...base, elapsedMs: Date.now() - startedAt, comboPass: { ...comboPass, stoodDown: "no early-covered fixture needs a combo" } };
+    base.claimed = 1;
+    const cacheOnly = !comboPassMayFetch(usage.remaining, PAID_PRIORITY_RESERVE);
+    comboPass.target = { fixture: `${t.homeTeam} vs ${t.awayTeam}`, kickoff: t.kickoff.toISOString(), league: t.leagueName };
+    comboPass.cacheOnly = cacheOnly;
+    const label = `${t.homeTeam} vs ${t.awayTeam}`;
+    try {
+      const { predictions, combo, sources } = await generateAndPersistPrediction({
+        home: t.homeTeam, away: t.awayTeam, league: t.leagueName, leagueApiId: t.leagueApiId,
+        kickoff: t.kickoff.toISOString(), round: t.round,
+        // FEATURED is calibration only; the combo and its legs go to Combo Bets alone.
+        categories: ["FEATURED"], intent: REGULAR_COMBO_INTENT, comboCategories: [], comboPass: true,
+        cacheOnlyEvidence: cacheOnly, authorId: opts.authorId,
+        homeTeamApiId: t.homeTeamApiId, awayTeamApiId: t.awayTeamApiId, fixtureApiId: t.fixtureApiId,
+      });
+      for (const src of [sources.homeTeam, sources.awayTeam, sources.standings, sources.h2h]) {
+        if (src === "cache") base.cacheHits++; else if (src === "fetched") base.fetches++;
+      }
+      base.apiCallsSpent += sources.apiCalls;
+      base.succeeded++;
+      base.predictionsCreated += predictions.length + (combo ? 1 : 0);
+      comboPass.combo = combo ? { fixture: combo.fixture, pick: combo.pick, ceiling: combo.ceiling } : null;
+      base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: true, predictions: predictions.length });
+    } catch (err: any) {
+      await backOffComboFixture(t.fixtureApiId, now);
+      base.failed++;
+      base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: false, error: err?.message ?? String(err) });
+    }
+    base.quotaRemaining = (await getUsageSnapshot()).remaining;
+    return { ...base, elapsedMs: Date.now() - startedAt, comboPass };
   } finally {
     await releaseLock(holder);
   }
