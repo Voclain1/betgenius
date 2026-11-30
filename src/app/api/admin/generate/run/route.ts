@@ -320,11 +320,16 @@ async function handleGenerationRequest(req: Request): Promise<NextResponse> {
   // Nothing left for the ordinary pass (the early lane holds the slate): the
   // regular engine spends this slot on the Banker pass instead of idling
   // (src/lib/bankerPass.ts). Scheduled ordinary runs only, never a targeted one.
-  if (wantsRegularCombo && !matchKeys && !leagueApiIds?.length && report.ok && report.claimed === 0) {
+  // Also when the ordinary pass stood down only because the API budget is
+  // nearly spent: the Banker pass then stands down itself, but the combo pass
+  // works from cached data and needs no API call. Never while another run
+  // holds the generation lease.
+  const budgetStandDown = !report.ok && /budget nearly exhausted/.test(report.reason ?? "");
+  if (wantsRegularCombo && !matchKeys && !leagueApiIds?.length && (report.ok || budgetStandDown) && report.claimed === 0) {
     const banker = await runBankerPass({ authorId });
     Object.assign(report, { bankerPass: { ...banker.bankerPass, ok: banker.ok, reason: banker.reason, claimed: banker.claimed, apiCallsSpent: banker.apiCallsSpent } });
     // Still nothing to do: a combo for an early-covered fixture (src/lib/comboPass.ts).
-    if (banker.ok && banker.claimed === 0) {
+    if (banker.claimed === 0 && !/already in progress/.test(banker.reason ?? "")) {
       const combo = await runComboPass({ authorId });
       Object.assign(report, { comboPass: { ...combo.comboPass, ok: combo.ok, reason: combo.reason, claimed: combo.claimed, apiCallsSpent: combo.apiCallsSpent } });
     }

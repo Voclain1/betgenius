@@ -88,7 +88,8 @@ const plan = (fixtures: Array<{ ledger: BankerLedgerRow; rows: BankerFixtureRow[
   eq(readBankerAttempt(JSON.stringify({ intent: BANKER_PASS_INTENT, fixtureApiId: 7, kickoff: "2026-12-01T15:00:00Z" }), NOW)?.fixtureApiId, 7, "attempts are read from the job prompt");
   eq(readBankerAttempt(JSON.stringify({ intent: "GOALS", fixtureApiId: 7 }), NOW), null, "other passes' jobs are not attempts");
   const route = readFileSync("src/app/api/admin/generate/run/route.ts", "utf8");
-  ok(/if \(wantsRegularCombo && !matchKeys && !leagueApiIds\?\.length && report\.ok && report\.claimed === 0\) \{\s*const banker = await runBankerPass/.test(route), "runs only when a scheduled ordinary run claimed nothing");
+  ok(/if \(wantsRegularCombo && !matchKeys && !leagueApiIds\?\.length && \(report\.ok \|\| budgetStandDown\) && report\.claimed === 0\) \{\s*const banker = await runBankerPass/.test(route), "runs when a scheduled ordinary run claimed nothing, including a budget stand-down");
+  ok(/const budgetStandDown = !report\.ok && \/budget nearly exhausted\/\.test\(report\.reason \?\? ""\);/.test(route), "...but not when another run holds the lease");
   const worker = readFileSync("src/lib/generation/worker.ts", "utf8");
   ok(/categories: \["BANKER"\], intent: BANKER_PASS_INTENT/.test(worker), "generated on the Banker route, persisted to BANKER only");
 }
