@@ -101,7 +101,7 @@ async function main() {
     for (const r of latest) {
       const d = (r.detail ?? {}) as Record<string, any>;
       for (const res of (d.results ?? []) as Array<{ ok: boolean; error?: string }>) if (!res.ok && res.error) errs[res.error.replace(/\d+/g, "#").slice(0, 160)] = (errs[res.error.replace(/\d+/g, "#").slice(0, 160)] ?? 0) + 1;
-      if (job === "generate-ordinary") passes.push({ at: r.ranAt.toISOString().slice(11, 16), claimed: d.claimed, coverage: d.coverage?.mode ?? null,
+      if (job === "generate-ordinary") passes.push({ at: r.ranAt.toISOString().slice(11, 16), claimed: d.claimed, ok: d.ok, reason: d.reason ?? d.skipped ?? null, quotaRemaining: d.quotaRemaining, coverage: d.coverage?.mode ?? null,
         banker: d.bankerPass ? { stoodDown: d.bankerPass.stoodDown, claimed: d.bankerPass.claimed, published: d.bankerPass.published, held: d.bankerPass.held, archived: d.bankerPass.archived, skipped: d.bankerPass.skipped, error: d.bankerPass.reason } : null,
         combo: d.comboPass ? { stoodDown: d.comboPass.stoodDown, claimed: d.comboPass.claimed, combo: d.comboPass.combo?.pick ?? null, cacheOnly: d.comboPass.cacheOnly, skipped: d.comboPass.skipped, error: d.comboPass.reason } : null });
     }
