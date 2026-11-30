@@ -135,8 +135,8 @@ check("1 anything else is shadow, never on", ["yes", "true", "1", "enabled", ""]
   check("4 spare targets per day are capped by the day's slots", q.targets.filter((t) => t.viaSpareQuota).length === 2 && q.targets.some((t) => t.matchKey === c1.key), q.targets.map((t) => t.matchKey));
   const none = qualifyVipPremiumTargets(cands, quotes, NOW, 10, { used: new Map(), quota: 8 });
   check("4 without slots no spare target qualifies", none.targets.every((t) => !t.viaSpareQuota));
-  const below = qualifyVipPremiumTargets([cand(w1, true)], new Map([[w1.key, fresh(60)]]), NOW, 10, { used: new Map(), quota: 8 }, new Map([[day, 2]]));
-  check("4 the market bar is unchanged for spare targets", below.targets.length === 0 && (below.skipped.MARKET_BELOW_BAR ?? 0) === 1);
+  const below = qualifyVipPremiumTargets([cand(w1, true)], new Map([[w1.key, fresh(50)]]), NOW, 10, { used: new Map(), quota: 8 }, new Map([[day, 2]]));
+  check("4 the market bar is unchanged for spare targets (nothing sellable at 75+, derived Draw No Bet included)", below.targets.length === 0 && (below.skipped.MARKET_BELOW_BAR ?? 0) === 1);
   const stale = qualifyVipPremiumTargets([cand(w1, true)], new Map([[w1.key, { ...fresh(80), fetchedAt: new Date(NOW.getTime() - 3 * H) }]]), NOW, 10, { used: new Map(), quota: 8 }, new Map([[day, 2]]));
   check("4 a stale quote still disqualifies a spare target", stale.targets.length === 0 && (stale.skipped.NO_FRESH_QUOTE ?? 0) === 1);
   const spent = qualifyVipPremiumTargets([cand(w1, true)], quotes, NOW, 10, { used: new Map([[day, 8]]), quota: 8 }, new Map([[day, 2]]));

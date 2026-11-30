@@ -700,6 +700,13 @@ export type GateRunResult = {
   repeatsExisting: GateOutcome[];
   /** This pass's own drafts archived: a final rejection, a runner-up, or a fixture already decided. */
   archived: number;
+  /**
+   * Fixtures where no draft cleared the gate: the strongest draft is kept in
+   * review for an admin (publish, move to another category, or rewrite)
+   * instead of being archived (owner decision, 30 Nov 2026). The bar is not
+   * lowered: nothing here is promoted or published automatically.
+   */
+  heldForAdmin: GateOutcome[];
   /** Drafts left in review because the quote was missing or stale when the gate read it. */
   heldForRequote: number;
   /** Dedicated picks published automatically (this run's promotions and earlier ones retried). */
@@ -983,7 +990,7 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
   const result: GateRunResult = {
     evaluated: mine.length, fixtures: byFixture.size,
     promotedVip: [], promotedPremium: [], rejected: [], runnersUp: [], duplicateFixture: [], repeatsExisting: [],
-    archived: 0, heldForRequote: 0, published: [], publishHeld: [], ordinaryPaidTagsRemoved: 0,
+    archived: 0, heldForRequote: 0, published: [], publishHeld: [], ordinaryPaidTagsRemoved: 0, heldForAdmin: [],
   };
 
   const archive = async (ids: string[]) => {
@@ -1043,7 +1050,14 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
         (s) => !repeats.has(s.id) && (RETRYABLE_GATE_REASONS as readonly string[]).includes(s.verdict.reason ?? ""),
       );
       result.heldForRequote += retryable.length;
-      await archive(scored.filter((s) => !retryable.includes(s)).map((s) => s.id));
+      // Nothing cleared the gate. Unless a draft is already waiting for a fresh
+      // quote, keep the strongest non-repeat draft for an admin rather than
+      // archiving everything: strongest = highest model confidence, then the
+      // closest agreement with the market. The rest are archived as before.
+      const rest = scored.filter((s) => !retryable.includes(s));
+      const keep = retryable.length ? null : heldForAdminChoice(rest.filter((s) => !repeats.has(s.id)));
+      if (keep) result.heldForAdmin.push(describe(keep));
+      await archive(rest.filter((s) => s !== keep).map((s) => s.id));
       continue;
     }
 
@@ -1106,4 +1120,13 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
   }
 
   return result;
+}
+
+/**
+ * The draft kept for admin review when none cleared the paid gate: highest
+ * model confidence, then the smallest model-market gap (no market reading
+ * counts as the widest), then id for stability. Pure.
+ */
+export function heldForAdminChoice<T extends { id: string; row: { confidence: number }; verdict: { gapPP?: number | null } }>(drafts: readonly T[]): T | null {
+  return [...drafts].sort((a, b) => b.row.confidence - a.row.confidence || (a.verdict.gapPP ?? Infinity) - (b.verdict.gapPP ?? Infinity) || a.id.localeCompare(b.id))[0] ?? null;
 }

@@ -687,22 +687,29 @@ LOWER-RISK SELECTION — READ BEFORE CHOOSING.
 
 ${existing}Return several entries in "predictions", each a different market, and order them
 from the most likely to land to the least. The aim is the selection the evidence
-makes MOST likely to win, not the most interesting one. Consider, in this order:
+makes MOST likely to win, not the most interesting one. Consider:
 
   - DOUBLE_CHANCE on the side the evidence favours (HOME_OR_DRAW / AWAY_OR_DRAW)
   - DRAW_NO_BET on the stronger side
-  - OVER_UNDER on a conservative line (OVER 1.5, or UNDER 3.5 for a tight match)
+  - MATCH_WINNER, for a clearly stronger side
+  - WIN_EITHER_HALF for the stronger side
+  - TEAM_TOTAL OVER 0.5 or OVER 1.5 for the side expected to score
+  - OVER_UNDER on a suitable line (OVER 1.5 / OVER 2.5, or UNDER 3.5 for a tight match)
   - BTTS, only when both attacks and both defences point the same way
-  - MATCH_WINNER, only for a clearly stronger side
 
-Do not settle for a near-formality: double chance on an overwhelming favourite,
-or OVER 0.5 goals, is likely but pays almost nothing. Choose the safest selection
-that is still a real bet. On a mismatch that usually means the favourite to win,
-or OVER 1.5 / OVER 2.5 goals, rather than double chance.
+PRICE MATTERS AS WELL AS LIKELIHOOD. A paid pick has to be a real bet: a
+selection the market prices shorter than about 1.15 (roughly 87% or more) cannot
+be sold, however likely it is. Double chance or draw no bet on a strong favourite
+is often that short. When your safest choice is that short, ALSO give the next
+suitable market for the same reading of the match: the favourite to win, to win
+either half, the favourite's team total over 1.5, or a goals line. Do not drop
+a market only because it is short; list it, then add the alternatives.
 
-Use only DOUBLE_CHANCE, DRAW_NO_BET, OVER_UNDER, BTTS and MATCH_WINNER here. Give
-each entry the confidence the evidence actually supports. A cautious market is not
-a reason to inflate it, and if nothing is genuinely likely, return fewer entries.
+Use only DOUBLE_CHANCE, DRAW_NO_BET, MATCH_WINNER, WIN_EITHER_HALF, TEAM_TOTAL,
+OVER_UNDER and BTTS here. Give each entry the confidence the evidence actually
+supports. A cautious market or a short price is not a reason to inflate it, and
+if nothing is genuinely likely, return fewer entries. Never lower your standard
+to reach a paid pick: what does not clear the bar goes to a human reviewer.
 `;
 }
 

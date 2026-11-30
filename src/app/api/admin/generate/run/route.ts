@@ -180,6 +180,7 @@ async function handleGenerationRequest(req: Request): Promise<NextResponse> {
         duplicateFixture: gate.duplicateFixture.length,
         repeatsExistingPick: gate.repeatsExisting.length,
         archivedDrafts: gate.archived,
+        heldForAdmin: gate.heldForAdmin.map(describe),
         heldForRequote: gate.heldForRequote,
         published: gate.published.length,
         publicationOutcome: paidPublicationOutcome({
@@ -376,7 +377,7 @@ async function getUnattributed(req: Request) {
       : `claimed ${p?.claimed ?? 0}, succeeded ${p?.succeeded ?? 0}, failed ${p?.failed ?? 0}, predictions ${p?.predictionsCreated ?? 0}` +
         (p?.reservedForPaidTier ? `, reserved ${p.reservedForPaidTier} for paid tier` : "") +
         (p?.coverage ? `, scope ${p.coverage.mode} (${p.coverage.higherTierCount} higher-tier)` : "") +
-        (p?.vipPremium ? `, paid overlay${p.vipPremium.widened ? ` (widened: ${p.vipPremium.coreFixtures ?? 0} core)` : ""}: ${p.vipPremium.considered} covered, ${p.vipPremium.inScope} eligible, ${p.vipPremium.oddsCalls ?? 0} odds calls, ${p.vipPremium.freshlyPriced} fresh, ${p.vipPremium.qualified} qualified, promoted VIP ${p.vipPremium.promotedVip?.length ?? 0} / PREMIUM ${p.vipPremium.promotedPremium?.length ?? 0}, published ${p.vipPremium.published ?? 0}, held ${p.vipPremium.publishHeld?.length ?? 0}` : "") +
+        (p?.vipPremium ? `, paid overlay${p.vipPremium.widened ? ` (widened: ${p.vipPremium.coreFixtures ?? 0} core)` : ""}: ${p.vipPremium.considered} covered, ${p.vipPremium.inScope} eligible, ${p.vipPremium.oddsCalls ?? 0} odds calls, ${p.vipPremium.freshlyPriced} fresh, ${p.vipPremium.qualified} qualified, promoted VIP ${p.vipPremium.promotedVip?.length ?? 0} / PREMIUM ${p.vipPremium.promotedPremium?.length ?? 0}, published ${p.vipPremium.published ?? 0}, held ${p.vipPremium.publishHeld?.length ?? 0}${p.vipPremium.heldForAdmin?.length ? `, for admin review ${p.vipPremium.heldForAdmin.length}` : ""}` : "") +
         (p?.europeanClubs ? `, european clubs: ${p.europeanClubs.target ? `${p.europeanClubs.target.fixture} (${p.europeanClubs.target.club}), kept ${p.europeanClubs.judgement?.kept ? 1 : 0}, archived ${p.europeanClubs.judgement?.archived?.length ?? 0}` : `stood down: ${p.europeanClubs.stoodDown ?? "nothing to do"}`}` : "") +
         (p?.bankerPass ? (p.bankerPass.stoodDown ? `, banker pass stood down: ${p.bankerPass.stoodDown}` : `, banker pass: ${p.bankerPass.claimed ?? 0} assessed, published ${p.bankerPass.published ?? 0}, held ${p.bankerPass.held ?? 0}, archived ${p.bankerPass.archived ?? 0}`) : "") +
         (p?.comboPass ? (p.comboPass.stoodDown ? `, combo pass stood down: ${p.comboPass.stoodDown}` : `, combo pass: ${p.comboPass.combo ? "combo " + p.comboPass.combo.pick : "no compatible pair"}${p.comboPass.cacheOnly ? " (cached data)" : ""}`) : "") +
