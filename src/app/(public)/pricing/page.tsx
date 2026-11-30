@@ -24,7 +24,7 @@ function methodCopy(method: Method, tier: PaidTier, usdtNetwork: string): { titl
     case "FLUTTERWAVE":
       return { title: "Flutterwave", detail: "Pay on Flutterwave's secure checkout. Unlocks as soon as it's confirmed." };
     case "BANK":
-      return { title: "Bank transfer — no card needed", detail: `Pay ${formatNgn(PLAN_PRICING[tier].ngn)} into our registered business account using any banking app. Access unlocks after we verify the transfer.` };
+      return { title: "Direct bank transfer", detail: `Pay ${formatNgn(PLAN_PRICING[tier].ngn)} into our registered business account using any banking app. Access unlocks after we verify the transfer.` };
     case "USDT":
       return { title: `USDT (${usdtNetwork})`, detail: `Pay ${formatUsd(PLAN_PRICING[tier].usd)} in USDT. Unlocks once we confirm, usually within a few hours.` };
   }
@@ -172,14 +172,18 @@ export default function Pricing() {
         })}
       </div>
       {choosing && (
-        <section id="pay-with" className="card space-y-3" aria-live="polite">
+        <section id="pay-with" className="card space-y-5 border border-brand/40 shadow-lg scroll-mt-24" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-lg font-semibold text-gray-100">
-              Pay for {choosing === "PREMIUM" ? "Premium" : "VIP"} — choose how
+              Choose your payment method
             </h2>
             <button type="button" onClick={() => setChoosing(null)} className="text-sm text-gray-400 hover:text-gray-200">Cancel</button>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-brand-border p-4">
+            <p className="text-sm text-gray-400">{choosing === "PREMIUM" ? "Premium" : "VIP"} · 30 days · No automatic renewal</p>
+            <p className="mt-1 text-3xl font-bold">{formatNgn(PLAN_PRICING[choosing].ngn)}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
             {methods.map((m) => {
               const copy = methodCopy(m, choosing, usdtNetwork);
               return (
@@ -188,10 +192,12 @@ export default function Pricing() {
                   type="button"
                   disabled={busy === choosing}
                   onClick={() => pay(choosing, m)}
-                  className="rounded-lg border border-brand-border p-4 text-left transition hover:bg-brand-card disabled:opacity-50"
+                  className="group rounded-xl border border-brand-border p-5 text-left transition hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
                 >
-                  <div className="font-semibold text-gray-100">{copy.title}</div>
-                  <div className="mt-1 text-sm text-gray-400">{copy.detail}</div>
+                  <div className="mb-3 flex items-center justify-between gap-2"><span className="rounded-lg bg-brand/10 px-3 py-2 text-sm font-bold text-brand">{m === "BANK" ? "BANK" : m === "PAYSTACK" ? "PAY" : m}</span><span aria-hidden="true" className="text-brand">→</span></div>
+                  <div className="font-semibold">{copy.title}</div>
+                  <div className="mt-2 text-sm leading-6 text-gray-400">{copy.detail}</div>
+                  <div className="mt-4 text-xs font-semibold text-brand">{m === "BANK" || m === "USDT" ? "Manual verification" : "Automatic verification"} · Continue →</div>
                 </button>
               );
             })}
