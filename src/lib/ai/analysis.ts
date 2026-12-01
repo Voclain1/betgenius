@@ -145,10 +145,16 @@ Rules:
    than treating it as an absence. In particular: coverage.availability false means the
    team-news feed did not resolve, NOT that both squads are fully fit. An empty
    "availability" list WITH coverage.availability true does mean nobody is reported out.
-1c. "availability" lists players unavailable for the upcoming match, each with a kind:
-   "injury" (fitness), "suspension" (certain, serves out), "unavailable" (not selected —
-   do not describe these as injured). "availabilityAsOf" is the matchday the list was
-   read from; if it is well before kickoff, treat it as indicative rather than current.
+1c. "availability" lists players reported absent for the team's latest matchday, each
+   with a kind: "injury" (fitness), "suspension" (certain, serves out), "unavailable"
+   (not selected or rested — do not describe these as injured), "doubtful" (a doubt,
+   NOT ruled out — never call these injured or out). "availabilityAsOf" is that
+   matchday. When it is before the team's most recent match or several days before
+   kickoff, write it as past fact ("Kane missed their last match injured"), never as
+   a certainty for this one. Never mention the date of the list, and never comment on
+   how current or reliable it is; if it does not matter to the pick, leave it out.
+   When the list is long, name the two or three absences that matter most to this
+   match rather than listing every player.
 1d. "standings.neighbourhood" is only the rows around the two teams, not the whole
    table — the two sides are flagged with "isFixtureTeam", and "zone" carries the
    competition's own label for that position (relegation, European qualification).

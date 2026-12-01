@@ -76,7 +76,7 @@ jobs:
         env:
           REQUIRE_READ_ONLY: "1"
           API_FOOTBALL_KEY: ""
-        run: npx tsx scripts/diagnose-writing.ts 8
+        run: npx tsx scripts/diagnose-writing.ts 2 2026-12-01T16:33:11Z 'Bayern|Hertha'
       - name: Market quality audit
         env:
           REQUIRE_READ_ONLY: "1"

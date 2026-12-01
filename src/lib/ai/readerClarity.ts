@@ -48,12 +48,31 @@ export function surnamesOnly(text: string, names: readonly string[], protectedNa
   return out;
 }
 
+/**
+ * Phrase-level fixes, applied before any sentence is removed, so a sentence
+ * that carries a real fact keeps it: "nine of the ten meetings in the sample"
+ * becomes "nine of the ten meetings"; ", so the sample is still small" is cut;
+ * "Team news dated 28 November lists" becomes "The latest team news lists".
+ */
+const MONTH = String.raw`(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)`;
+const PHRASE_FIXES: Array<[RegExp, string]> = [
+  [/,?\s+(?:so|and|but|though|although)\s+(?:the|that)\s+sample\s+(?:is|remains|looks)\s+(?:still\s+|very\s+|quite\s+)?(?:small|limited|thin|short)\b/gi, ""],
+  [/\s+(?:in|from|within)\s+(?:the|this|that)\s+(?:sample|data(?:set)?)\b/gi, ""],
+  [new RegExp(String.raw`\b(?:the\s+)?(team\s+news|injury\s+(?:list|report|news)|absence\s+list|report)\s+(?:dated|from|as\s+of)\s+(?:\d{1,2}\s+${MONTH}|${MONTH}\s+\d{1,2})\b`, "gi"), "The latest $1" as string],
+  [new RegExp(String.raw`(?<!\b(?:is|was|are|were))(?<!\b(?:is|was|are|were),?),?\s+(?:as\s+of|dated)\s+(?:\d{1,2}\s+${MONTH}|${MONTH}\s+\d{1,2})\b`, "gi"), ""],
+];
+export function fixPhrases(text: string): string {
+  let out = text;
+  for (const [re, by] of PHRASE_FIXES) out = out.replace(re, (...m) => by.replace("$1", String(m[1] ?? "").toLowerCase()));
+  return out.replace(/^the latest/gm, "The latest").replace(/([.!?]\s+)the latest/g, "$1The latest").replace(/\s+,/g, ",").replace(/ {2,}/g, " ");
+}
+
 /** Sentences that comment on the information rather than the football. */
 export const DATA_CAVEAT = new RegExp([
   String.raw`\b(?:should|must|can only)\s+be\s+(?:treated|read|taken|viewed|seen)\s+(?:as\s+)?(?:indicative|with\s+(?:some\s+)?caution|cautiously|carefully|as\s+a\s+guide)`,
   String.raw`\bindicative\s+only\b`,
   String.raw`\b(?:small|limited|thin|tiny)\s+(?:sample|sample\s+size|data\s*set|amount\s+of\s+data)\b`,
-  String.raw`\bsample\s+(?:is|remains)\s+(?:small|limited|thin)\b`,
+  String.raw`\bsample\s+(?:is|remains)\s+(?:still\s+|very\s+)?(?:small|limited|thin)\b`,
   String.raw`\b(?:the\s+)?(?:data|figures|numbers|statistics|stats|information)\s+(?:is|are|remains?)\s+(?:limited|thin|incomplete|patchy|sparse)\b`,
   String.raw`\b(?:figures|numbers|statistics|stats)\s+(?:may|might)\s+not\s+(?:fully\s+)?reflect\b`,
   String.raw`\bwith\s+(?:that|this)\s+caveat\b`,
@@ -116,7 +135,7 @@ export function applyReaderClarity<T extends Prose>(
   const removed: string[] = [];
   const tidy = (text: string | undefined, extraBad: (t: string) => string[] = () => []): string | undefined => {
     if (typeof text !== "string" || !text) return text;
-    const named = surnamesOnly(text, names, [ctx.home, ctx.away]);
+    const named = fixPhrases(surnamesOnly(text, names, [ctx.home, ctx.away]));
     const bad = new Set<string>([...named.split(SENTENCES).filter((s) => DATA_CAVEAT.test(s)), ...extraBad(named)]);
     removed.push(...bad);
     return removeSentences(named, bad);

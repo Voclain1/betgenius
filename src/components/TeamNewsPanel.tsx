@@ -29,12 +29,14 @@ const KIND_STYLES: Record<AvailabilityEntry["kind"], string> = {
   injury: "bg-red-500/20 text-red-300",
   suspension: "bg-orange-500/20 text-orange-300",
   unavailable: "bg-gray-500/20 text-gray-300",
+  doubtful: "bg-yellow-500/20 text-yellow-300",
 };
 
 const KIND_LABELS: Record<AvailabilityEntry["kind"], string> = {
   injury: "Injury",
   suspension: "Suspended",
   unavailable: "Unavailable",
+  doubtful: "Doubtful",
 };
 
 /**
