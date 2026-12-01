@@ -2,9 +2,14 @@ name: writing-standard-preview
 
 # Read-only before/after of the match preview and reasoning standard.
 # At most 4 model calls on cached evidence; no api-football call, nothing saved.
-# Manual only: it uses the production model credential, so it never runs on push.
+# Uses the production model credential. The push trigger is a one-time run the
+# owner approved (1 Dec 2026); remove it before merging so it stays manual.
 on:
   workflow_dispatch:
+  push:
+    branches: ["ccr-41b5e06e-yac3s2"]
+    paths:
+      - .github/workflows/writing-standard-preview.yml
 
 permissions:
   contents: read
