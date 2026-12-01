@@ -67,6 +67,11 @@ eq("classifyAbsence: card reasons are suspensions", classifyAbsence("Yellow Card
 eq("classifyAbsence: Inactive is not an injury", classifyAbsence("Inactive"), "unavailable");
 eq("classifyAbsence: bare Injury is an injury", classifyAbsence("Injury"), "injury");
 eq("classifyAbsence: unknown text defaults to injury", classifyAbsence("Groin Injury"), "injury");
+{
+  const q = (name: string, reason: string, type: string) => ({ player: { id: name.length, name, reason, type }, fixture: { id: 2, date: "2026-11-28T15:00:00+00:00" } });
+  const a = selectCurrentAvailability([q("H. Kane", "Ankle Injury", "Questionable"), q("M. Neuer", "Calf Injury", "Missing Fixture"), q("J. Kimmich", "Yellow Cards", "Questionable")]);
+  eq("availability: a questionable player is doubtful, not injured; out stays injury; a ban stays a suspension", a.entries.map((e) => e.kind), ["doubtful", "injury", "suspension"]);
+}
 eq("availability: empty input yields no asOf (unknown, not 'everyone fit')", selectCurrentAvailability([]).asOf, null);
 
 // ---------------------------------------------------------------------------

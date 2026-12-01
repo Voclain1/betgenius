@@ -44,6 +44,17 @@ for (const s of [
   "Their record this season has been recorded across 14 games.",
 ]) ok(!DATA_CAVEAT.test(s), "football is not a caveat: " + s);
 
+// ── 2b. phrase fixes keep the fact and drop the commentary (Bayern v Hertha, 1 Dec) ──
+{
+  const { fixPhrases } = require("../src/lib/ai/readerClarity");
+  eq(fixPhrases("They have won nine of the ten meetings in the sample, with one draw and no defeats."), "They have won nine of the ten meetings, with one draw and no defeats.", "'in the sample' dropped, the fact kept");
+  eq(fixPhrases("Their away cup record is thinner, with one win and one draw from two games, so the sample is still small."), "Their away cup record is thinner, with one win and one draw from two games.", "', so the sample is still small' dropped");
+  eq(fixPhrases("Team news dated 28 November lists Kane and Neuer as injured."), "The latest team news lists Kane and Neuer as injured.", "no list dates");
+  eq(fixPhrases("Amofa is out as of 28 November with a knee injury."), "Amofa is out with a knee injury.", "no 'as of' dates");
+  eq(fixPhrases("Brühl's biggest away win in the data was 6-0."), "Brühl's biggest away win was 6-0.", "no 'in the data'");
+  eq(fixPhrases("He joined in the summer of 2023 and scored on 4 May."), "He joined in the summer of 2023 and scored on 4 May.", "ordinary dates are untouched");
+  ok(DATA_CAVEAT.test(fixPhrases("Cambuur list Amofa, though that report is dated 28 November.")), "a sentence that exists only to date the report is still removed");
+}
 // ── 3. commentary on a market that is not the pick ───────────────────────────
 {
   const r = "Eldense have lost once at home. The low-scoring meetings also tilt toward Under 2.5. Their defence supports the under call.";

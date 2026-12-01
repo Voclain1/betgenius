@@ -46,7 +46,7 @@ export type Split3 = { total: number | null; home: number | null; away: number |
  * Fixture") but mean different things to a reader and to a prediction: a
  * suspension is certain and time-boxed, an injury is neither.
  */
-export type AvailabilityEntry = { player: string; reason: string; kind: "injury" | "suspension" | "unavailable" };
+export type AvailabilityEntry = { player: string; reason: string; kind: "injury" | "suspension" | "unavailable" | "doubtful" };
 
 /** A league leaderboard entry for one of this fixture's teams, when already cached. */
 export type KeyPlayer = { name: string; goals?: number | null; assists?: number | null };
@@ -256,7 +256,12 @@ export function selectCurrentAvailability(raw: unknown): { entries: Availability
     if (typeof name !== "string" || !name) continue;
     if (byPlayer.has(name)) continue;
     const reason = typeof row?.player?.reason === "string" ? row.player.reason : "Unknown";
-    byPlayer.set(name, { player: name, reason, kind: classifyAbsence(reason) });
+    // api-football marks each row "Missing Fixture" (out) or "Questionable"
+    // (a doubt). A questionable player is not ruled out and must never be
+    // written up as injured; a suspension is certain either way.
+    const questionable = /questionable/i.test(String(row?.player?.type ?? ""));
+    const kind = classifyAbsence(reason);
+    byPlayer.set(name, { player: name, reason, kind: questionable && kind !== "suspension" ? "doubtful" : kind });
   }
 
   return { entries: [...byPlayer.values()], asOf: latestDay };

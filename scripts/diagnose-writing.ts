@@ -84,6 +84,26 @@ async function main() {
     out("since-deploy", { since: since.toISOString(), modelJobsSince: jobs, before: measure(before), after: measure(after), generationErrorsSince: errKinds });
     for (const r of after.filter((x) => x.status === "PUBLISHED").slice(0, 3)) out("after-sample", { league: r.leagueName, match: `${r.homeTeam} v ${r.awayTeam}`, pick: `${r.market}: ${r.pick}`, matchPreview: r.matchPreview, reasoning: r.reasoning });
   }
+  // One fixture the owner flagged (argv[4] = "Home|Away" substrings): when it
+  // was written, and the absence list the model was given (public team news).
+  const lookup = process.argv[4];
+  if (lookup) {
+    const [h, a] = lookup.split("|");
+    const preds = await db.prediction.findMany({
+      where: { homeTeam: { contains: h, mode: "insensitive" }, awayTeam: { contains: a, mode: "insensitive" }, kickoff: { gte: new Date(+now - 2 * 86_400_000) } },
+      select: { provenance: true, status: true, market: true, pick: true, createdAt: true, publishedAt: true, kickoff: true, homeTeamApiId: true, awayTeamApiId: true,
+        categories: { select: { category: true } }, aiJob: { select: { createdAt: true, model: true, context: true } } },
+    });
+    for (const p of preds.filter((r) => !isPaidOnlyProvenance(r.provenance) && !r.categories.some((c) => c.category === "VIP" || c.category === "PREMIUM"))) {
+      const ctx = p.aiJob?.context as any;
+      const d = ctx?.digest ?? ctx;
+      const team = (t: any) => t ? { name: t.name, availabilityAsOf: t.availabilityAsOf ?? null, availability: (t.availability ?? []).map((e: any) => `${e.player} | ${e.reason} | ${e.kind}`), last5Dates: (t.last5 ?? []).map((f: any) => `${f.date} ${f.competition}`) } : null;
+      out("fixture-lookup", { pick: `${p.market}: ${p.pick}`, status: p.status, createdAt: p.createdAt, publishedAt: p.publishedAt, kickoff: p.kickoff, jobAt: p.aiJob?.createdAt ?? null, model: p.aiJob?.model ?? null,
+        prompted: d?.teams ? { home: team(d.teams.home), away: team(d.teams.away) } : "no stored digest" });
+    }
+    const caches = await db.teamEnrichmentCache.findMany({ where: { teamApiId: { in: preds.flatMap((p) => [p.homeTeamApiId, p.awayTeamApiId]).filter((x): x is number => x != null) } }, select: { teamApiId: true, teamName: true, fetchedAt: true, teamDigestJson: true } });
+    for (const c of caches) { const t = c.teamDigestJson as any; out("team-cache-now", { team: c.teamName, fetchedAt: c.fetchedAt, availabilityAsOf: t?.availabilityAsOf ?? null, availability: (t?.availability ?? []).map((e: any) => `${e.player} | ${e.reason} | ${e.kind}`) }); }
+  }
   // A spread of samples: different lanes and categories, most recent first.
   const seen = new Set<string>(); const picked: typeof free = [];
   for (const r of free) { const k = `${lane(r)}|${r.categories.map((c) => c.category).sort().join("+")}`; if (!seen.has(k)) { seen.add(k); picked.push(r); } if (picked.length >= take) break; }
