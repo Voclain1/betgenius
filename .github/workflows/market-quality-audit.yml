@@ -22,6 +22,7 @@ on:
       - scripts/diagnose-paid-drafts.ts
       - scripts/diagnose-banker.ts
       - scripts/diagnose-regular-engine.ts
+      - scripts/diagnose-writing.ts
       - .github/workflows/market-quality-audit.yml
 
 permissions:
@@ -71,6 +72,11 @@ jobs:
           REQUIRE_READ_ONLY: "1"
           API_FOOTBALL_KEY: ""
         run: npx tsx scripts/diagnose-regular-engine.ts
+      - name: Writing samples (free published picks only)
+        env:
+          REQUIRE_READ_ONLY: "1"
+          API_FOOTBALL_KEY: ""
+        run: npx tsx scripts/diagnose-writing.ts 8
       - name: Market quality audit
         env:
           REQUIRE_READ_ONLY: "1"
