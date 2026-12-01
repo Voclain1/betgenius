@@ -56,4 +56,6 @@ jobs:
         env:
           REQUIRE_READ_ONLY: "1"
           API_FOOTBALL_KEY: ""
+          # Second run (owner approved): the same four fixtures as the first.
+          PREVIEW_MATCHES: "Waalwijk v Cambuur; Brühl v FC Aarau; Kifisia v Larisa; Al Kuwait v Al Salmiyah"
         run: npx tsx scripts/preview-writing-standard.ts 4

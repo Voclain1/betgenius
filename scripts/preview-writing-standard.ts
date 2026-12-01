@@ -36,9 +36,11 @@ async function main() {
   const provider = makeAnthropicProvider();
   if (!provider.isConfigured()) throw new Error("no Anthropic credential: nothing to compare");
   const now = new Date();
+  // PREVIEW_MATCHES="Home v Away; ..." re-runs the same fixtures for a like-for-like comparison.
+  const only = (process.env.PREVIEW_MATCHES ?? "").split(";").map((m) => m.trim().toLowerCase()).filter(Boolean);
   const rows = await prisma.prediction.findMany({
     where: {
-      status: "PUBLISHED", kickoff: { gte: now }, publishedAt: { gte: new Date(+now - 3 * 86_400_000) },
+      status: "PUBLISHED", ...(only.length ? { kickoff: { gte: new Date(+now - 86_400_000) } } : { kickoff: { gte: now } }), publishedAt: { gte: new Date(+now - 3 * 86_400_000) },
       marketType: { in: ["DOUBLE_CHANCE", "MATCH_WINNER", "DRAW_NO_BET", "OVER_UNDER", "BTTS"] },
       homeTeamApiId: { not: null }, awayTeamApiId: { not: null },
     },
@@ -49,13 +51,14 @@ async function main() {
     take: 60,
   });
   // Free only, one per fixture, a spread of markets.
-  const free = rows.filter((r) => !isPaidOnlyProvenance(r.provenance) && !r.categories.some((c) => c.category === "VIP" || c.category === "PREMIUM"));
+  const free = rows.filter((r) => !isPaidOnlyProvenance(r.provenance) && !r.categories.some((c) => c.category === "VIP" || c.category === "PREMIUM"))
+    .filter((r) => !only.length || only.includes(`${r.homeTeam} v ${r.awayTeam}`.toLowerCase()));
   const picked: typeof free = [];
   const seenFixture = new Set<string>(), seenMarket = new Set<string>();
   for (const pass of [0, 1]) for (const r of free) {
     if (picked.length >= take) break;
     const fx = `${r.homeTeamApiId}-${r.awayTeamApiId}`;
-    if (seenFixture.has(fx) || (pass === 0 && seenMarket.has(r.marketType))) continue;
+    if (seenFixture.has(fx) || (pass === 0 && !only.length && seenMarket.has(r.marketType))) continue;
     seenFixture.add(fx); seenMarket.add(r.marketType); picked.push(r);
   }
   out("plan", { candidates: free.length, comparing: picked.length, maxModelCalls: MAX_CALLS });

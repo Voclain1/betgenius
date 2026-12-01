@@ -57,6 +57,9 @@ export const DATA_CAVEAT = new RegExp([
   String.raw`\b(?:the\s+)?(?:data|figures|numbers|statistics|stats|information)\s+(?:is|are|remains?)\s+(?:limited|thin|incomplete|patchy|sparse)\b`,
   String.raw`\b(?:figures|numbers|statistics|stats)\s+(?:may|might)\s+not\s+(?:fully\s+)?reflect\b`,
   String.raw`\bwith\s+(?:that|this)\s+caveat\b`,
+  String.raw`\bsample\s+(?:for|of|on)\s+[^.!?]{1,40}?\s+(?:is|remains|looks)\s+(?:small|limited|thin|short)\b`,
+  String.raw`\b(?:not\s+yet|never)\s+(?:been\s+)?(?:recorded|reported|logged|available)\b`,
+  String.raw`\bthe\s+(?:one|game|match|result)s?\s+(?:not|yet\s+to\s+be)\s+(?:yet\s+)?recorded\b`,
 ].join("|"), "i");
 
 /**

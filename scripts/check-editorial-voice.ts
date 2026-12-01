@@ -42,6 +42,7 @@ for (const topic of ["2-4 natural paragraphs", "length is not the goal, clarity 
 ok(/No betting talk in the preview/.test(sys), "preview carries no betting talk");
 ok(/so any fan can follow it/.test(sys) && /Analytical, not technical/.test(sys) && !/\d+-\d+ words/.test(sys), "reasoning is clear and non-technical; no word limits");
 ok(/main risk to the pick/.test(sys) && /Argue for EXACTLY the selection you returned/.test(sys) && /Talk only about this pick/.test(sys), "reasoning: the pick, its evidence and its risk, and nothing else");
+ok(/ACCURACY COMES FIRST/.test(sys) && /use neither rather than blend them/.test(sys) && /Keep the roles straight/.test(sys) && /Never mention information that is missing/.test(sys), "accuracy before style");
 ok(/never\s+by an initial and surname/.test(sys) && /CONFIDENT, NOT DEFENSIVE/.test(sys), "surnames, not initials; no caveats about the information");
 ok(/UNCERTAINTY, IN FOOTBALL LANGUAGE/.test(sys) && /Never invent injuries, recoveries,\s+confirmed lineups/.test(sys), "uncertainty becomes football language, no invented facts");
 ok(/never call a player fit, doubtful or returning/.test(sys), "no invented fitness claims when team news is absent");

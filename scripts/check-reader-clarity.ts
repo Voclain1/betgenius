@@ -32,11 +32,14 @@ for (const s of [
   "It is a limited sample, but the trend is clear.",
   "The data is limited for the visitors.",
   "The numbers may not fully reflect their quality.",
+  "The sample for Brühl is small, so the pick rests on the overall pattern.",
+  "Waalwijk have scored in every recent game except the one not yet recorded.",
 ]) ok(DATA_CAVEAT.test(s), "caveat caught: " + s);
 for (const s of [
   "Only five games into the season, they are unbeaten.",
   "They were cautious away from home, drawing three times.",
   "Bilbao have kept a clean sheet in four of their last six.",
+  "Their record this season has been recorded across 14 games.",
 ]) ok(!DATA_CAVEAT.test(s), "football is not a caveat: " + s);
 
 // ── 3. commentary on a market that is not the pick ───────────────────────────

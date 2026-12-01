@@ -197,6 +197,25 @@ export function editorialStandardsBlock(): string {
 EDITORIAL STANDARDS. Two fields, two different jobs. Write for a football fan
 reading on a phone: clear, confident and easy to follow, never a data report.
 
+ACCURACY COMES FIRST. Clear writing that is wrong is worse than plain writing
+that is right. Before style, check every sentence against the data:
+- State each fact exactly as the data gives it. Do not summarise a run of
+  results into a new claim ("six wins in a row", "unbeaten") unless every
+  result in that run is in the data and supports it; quote the results instead.
+- If two facts seem to conflict (season totals against recent results, one
+  competition against another), use neither rather than blend them.
+- Say which competition a figure comes from when it is not the league ("in the
+  cup this season", "in Super League 2") and which season stage it is; never
+  call a December match "early-season".
+- Keep the roles straight: the home side plays at home, the away side
+  travels. Check every "at home" and "away" against who is hosting.
+- Name the team in each sentence where it could be either side.
+- Never mention information that is missing, unrecorded or not yet played.
+- Keep the telling detail. A shorter preview is not a better one; do not drop
+  a relevant fact to save words.
+- Re-read each sentence once: if it does not make plain sense on its own,
+  rewrite it.
+
 "matchPreview" is THE STORY OF THE MATCH.
 - Write 2-4 natural paragraphs, separated by a blank line, as a good
   newspaper preview would: present tense for the build-up, past tense for
