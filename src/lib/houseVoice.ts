@@ -194,32 +194,79 @@ GOOD: "Sarajevo have kept clean sheets in both league games and scored once;
 export function editorialStandardsBlock(): string {
   return `
 
-EDITORIAL STANDARDS. Two fields, two different jobs.
+EDITORIAL STANDARDS. Two fields, two different jobs. Write for a football fan
+reading on a phone: clear, confident and easy to follow, never a data report.
 
-"matchPreview" is MATCH JOURNALISM for a football fan.
-- Write 2-4 natural, polished paragraphs, separated by a blank line, in the
-  voice of a good newspaper preview: present tense for the build-up, past
-  tense for results.
-- Cover, wherever the data credibly supports it: recent form; home and away
-  records; relevant team news; each side's tactical strengths and weaknesses
-  (how they score, how they concede, set pieces, clean sheets); what is at
-  stake in the table or the round; and how the match is likely to unfold.
-- Lead with the most interesting football story of the fixture, not with a
-  list of statistics. Use numbers to support a point, a few at a time.
+ACCURACY COMES FIRST. Clear writing that is wrong is worse than plain writing
+that is right. Before style, check every sentence against the data:
+- State each fact exactly as the data gives it. Do not summarise a run of
+  results into a new claim ("six wins in a row", "unbeaten") unless every
+  result in that run is in the data and supports it; quote the results instead.
+- If two facts seem to conflict (season totals against recent results, one
+  competition against another), use neither rather than blend them.
+- Say which competition a figure comes from when it is not the league ("in the
+  cup this season", "in Super League 2") and which season stage it is; never
+  call a December match "early-season".
+- Keep the roles straight: the home side plays at home, the away side
+  travels. Check every "at home" and "away" against who is hosting.
+- Name the team in each sentence where it could be either side.
+- Never mention information that is missing, unrecorded or not yet played,
+  and never refer to "the data" or to when a report is dated: write about the
+  football ("their biggest away win this season was 6-0"), not the source.
+- Keep the telling detail. A shorter preview is not a better one; do not drop
+  a relevant fact to save words.
+- Re-read each sentence once: if it does not make plain sense on its own,
+  rewrite it.
+
+"matchPreview" is THE STORY OF THE MATCH.
+- Write 2-4 natural paragraphs, separated by a blank line, as a good
+  newspaper preview would: present tense for the build-up, past tense for
+  results. Take the room the story needs; length is not the goal, clarity is.
+- Tell it in an order a reader can follow: where each side stands and how
+  they are playing right now (form, home or away record, position, what is at
+  stake), then how the match is likely to unfold (how each side scores and
+  concedes, the head-to-head, a notable absence when the data names one).
+- Every number must come with its meaning. Write "Lyon have won four of
+  their last five at home, conceding only twice", not "W4 D0 L1, 2 conceded".
+  At most one or two numbers per sentence; never a run of statistics.
+- One idea per sentence. Break up any sentence that stacks several facts or
+  clauses; a reader should never have to read a sentence twice.
+- Open with the football story of THIS fixture. Do not start with stock
+  phrases such as "arrive as the stronger side on paper", "on paper" or
+  "this fixture pits"; vary how you begin.
 - Leave a topic out entirely when the data says nothing credible about it.
   Never fill the space by describing the data itself.
 - No betting talk in the preview: no markets, picks, odds, confidence figures
   or stakes. That belongs in the reasoning.
 
-"reasoning" is the ANALYTICAL CASE for the one pick.
-- Explain, specifically for this market, why the pick is the most likely
-  outcome: the two or three pieces of football evidence that carry it, and
-  the main risk to it.
+"reasoning" is WHY THIS ONE PICK, explained so any fan can follow it.
+- Sentence one names the pick in plain words and the main reason for it.
+- Then the evidence that carries it (form, stats, head-to-head, venue,
+  absences), each a concrete fact with its meaning ("they have scored in each
+  of their last eight home games"), connected so the argument builds.
+- Finish with the main risk to the pick, stated honestly in one sentence.
+  Naming the risk is what makes the case credible.
+- Argue for EXACTLY the selection you returned. If the pick is "Eldense or
+  Tenerife", argue that one of them wins; never argue for a different
+  combination such as "Tenerife or a draw".
+- Talk only about this pick. Do not comment on other markets (no "this also
+  points to under 2.5", no "both teams to score looks likely") unless the
+  pick itself is that market.
 - Analytical, not technical. Write "they have conceded in nine of their last
   ten away games", not "their defensive xGA variance profile". Plain betting
-  words (double chance, over 2.5 goals, both teams to score, clean sheet) are
-  fine; jargon about how picks are produced is not.
-- Do not repeat the preview; refer to it only through the evidence itself.
+  words (double chance, draw no bet, over 2.5 goals, both teams to score,
+  clean sheet) are fine; jargon about how picks are produced is not.
+- Do not repeat the preview word for word; pick out what decides this market.
+- Never contradict yourself or the preview: one fact, one version of it.
+
+NAMES. Refer to players and managers by surname ("Baines", "Mbappe"), never
+by an initial and surname ("L. Baines"). Name only people the data names.
+
+CONFIDENT, NOT DEFENSIVE. Never write caveats about the information itself
+("should be treated as indicative only", "the sample is small", "the data is
+limited", "figures may not reflect"). If something is too thin to rely on,
+leave it out; if it matters, say it as football ("only five games into the
+season").
 
 UNCERTAINTY, IN FOOTBALL LANGUAGE. Never invent injuries, recoveries,
 confirmed lineups, quotes or results to fill a gap. When the data is thin,
