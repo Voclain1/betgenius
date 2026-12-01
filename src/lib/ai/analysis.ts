@@ -12,6 +12,7 @@ import { beforeExperimentalModel } from "@/lib/vipQuotaExperiment";
  */
 import { AUTO_MARKET_TYPES, type MarketType, type Selection } from "@/lib/markets";
 import { certaintyProhibitionBlock } from "@/lib/certaintyLanguage";
+import { applyReaderClarity } from "@/lib/ai/readerClarity";
 import { internalTerminologyProhibitionBlock, editorialStandardsBlock, reviewerDirectionBlock, mandatoryDirectionBlock, evidenceUpdateBlock } from "@/lib/houseVoice";
 import { stripUnsupportedClaims } from "@/lib/ai/evidenceClaims";
 import { isModelUnavailable, isQuotaExhausted } from "@/lib/ai/retry";
@@ -227,7 +228,7 @@ Rules:
 7. Output STRICT JSON matching this TypeScript type — no markdown fences, no commentary:
 
 {
-  "matchPreview": string,          // 2-4 polished PLAIN-TEXT paragraphs of match journalism (see EDITORIAL STANDARDS), separated by a blank line
+  "matchPreview": string,          // two short PLAIN-TEXT paragraphs telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
   "predictions": [
     {
       "marketType": "MATCH_WINNER" | "DOUBLE_CHANCE" | "OVER_UNDER" | "BTTS" | "CORRECT_SCORE" | "WIN_EITHER_HALF" | "DRAW_NO_BET" | "HT_FT" | "TEAM_TOTAL",
@@ -235,7 +236,7 @@ Rules:
       "overUnderLine": number,
       "overUnderDirection": "OVER" | "UNDER",
       "confidence": number,
-      "reasoning": string        // the analytical case for this pick (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
+      "reasoning": string        // why THIS pick, about 60-100 words (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
     }
   ],
   "keyFactors": string[]           // 3-6 bullet points
@@ -645,8 +646,9 @@ Decide in this order:
 Anything above about preferring a conservative or more cautious position applies
 to choosing between different markets. Here the market is already fixed, so the
 lower line is not a cautious fallback: do not choose Over 1.5 merely because it
-is safer. Report the confidence for the line you choose, and in the reasoning say
-in football terms why that line fits the match and the other one does not.
+is safer. Report the confidence for the line you choose. The reasoning argues for
+the line you chose; give the other line at most ONE short sentence, never a
+paragraph.
 Over 2.5 can only win if Over 1.5 also wins, so never return both.
 
 Do not return UNDER, any other line, a single team's goals, both-teams-to-score,
@@ -687,26 +689,35 @@ LOWER-RISK SELECTION — READ BEFORE CHOOSING.
 
 ${existing}Return several entries in "predictions", each a different market, and order them
 from the most likely to land to the least. The aim is the selection the evidence
-makes MOST likely to win, not the most interesting one. Consider:
+makes MOST likely to win, not the most interesting one.
+
+FIRST, the markets whose price can be checked automatically. Put every suitable
+one of these BEFORE anything else:
 
   - DOUBLE_CHANCE on the side the evidence favours (HOME_OR_DRAW / AWAY_OR_DRAW)
   - DRAW_NO_BET on the stronger side
   - MATCH_WINNER, for a clearly stronger side
-  - WIN_EITHER_HALF for the stronger side
-  - TEAM_TOTAL OVER 0.5 or OVER 1.5 for the side expected to score
   - OVER_UNDER on a suitable line (OVER 1.5 / OVER 2.5, or UNDER 3.5 for a tight match)
   - BTTS, only when both attacks and both defences point the same way
+
+THEN, as extras after those, only when the evidence is strong:
+
+  - WIN_EITHER_HALF for the stronger side
+  - TEAM_TOTAL OVER 0.5 or OVER 1.5 for the side expected to score
+
+The extras cannot be checked against the market automatically, so a person has
+to approve them; they never replace a suitable market from the first list.
 
 PRICE MATTERS AS WELL AS LIKELIHOOD. A paid pick has to be a real bet: a
 selection the market prices shorter than about 1.15 (roughly 87% or more) cannot
 be sold, however likely it is. Double chance or draw no bet on a strong favourite
 is often that short. When your safest choice is that short, ALSO give the next
-suitable market for the same reading of the match: the favourite to win, to win
-either half, the favourite's team total over 1.5, or a goals line. Do not drop
-a market only because it is short; list it, then add the alternatives.
+suitable market for the same reading of the match: the favourite to win (MATCH_WINNER)
+or a goals line first, then win either half or the favourite's team total over 1.5.
+Do not drop a market only because it is short; list it, then add the alternatives.
 
-Use only DOUBLE_CHANCE, DRAW_NO_BET, MATCH_WINNER, WIN_EITHER_HALF, TEAM_TOTAL,
-OVER_UNDER and BTTS here. Give each entry the confidence the evidence actually
+Use only DOUBLE_CHANCE, DRAW_NO_BET, MATCH_WINNER, OVER_UNDER, BTTS, WIN_EITHER_HALF
+and TEAM_TOTAL here. Give each entry the confidence the evidence actually
 supports. A cautious market or a short price is not a reason to inflate it, and
 if nothing is genuinely likely, return fewer entries. Never lower your standard
 to reach a paid pick: what does not clear the bar goes to a human reviewer.
@@ -943,7 +954,20 @@ export function checkPredictionOutput(d: MatchDigest, label: string, result: AIP
     });
   }
   if (cleaned.removed.length) console.warn(`[ai] ${label}: removed ${cleaned.removed.length} unsupported sentence(s)`);
-  return { ...result, output: cleaned.output };
+  // Reader clarity (src/lib/ai/readerClarity.ts): surnames instead of
+  // initials, no caveats about the information, no commentary on a market
+  // that is not the pick, and no double-chance pick whose text argues for a
+  // different pairing.
+  const clear = applyReaderClarity(cleaned.output, { home: d.fixture.home, away: d.fixture.away, evidenceText: JSON.stringify(d) });
+  if (clear.emptied) {
+    throw Object.assign(new Error(`Reasoning did not match its pick: ${clear.removed.join(" | ").slice(0, 300) || "the text argues for a different selection"}`), {
+      name: "PickConsistencyError",
+      usage: result.usage,
+      model: result.model,
+    });
+  }
+  if (clear.removed.length || clear.dropped.length) console.warn(`[ai] ${label}: reader clarity removed ${clear.removed.length} sentence(s), dropped ${clear.dropped.length} pick(s) arguing a different selection`);
+  return { ...result, output: clear.output };
 }
 
 /**
