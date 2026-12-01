@@ -4,10 +4,16 @@
  * picks' text is never printed (the repository and its CI logs are public).
  * Also basic readability numbers across all free picks of the last 3 days.
  *
- *   REQUIRE_READ_ONLY=1 npx tsx scripts/diagnose-writing.ts [samples]
+ *   REQUIRE_READ_ONLY=1 npx tsx scripts/diagnose-writing.ts [samples] [since ISO]
+ *
+ * With "since" (a deploy time), also compares free picks written after it with
+ * those written in the 3 days before: length, sentence length, initials,
+ * caveats, references to "the data", and generations rejected because the
+ * reasoning did not match its pick. Aggregates only, plus free samples.
  */
 import { PrismaClient } from "@prisma/client";
 import { isPaidOnlyProvenance } from "../src/lib/paidOnly";
+import { DATA_CAVEAT } from "../src/lib/ai/readerClarity";
 
 const db = new PrismaClient();
 const take = Number(process.argv[2] ?? 8);
@@ -44,6 +50,40 @@ async function main() {
   out("readability", { picks: stats.n, avgPreviewWords: Math.round(stats.previewWords / Math.max(1, stats.n)), avgReasoningWords: Math.round(stats.reasoningWords / Math.max(1, stats.n)),
     pctSentencesOver30Words: Math.round((100 * stats.longSentences) / Math.max(1, stats.sentences)), jargonPerPick: Math.round((10 * stats.jargonHits) / Math.max(1, stats.n)) / 10,
     numbersPerReasoning: Math.round((10 * stats.numbersPerReasoning) / Math.max(1, stats.n)) / 10, jargon });
+  const sinceArg = process.argv[3];
+  if (sinceArg) {
+    const since = new Date(sinceArg);
+    const recent = await db.prediction.findMany({
+      where: { createdAt: { gte: new Date(+since - 3 * 86_400_000) }, marketType: { not: "SAME_GAME_DOUBLE" }, status: { in: ["PUBLISHED", "PENDING_REVIEW", "DRAFT"] } },
+      select: { provenance: true, status: true, createdAt: true, leagueName: true, homeTeam: true, awayTeam: true, market: true, pick: true, matchPreview: true, reasoning: true, categories: { select: { category: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    const freeRecent = recent.filter((r) => !isPaidOnlyProvenance(r.provenance) && !r.categories.some((c) => c.category === "VIP" || c.category === "PREMIUM"));
+    const INITIALS = /(?<![\p{L}.])\p{Lu}\.\s\p{Lu}[\p{L}'’-]+/u;
+    const DATA_REF = /\b(?:in|from)\s+the\s+data\b|\bthe\s+data\s+(?:does|did)\s+not\b/i;
+    const measure = (rows: typeof freeRecent) => {
+      const m = { picks: rows.length, published: rows.filter((r) => r.status === "PUBLISHED").length, avgPreviewWords: 0, avgReasoningWords: 0, pctSentencesOver30Words: 0, withInitials: 0, withCaveat: 0, withDataReference: 0 };
+      let pw = 0, rw = 0, sent = 0, long = 0;
+      for (const r of rows) {
+        const p = r.matchPreview ?? "", q = r.reasoning ?? "", t = `${p}\n${q}`;
+        pw += words(p).length; rw += words(q).length;
+        for (const x of sentences(t)) { sent++; if (words(x).length > 30) long++; }
+        if (INITIALS.test(t)) m.withInitials++;
+        if (sentences(t).some((x) => DATA_CAVEAT.test(x))) m.withCaveat++;
+        if (DATA_REF.test(t)) m.withDataReference++;
+      }
+      m.avgPreviewWords = Math.round(pw / Math.max(1, rows.length)); m.avgReasoningWords = Math.round(rw / Math.max(1, rows.length));
+      m.pctSentencesOver30Words = Math.round((100 * long) / Math.max(1, sent));
+      return m;
+    };
+    const after = freeRecent.filter((r) => r.createdAt >= since), before = freeRecent.filter((r) => r.createdAt < since);
+    const jobs = await db.aIJob.count({ where: { createdAt: { gte: since } } });
+    const errs = await db.generationAttempt.findMany({ where: { lastAttemptAt: { gte: since }, lastError: { not: null } }, select: { lastError: true } });
+    const errKinds: Record<string, number> = {};
+    for (const e of errs) { const k = /did not match its pick/.test(e.lastError!) ? "PICK_CONSISTENCY" : /Unsupported claim/.test(e.lastError!) ? "EVIDENCE_CLAIM" : /terminolog|house voice|internal term/i.test(e.lastError!) ? "HOUSE_VOICE" : /certain/i.test(e.lastError!) ? "CERTAINTY" : (e.lastError!.slice(0, 60)); errKinds[k] = (errKinds[k] ?? 0) + 1; }
+    out("since-deploy", { since: since.toISOString(), modelJobsSince: jobs, before: measure(before), after: measure(after), generationErrorsSince: errKinds });
+    for (const r of after.filter((x) => x.status === "PUBLISHED").slice(0, 3)) out("after-sample", { league: r.leagueName, match: `${r.homeTeam} v ${r.awayTeam}`, pick: `${r.market}: ${r.pick}`, matchPreview: r.matchPreview, reasoning: r.reasoning });
+  }
   // A spread of samples: different lanes and categories, most recent first.
   const seen = new Set<string>(); const picked: typeof free = [];
   for (const r of free) { const k = `${lane(r)}|${r.categories.map((c) => c.category).sort().join("+")}`; if (!seen.has(k)) { seen.add(k); picked.push(r); } if (picked.length >= take) break; }
