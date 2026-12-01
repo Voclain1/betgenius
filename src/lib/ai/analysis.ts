@@ -153,9 +153,8 @@ Rules:
    kickoff, write it as past fact ("Kane missed their last match injured"), never as
    a certainty for this one. Never mention the date of the list, and never comment on
    how current or reliable it is; if it does not matter to the pick, leave it out.
-   A long list of a top side's regular starters all marked absent at once usually
-   means a rested or rotated squad, not an injury crisis: mention only the absences
-   that matter and do not build the case on them.
+   When the list is long, name the two or three absences that matter most to this
+   match rather than listing every player.
 1d. "standings.neighbourhood" is only the rows around the two teams, not the whole
    table — the two sides are flagged with "isFixtureTeam", and "zone" carries the
    competition's own label for that position (relegation, European qualification).
