@@ -34,6 +34,8 @@ for (const s of [
   "The numbers may not fully reflect their quality.",
   "The sample for Brühl is small, so the pick rests on the overall pattern.",
   "Waalwijk have scored in every recent game except the one not yet recorded.",
+  "The cup format in the data does not show a round, so this is a single meeting.",
+  "Cambuur's team news lists Amofa, though that report is dated 28 November.",
 ]) ok(DATA_CAVEAT.test(s), "caveat caught: " + s);
 for (const s of [
   "Only five games into the season, they are unbeaten.",

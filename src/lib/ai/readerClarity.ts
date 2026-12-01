@@ -60,6 +60,9 @@ export const DATA_CAVEAT = new RegExp([
   String.raw`\bsample\s+(?:for|of|on)\s+[^.!?]{1,40}?\s+(?:is|remains|looks)\s+(?:small|limited|thin|short)\b`,
   String.raw`\b(?:not\s+yet|never)\s+(?:been\s+)?(?:recorded|reported|logged|available)\b`,
   String.raw`\bthe\s+(?:one|game|match|result)s?\s+(?:not|yet\s+to\s+be)\s+(?:yet\s+)?recorded\b`,
+  String.raw`\b(?:in|from|within)\s+the\s+(?:data|figures\s+we\s+have)\b`,
+  String.raw`\bthe\s+data\s+(?:does|did)\s+not\b`,
+  String.raw`\b(?:report|news|update|list)\s+(?:is|was)\s+dated\b`,
 ].join("|"), "i");
 
 /**

@@ -210,7 +210,9 @@ that is right. Before style, check every sentence against the data:
 - Keep the roles straight: the home side plays at home, the away side
   travels. Check every "at home" and "away" against who is hosting.
 - Name the team in each sentence where it could be either side.
-- Never mention information that is missing, unrecorded or not yet played.
+- Never mention information that is missing, unrecorded or not yet played,
+  and never refer to "the data" or to when a report is dated: write about the
+  football ("their biggest away win this season was 6-0"), not the source.
 - Keep the telling detail. A shorter preview is not a better one; do not drop
   a relevant fact to save words.
 - Re-read each sentence once: if it does not make plain sense on its own,

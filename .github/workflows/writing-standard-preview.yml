@@ -2,14 +2,9 @@ name: writing-standard-preview
 
 # Read-only before/after of the match preview and reasoning standard.
 # At most 4 model calls on cached evidence; no api-football call, nothing saved.
-# Uses the production model credential. The push trigger is a one-time run the
-# owner approved (1 Dec 2026); remove it before merging so it stays manual.
+# Manual only: it uses the production model credential, so it never runs on push.
 on:
   workflow_dispatch:
-  push:
-    branches: ["ccr-41b5e06e-yac3s2"]
-    paths:
-      - .github/workflows/writing-standard-preview.yml
 
 permissions:
   contents: read
@@ -56,6 +51,4 @@ jobs:
         env:
           REQUIRE_READ_ONLY: "1"
           API_FOOTBALL_KEY: ""
-          # Second run (owner approved): the same four fixtures as the first.
-          PREVIEW_MATCHES: "Waalwijk v Cambuur; Brühl v FC Aarau; Kifisia v Larisa; Al Kuwait v Al Salmiyah"
         run: npx tsx scripts/preview-writing-standard.ts 4
