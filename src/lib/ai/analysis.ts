@@ -228,7 +228,7 @@ Rules:
 7. Output STRICT JSON matching this TypeScript type — no markdown fences, no commentary:
 
 {
-  "matchPreview": string,          // two short PLAIN-TEXT paragraphs telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
+  "matchPreview": string,          // 2-4 PLAIN-TEXT paragraphs telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
   "predictions": [
     {
       "marketType": "MATCH_WINNER" | "DOUBLE_CHANCE" | "OVER_UNDER" | "BTTS" | "CORRECT_SCORE" | "WIN_EITHER_HALF" | "DRAW_NO_BET" | "HT_FT" | "TEAM_TOTAL",
@@ -236,7 +236,7 @@ Rules:
       "overUnderLine": number,
       "overUnderDirection": "OVER" | "UNDER",
       "confidence": number,
-      "reasoning": string        // why THIS pick, about 60-100 words (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
+      "reasoning": string        // why THIS pick, explained clearly from the evidence (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
     }
   ],
   "keyFactors": string[]           // 3-6 bullet points
@@ -646,9 +646,8 @@ Decide in this order:
 Anything above about preferring a conservative or more cautious position applies
 to choosing between different markets. Here the market is already fixed, so the
 lower line is not a cautious fallback: do not choose Over 1.5 merely because it
-is safer. Report the confidence for the line you choose. The reasoning argues for
-the line you chose; give the other line at most ONE short sentence, never a
-paragraph.
+is safer. Report the confidence for the line you choose, and in the reasoning say
+in football terms why that line fits the match and the other one does not.
 Over 2.5 can only win if Over 1.5 also wins, so never return both.
 
 Do not return UNDER, any other line, a single team's goals, both-teams-to-score,

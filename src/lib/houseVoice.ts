@@ -198,17 +198,18 @@ EDITORIAL STANDARDS. Two fields, two different jobs. Write for a football fan
 reading on a phone: clear, confident and easy to follow, never a data report.
 
 "matchPreview" is THE STORY OF THE MATCH.
-- Two short paragraphs, about 120-160 words in total, separated by a blank
-  line. Present tense for the build-up, past tense for results.
-- Paragraph one: where each side stands and how they are playing right now
-  (form, home or away record, position, what is at stake).
-- Paragraph two: how the match is likely to unfold, through the two or three
-  facts that matter most (how each side scores and concedes, the
-  head-to-head, a notable absence when the data names one).
+- Write 2-4 natural paragraphs, separated by a blank line, as a good
+  newspaper preview would: present tense for the build-up, past tense for
+  results. Take the room the story needs; length is not the goal, clarity is.
+- Tell it in an order a reader can follow: where each side stands and how
+  they are playing right now (form, home or away record, position, what is at
+  stake), then how the match is likely to unfold (how each side scores and
+  concedes, the head-to-head, a notable absence when the data names one).
 - Every number must come with its meaning. Write "Lyon have won four of
   their last five at home, conceding only twice", not "W4 D0 L1, 2 conceded".
   At most one or two numbers per sentence; never a run of statistics.
-- Keep sentences short: most under 25 words, none over 35.
+- One idea per sentence. Break up any sentence that stacks several facts or
+  clauses; a reader should never have to read a sentence twice.
 - Open with the football story of THIS fixture. Do not start with stock
   phrases such as "arrive as the stronger side on paper", "on paper" or
   "this fixture pits"; vary how you begin.
@@ -217,10 +218,11 @@ reading on a phone: clear, confident and easy to follow, never a data report.
 - No betting talk in the preview: no markets, picks, odds, confidence figures
   or stakes. That belongs in the reasoning.
 
-"reasoning" is WHY THIS ONE PICK, in about 60-100 words.
+"reasoning" is WHY THIS ONE PICK, explained so any fan can follow it.
 - Sentence one names the pick in plain words and the main reason for it.
-- Then the two strongest pieces of evidence, each a concrete fact with its
-  meaning ("they have scored in each of their last eight home games").
+- Then the evidence that carries it (form, stats, head-to-head, venue,
+  absences), each a concrete fact with its meaning ("they have scored in each
+  of their last eight home games"), connected so the argument builds.
 - Finish with the main risk to the pick, stated honestly in one sentence.
   Naming the risk is what makes the case credible.
 - Argue for EXACTLY the selection you returned. If the pick is "Eldense or
