@@ -6,7 +6,7 @@ export function EvergreenCategoryEvidence({ category }: { category: "FEATURED" |
     return (
       <section className="card space-y-3" aria-labelledby="genius-evidence-heading">
         <h2 id="genius-evidence-heading" className="text-lg font-semibold">How Genius football tips are selected</h2>
-        <p className="text-sm leading-6 text-gray-300">Genius Tips groups selected published football picks and orders them by confidence. The confidence rating compares the available match evidence; it does not guarantee a result. On a quiet day there may be no qualifying selections, and nothing is added simply to fill the list.</p>
+        <p className="text-sm leading-6 text-gray-300">Genius Tips groups selected published football picks, with the biggest matches first. Selection weighs the available match evidence; it does not guarantee a result. On a quiet day there may be no qualifying selections, and nothing is added simply to fill the list.</p>
         <p className="text-sm leading-6 text-gray-300">Review the wider <Link href="/predictions/today" className="text-brand hover:underline">football predictions for today</Link>, learn <Link href="/methodology" className="text-brand hover:underline">how picks are assessed</Link>, and compare the <Link href="/track-record" className="text-brand hover:underline">settled results</Link> before judging a short run of outcomes.</p>
       </section>
     );

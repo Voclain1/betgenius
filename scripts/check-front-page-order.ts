@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compareFreeEditorialRank, comparePredictionsForDisplay, orderForDisplay } from "../src/lib/predictionOrdering";
-import { isMarqueePick, MARQUEE_CLUBS } from "../src/lib/marqueeClubs";
+import { isMarqueePick, MARQUEE_CLUBS, favouredFromStandings, setDynamicFavoured, marqueeRank, FAVOURED_LEAGUES, FAVOURED_MIN_CONFIDENCE } from "../src/lib/marqueeClubs";
 import { selectHomepageFeatured, selectHomepageGenius } from "../src/lib/homepageFeatured";
 import { selectCuratedIds, compareBankerRank } from "../src/lib/geniusCuration";
 import { demote, move, pinBottom, pinTop, planFromRows, reset, storedFields, validatePlan } from "../src/lib/displayOrderPlan";
@@ -77,6 +77,42 @@ ok(compareFreeEditorialRank(real, minor) < 0 && compareFreeEditorialRank({ ...mi
   assert.throws(() => validatePlan({ pinned: ["a"], demoted: ["a"] }, new Set(["a"]))); n++;
 }
 
+// ── leaders and in-form teams, from the cached standings ───────────────────
+{
+  const table = [
+    { rank: 1, teamId: 1, form: "WWDWL" }, { rank: 2, teamId: 2, form: "LLDWL" }, { rank: 3, teamId: 3, form: "DDDDD" },
+    { rank: 4, teamId: 4, form: "WWWWL" }, { rank: 5, teamId: 5, form: "WWWLL" }, { rank: 6, teamId: 6, form: "WWWWW" },
+    { rank: 7, teamId: 7, form: "WWWWW" }, { rank: 8, teamId: 8, form: "LLLLL" },
+  ];
+  eq(favouredFromStandings(144, table), [1, 2, 3, 4], "Belgium: top three, plus 4th in form (4 wins in 5) and in the top half");
+  eq(favouredFromStandings(179, table), [1, 2, 4], "Scotland: top two, plus in-form top-half teams; 7th (bottom half) is not favoured however good its form");
+  eq(favouredFromStandings(39, table).slice(0, 6), [1, 2, 3, 4, 5, 6], "Premier League: top six");
+  eq(favouredFromStandings(9999, table), [], "a league not on the list gives nothing");
+  ok([94, 88, 144, 203, 179, 135, 61].every((id) => id in FAVOURED_LEAGUES), "Portugal, Netherlands, Belgium, Turkey, Scotland, Italy and France are covered");
+  const genk = { id: "genk", confidence: 66, leagueApiId: 144, homeTeamApiId: 100_742, awayTeamApiId: 100_900, outcome: "PENDING" };
+  ok(!isMarqueePick(genk), "not favoured before the standings load");
+  setDynamicFavoured([100_742]);
+  ok(isMarqueePick(genk) && marqueeRank(genk) === 0, "favoured once the standings name it");
+  eq(ids(orderForDisplay([minor, genk])), ["genk", "minor"], "a favoured league leader leads a free list");
+  setDynamicFavoured([]);
+}
+// ── unless the pick is not good enough ───────────────────────────────────────
+{
+  const weakCity = { ...city, id: "weak-city", confidence: FAVOURED_MIN_CONFIDENCE - 1 };
+  eq(marqueeRank(weakCity), 1, "a favoured match whose pick is below the bar gets no favour");
+  eq(ids(orderForDisplay([weakCity, minor])), ["minor", "weak-city"], "...and is ranked like any other pick");
+  eq(marqueeRank({ ...city, confidence: null }), 0, "a locked pick (number blanked) keeps its favour");
+}
+// ── confidence is hidden from readers ───────────────────────────────────────
+{
+  const { SHOW_PUBLIC_CONFIDENCE } = require("../src/lib/publicConfidence");
+  ok(SHOW_PUBLIC_CONFIDENCE === false, "public confidence switched off");
+  for (const f of ["src/components/PredictionCard.tsx", "src/components/PredictionsTable.tsx", "src/components/HeroSlider.tsx", "src/components/MatchVerdict.tsx", "src/components/BetOfTheDayCard.tsx", "src/components/personal/DashboardParts.tsx", "src/lib/matchFacts.ts", "src/lib/seo.tsx", "src/app/api/predictions/route.ts"])
+    ok(readFileSync(f, "utf8").includes("SHOW_PUBLIC_CONFIDENCE"), "confidence display gated: " + f);
+  const { verdictLine } = require("../src/lib/matchFacts");
+  ok(!/%/.test(verdictLine({ market: "Match Winner", pick: "Real Madrid", confidence: 77 })), "the verdict sentence carries no number");
+}
+
 // ── wiring ──────────────────────────────────────────────────────────────────
 {
   const feeds = readFileSync("src/lib/categoryPredictions.ts", "utf8");
@@ -90,6 +126,8 @@ ok(compareFreeEditorialRank(real, minor) < 0 && compareFreeEditorialRank({ ...mi
   const schema = readFileSync("prisma/schema.prisma", "utf8");
   ok(/displayPin\s+Int\?/.test(schema) && /displayDemoted\s+Boolean\s+@default\(false\)/.test(schema), "schema: displayPin and displayDemoted");
   const route = readFileSync("src/app/api/admin/display-order/route.ts", "utf8");
+  for (const f of ["src/lib/categoryPredictions.ts", "src/app/(public)/page.tsx", "src/lib/betOfTheDay.ts", "src/lib/heroSlides.ts", "src/lib/geniusCuration.ts", "src/lib/marketPredictions.ts", "src/app/api/predictions/route.ts"])
+    ok(readFileSync(f, "utf8").includes("await loadFavouredTeams()"), "standings-based favourites loaded before ranking: " + f);
   ok((route.match(/isAdmin\(session\?\.user\.role\)/g) ?? []).length === 2, "display-order API: admin only, both methods");
 }
 console.log(`PASS: front-page order — ${n} assertions`);

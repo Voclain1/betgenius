@@ -576,7 +576,7 @@ const d = matchDescription({
   topPick: { market: "Match Winner", pick: "Benfica to win", confidence: 72 }, marketCount: 3,
 });
 check("description: leads with the actual call", d.includes("Benfica to win"), d);
-check("description: states confidence", d.includes("72%"), d);
+check("description: no confidence figure (hidden from readers, 3 Dec 2026)", !d.includes("72%"), d);
 check("description: mentions the remaining markets", d.includes("2 more markets"), d);
 check("description: includes league and date", d.includes("Primeira Liga") && d.includes("17 Aug 2026"), d);
 check("description: generated match snippets stay within budget", d.length <= 155, d);

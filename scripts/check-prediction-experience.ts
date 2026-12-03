@@ -195,7 +195,7 @@ console.log("Sprint 01 / Sprint 02 compatibility:");
   const centre = src("src/lib/matchCentre.ts");
   check("Match Centre still exports matchState (one implementation)", /export \{ matchState, MATCH_STATE_LABEL, type MatchState \} from "@\/lib\/matchState"/.test(centre));
   const table = src("src/components/PredictionsTable.tsx");
-  check("table column count and ad colSpan formula unchanged", /const columnCount = 7 \+ \(showOutcome \? 1 : 0\) \+ \(linkRows \? 1 : 0\);/.test(table) && (table.match(/<th /g) ?? []).length === 9);
+  check("table column count and ad colSpan formula unchanged", /const columnCount = \(SHOW_PUBLIC_CONFIDENCE \? 7 : 6\) \+ \(showOutcome \? 1 : 0\) \+ \(linkRows \? 1 : 0\);/.test(table) && (table.match(/<th /g) ?? []).length === 9);
 }
 
 console.log("terminology and copy:");

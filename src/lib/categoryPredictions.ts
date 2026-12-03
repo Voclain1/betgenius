@@ -12,6 +12,7 @@ import { orderForDisplay } from "@/lib/predictionOrdering";
 import { goalsFeedRows } from "@/lib/goalsCategory";
 import { tagFeedHiddenLegExclusion } from "@/lib/comboLegs";
 import { PREMIUM_CONFIDENCE_FLOOR, VIP_CONFIDENCE_FLOOR } from "@/lib/geniusCuration";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /** Tag-based feeds that must not surface hidden combo legs. TODAY, SAME_GAME_DOUBLE and GOALS handle legs in their own filters. */
 /** The feeds a paid-only pick may appear in. */
@@ -161,6 +162,7 @@ export function categoryFeedWhere(cat: PredictionCategory) {
 // two keys and therefore two queries for the same rows.
 export const getCategoryPredictions = cache(async (cat: PredictionCategory, day: FeedDay = "today") => {
   const today = lagosDayBounds(feedDayOffset(day));
+  await loadFavouredTeams();
   const found = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere(cat), kickoff: { gte: today.start, lt: today.end } },
     // Deterministic, but not the order the page renders in — the ranking in
@@ -190,6 +192,7 @@ export const getUpcomingWeekPredictions = cache(async (cat: PredictionCategory, 
   const afterTomorrow = lagosDayBounds(1, now).end;
   const horizon = new Date(now.getTime() + 7 * 86_400_000);
   if (horizon <= afterTomorrow) return [];
+  await loadFavouredTeams();
   const rows = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere(cat), kickoff: { gte: afterTomorrow, lt: horizon } },
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],

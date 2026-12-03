@@ -177,9 +177,9 @@ export function HomepageExplainer() {
               Daily cards use West Africa Time (Africa/Lagos). Use the date tabs to distinguish yesterday, today and tomorrow;
               an empty card means no selections are available for that view yet.</p>
           </Question>
-          <Question title="What does a confidence rating mean?">
-            <p>Confidence ranks the strength of the available evidence on BetGenius’s scale. It is not a calibrated chance of winning,
-              a bookmaker price or a guarantee. Read the reasoning alongside the rating, and check for missing information or late team changes.</p>
+          <Question title="How are the picks on a page ordered?">
+            <p>Our editors decide which picks lead. Matches involving the biggest clubs, and the leaders and in-form sides of the main European leagues,
+              come first when their pick is strong enough. Order is not a guarantee: read the reasoning, and check for late team changes.</p>
           </Question>
           <Question title="Are Banker predictions guaranteed to win?">
             <p>No. Banker is a shortlist of higher-confidence selections, not a promise of a successful result.

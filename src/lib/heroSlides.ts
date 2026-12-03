@@ -4,6 +4,7 @@ import { NOT_PAID_ONLY } from "@/lib/paidOnly";
 import { GENIUS_CONFIDENCE_FLOOR } from "@/lib/geniusCuration";
 import { leaguePriorityRank } from "@/lib/leagues";
 import { compareAdminAndMarquee } from "@/lib/predictionOrdering";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 import { lagosDateKey, lagosDayBounds } from "@/lib/lagosDate";
 
 /**
@@ -114,6 +115,7 @@ async function readPinned(day: string): Promise<string[] | null> {
 /** Today's hero slides. Never throws: a storage error shows today's selection unpinned. */
 export async function getHeroSlides(now: Date = new Date()): Promise<HeroSlideData[]> {
   const today = lagosDayBounds(0, now);
+  await loadFavouredTeams();
   const rows = await prisma.prediction.findMany({
     where: {
       ...MIXED_REASSESSMENT_VISIBLE,

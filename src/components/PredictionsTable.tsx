@@ -13,6 +13,7 @@ import { competitionPredictionsHref } from "@/lib/cupConfig";
 import { OUTCOME_STYLES } from "@/lib/outcomeStyles";
 import { textTone } from "@/lib/tone";
 import { standalonePickText } from "@/lib/markets";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 export type PredictionTableRow = {
   id: string;
@@ -105,7 +106,7 @@ export function PredictionsTable({
   // would either leave a gap or stretch the table. Seven fixed columns —
   // League, Match, Pick, Score, Goals outlook, Confidence, Kickoff — plus Result
   // when it is showing and the open arrow when rows link.
-  const columnCount = 7 + (showOutcome ? 1 : 0) + (linkRows ? 1 : 0);
+  const columnCount = (SHOW_PUBLIC_CONFIDENCE ? 7 : 6) + (showOutcome ? 1 : 0) + (linkRows ? 1 : 0);
   const adAfter = new Map(ads.map((a) => [a.after, a.node]));
   // PHONES (below sm) get the same table, re-flowed: every row is a grid
   //
@@ -132,7 +133,7 @@ export function PredictionsTable({
             {/* The model's general goals view, not a second priced tip: a muted
                 "Goals outlook" rather than a column that reads like the Pick. */}
             <th className="hidden px-3 py-3 sm:table-cell">Goals outlook</th>
-            <th className="hidden px-3 py-3 text-right md:table-cell">Confidence</th>
+            {SHOW_PUBLIC_CONFIDENCE && <th className="hidden px-3 py-3 text-right md:table-cell">Confidence</th>}
             <th className="hidden px-3 py-3 md:table-cell">Kickoff</th>
             {linkRows && <th className="px-3 py-3"><span className="sr-only">Open</span></th>}
           </tr>
@@ -238,7 +239,7 @@ export function PredictionsTable({
                     {!p.locked && <SavePredictionButton predictionId={p.id} source="card" size="sm" className="-my-2 hidden shrink-0 sm:inline-flex md:hidden" />}
                   </div>
                 </td>
-                <td className="col-start-2 row-start-1 text-right text-xs font-black tabular-nums text-gray-100 sm:hidden md:table-cell md:px-3 md:py-3 md:text-sm">{p.confidence != null ? <><span className="sr-only">Confidence </span>{p.confidence}%</> : "—"}</td>
+                {SHOW_PUBLIC_CONFIDENCE && <td className="col-start-2 row-start-1 text-right text-xs font-black tabular-nums text-gray-100 sm:hidden md:table-cell md:px-3 md:py-3 md:text-sm">{p.confidence != null ? <><span className="sr-only">Confidence </span>{p.confidence}%</> : "—"}</td>}
                 <td className="hidden px-3 py-3 text-gray-400 md:table-cell">
                   {/* The save control rides in this cell rather than a new
                       column, so the column count, the ad rows and the phone

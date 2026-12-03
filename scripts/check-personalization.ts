@@ -338,7 +338,7 @@ console.log("public copy:");
 console.log("prediction table bookmark:");
 {
   const t = src("src/components/PredictionsTable.tsx");
-  check("no new column: ad colSpan formula unchanged", /const columnCount = 7 \+ \(showOutcome \? 1 : 0\) \+ \(linkRows \? 1 : 0\);/.test(t));
+  check("no new column: ad colSpan formula unchanged", /const columnCount = \(SHOW_PUBLIC_CONFIDENCE \? 7 : 6\) \+ \(showOutcome \? 1 : 0\) \+ \(linkRows \? 1 : 0\);/.test(t));
   check("no new <th>: header still 7 fixed columns + optional two", (t.match(/<th /g) ?? []).length === 9);
   const lines = t.split("\n").filter((l) => /<SavePredictionButton /.test(l));
   check("every table bookmark is withheld on locked rows", lines.length >= 4 && lines.every((l) => /\{!p\.locked (&&|\?) <SavePredictionButton /.test(l)), `${lines.length} usages`);

@@ -7,6 +7,7 @@ import { compareByEditorialRank } from "@/lib/predictionOrdering";
 import { marqueeRank } from "@/lib/marqueeClubs";
 import { matchKey } from "@/lib/slug";
 import { VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE, isPaidOnlyProvenance } from "@/lib/paidOnly";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 export const CURATION_MIN = 5;
 export const CURATION_MAX = 15;
@@ -745,6 +746,7 @@ export const GENIUS_CURATION_DAYS = 3;
 
 /** Today's plan (the shape settlement records), plus what was added on the days ahead. */
 export async function curateGeniusTips(now: Date = new Date()) {
+  await loadFavouredTeams();
   const today = await curateCategory("GENIUS", now, 0);
   const ahead: Array<{ dayOffset: number; selected: number; added: number }> = [];
   const dayCount = earlyFixtureMode() === "on" ? 7 : GENIUS_CURATION_DAYS;
@@ -922,6 +924,7 @@ async function curateBankerDay(now: Date, dayOffset: number): Promise<BankerPlan
 
 /** Today's Banker plan, plus what changed for tomorrow. */
 export async function curateBankerTips(now: Date = new Date()) {
+  await loadFavouredTeams();
   const today = await curateBankerDay(now, 0);
   const ahead: Array<{ dayOffset: number; selected: number; added: number; removed: number }> = [];
   const dayCount = earlyFixtureMode() === "on" ? 7 : BANKER_CURATION_DAYS;

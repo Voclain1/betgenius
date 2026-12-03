@@ -9,6 +9,7 @@ import { qualifiesForBetOfDay, affordsBetOfDayPrice, MIN_ODDS, MAX_ODDS, type Fi
 import { leaguePriorityRank } from "@/lib/leagues";
 import { GENERATE_FROM_HOURS, GENERATE_UNTIL_HOURS } from "@/lib/generation/selector";
 import { HIDDEN_LEG_EXCLUSION, HiddenComboLegError, isHiddenComboLeg } from "@/lib/comboLegs";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /**
  * Bet of the Day — the single pinned pick.
@@ -251,6 +252,7 @@ export type Candidate = {
  */
 export async function getBetOfTheDayCandidates(now: Date = new Date()): Promise<{ eligible: Candidate[]; rejected: Candidate[] }> {
   const { start, end } = lagosTodayBounds(now);
+  await loadFavouredTeams();
   const rows = await prisma.prediction.findMany({
     where: {
       ...FREE_REASSESSMENT_VISIBLE,

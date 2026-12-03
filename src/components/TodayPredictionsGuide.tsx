@@ -11,7 +11,7 @@ export function TodayPredictionsGuide({ dateLabel, day = "today" }: { dateLabel:
       </summary>
       <div className="mt-4 space-y-3 border-t border-brand-border pt-4">
         <p className="text-sm leading-6 text-gray-300">
-          The card is limited to fixtures scheduled for {dateLabel} in West Africa Time. Picks appear as matches are assessed, so the list can change during the day. Start with the market and selection, then read the confidence rating and reasoning before making your own decision.
+          The card is limited to fixtures scheduled for {dateLabel} in West Africa Time. Picks appear as matches are assessed, so the list can change during the day. Start with the market and selection, then read the reasoning before making your own decision.
         </p>
         <p className="text-sm leading-6 text-gray-300">
           Confidence compares the strength of the available evidence; it is not a guaranteed probability of winning. Team news, line-ups and other late information can still change after a prediction is published.
@@ -58,7 +58,7 @@ export function TodayPredictionsEvidence({ day = "today" }: { day?: FeedDay }) {
           <li><strong className="text-white">Check the date and match status.</strong> This feed uses West Africa Time, the same time zone as Nigeria. A completed match is a result to review, rather than a new pre-match opportunity. Use the dated tabs to browse published picks up to seven days ahead. Empty days have no published selections yet.</li>
           <li><strong className="text-white">Read beyond the last result.</strong> Look at the strength of recent opponents, home and away form, scoring patterns and the size of the sample. One large win or an old head-to-head meeting may give a misleading picture of the current teams.</li>
           <li><strong className="text-white">Check what evidence is available.</strong> Match pages can include team statistics, head-to-head meetings and line-ups where supplied. Check their dates and whether line-ups are confirmed. Missing information adds uncertainty; it should not be treated as evidence that a player is available.</li>
-          <li><strong className="text-white">Compare confidence with the actual selection.</strong> A confidence rating helps compare the assessment behind a pick. It is not a measured guarantee of the result. Two selections with similar ratings may cover different outcomes and carry different odds.</li>
+          <li><strong className="text-white">Compare the reasoning with the actual selection.</strong> Two picks on the same match may cover different outcomes and carry different odds. Make sure the argument supports the exact selection you would back.</li>
           <li><strong className="text-white">Review the price and your own limits.</strong> Available bookmaker odds can change after publication. Check the current market and settlement rules with your bookmaker. Choosing to skip a match is reasonable when the evidence is unclear or the price does not suit your assessment.</li>
         </ol>
         <p className="text-sm leading-6 text-gray-300">For the process behind the analysis, read our <Link href="/methodology" className="text-brand hover:underline">football prediction methodology</Link>. Use the <Link href="/track-record" className="text-brand hover:underline">settled prediction record</Link> to review outcomes across a sample that includes losses, rather than judging the service from a single winning day.</p>

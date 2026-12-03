@@ -63,7 +63,7 @@ async function main() {
   check("title and description strings are unchanged", page.includes("title: { absolute: `${SITE_NAME} — Football tips, predictions, livescores` }") && page.includes('description: "Football predictions today across every major league — featured tips, livescores, fixtures, standings, a bet builder and StatsPad, all in one place."'));
   check("canonical stays '/', dated views stay noindex", page.includes('alternates: { canonical: "/" }') && page.includes("robots: { index: false, follow: true }") && /day === "today"\) return/.test(page));
   check("the H1 is still built by homeHeadline and the answer by homeSummary", page.includes("{homeHeadline({ day, bankerCount: slate.bankerCount })}") && page.includes("<AnswerSummary text={homeSummary({ day, ...slate })} />"));
-  check("the supporting sentence is still in the hero, word for word", page.includes("Data-driven football predictions across every major league — banker picks, match winner, double chance, over/under and combo bets — each with a confidence rating and the reasoning behind it."));
+  check("the supporting sentence is still in the hero, word for word", page.includes("Data-driven football predictions across every major league — banker picks, match winner, double chance, over/under and combo bets — each with the reasoning behind it."));
   check("exactly one H1", (page.match(/<h1\b/g) ?? []).length === 1);
   check("the explainer (long-tail SEO content) is still rendered, unmodified by this sprint", page.includes("<HomepageExplainer />"));
   check("structured data is still emitted", page.includes("<JsonLd data={websiteJsonLd()} />"));

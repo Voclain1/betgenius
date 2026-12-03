@@ -18,7 +18,7 @@ import { isPaidOnlyProvenance } from "../src/lib/paidOnly";
 import { generationTierOf } from "../src/lib/leagues";
 import { comparePredictionsForDisplay } from "../src/lib/predictionOrdering";
 import { lagosDateKey } from "../src/lib/lagosDate";
-import { MARQUEE_CLUBS } from "../src/lib/marqueeClubs";
+import { MARQUEE_CLUBS, FAVOURED_LEAGUES, favouredFromStandings, setDynamicFavoured } from "../src/lib/marqueeClubs";
 
 const db = new PrismaClient();
 const out = (section: string, data: unknown) => console.log(JSON.stringify({ section, ...(data as object) }));
@@ -38,6 +38,22 @@ async function main() {
     if (r?.transaction_read_only !== "on") throw new Error("refusing: session is not read-only");
   }
   const now = new Date();
+
+  // ── 0. standings-based favourites (league leaders, in-form teams) ─────────
+  const tables = await db.leagueEnrichmentCache.findMany({
+    where: { leagueApiId: { in: Object.keys(FAVOURED_LEAGUES).map(Number) } },
+    select: { leagueApiId: true, fetchedAt: true, standingsJson: true },
+  });
+  const favouredIds: number[] = [];
+  for (const id of Object.keys(FAVOURED_LEAGUES).map(Number)) {
+    const t = tables.find((x) => x.leagueApiId === id);
+    const rows = (t?.fetchedAt ? (t.standingsJson as Array<{ rank: number; teamId: number; teamName: string; form: string | null }> | null) : null) ?? [];
+    const fav = favouredFromStandings(id, rows);
+    favouredIds.push(...fav);
+    out("favouredByStandings", { league: FAVOURED_LEAGUES[id].name, tableFetchedAt: t?.fetchedAt ?? null, tableRows: rows.length,
+      favoured: rows.filter((r) => fav.includes(r.teamId)).map((r) => `${r.rank}. ${r.teamName} (${r.form ?? "-"})`) });
+  }
+  setDynamicFavoured(favouredIds);
 
   // ── 1. coverage by tier ────────────────────────────────────────────────────
   const fixtures = await db.upcomingFixture.findMany({ where: { kickoff: { gte: new Date(+now - 7 * D), lte: new Date(+now + 2 * D) } },

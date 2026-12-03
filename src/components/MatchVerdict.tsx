@@ -1,6 +1,7 @@
 import { confidenceBand, verdictLine, CONFIDENCE_BAND_STYLES } from "@/lib/matchFacts";
 import { SectionHead } from "@/components/TeamProfile";
 import { textTone } from "@/lib/tone";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 /**
  * The headline call for this fixture, above the evidence.
@@ -38,7 +39,7 @@ export function MatchVerdict({
             <div className="mt-1.5 break-words text-3xl font-black leading-tight tracking-tight text-brand sm:text-4xl">{pick}</div>
             <p className="mt-3 text-sm leading-relaxed text-gray-300">{verdictLine({ market, pick, confidence, overUnder })}</p>
           </div>
-          <div className="flex items-end gap-3 sm:block sm:text-right">
+          {SHOW_PUBLIC_CONFIDENCE && <div className="flex items-end gap-3 sm:block sm:text-right">
             <div className="text-5xl font-black leading-none tabular-nums tracking-tight text-gray-100 sm:text-6xl">
               {confidence}
               <span className="text-2xl text-gray-500">%</span>
@@ -47,11 +48,13 @@ export function MatchVerdict({
               <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-500">Confidence</div>
               <div className={`text-sm font-black ${textTone(CONFIDENCE_BAND_STYLES[band])}`}>{band}</div>
             </div>
+          </div>}
+        </div>
+        {SHOW_PUBLIC_CONFIDENCE && (
+          <div className="h-1.5 w-full bg-brand-border/60" aria-hidden>
+            <div className="h-full bg-brand" style={{ width: `${confidence}%` }} />
           </div>
-        </div>
-        <div className="h-1.5 w-full bg-brand-border/60" aria-hidden>
-          <div className="h-full bg-brand" style={{ width: `${confidence}%` }} />
-        </div>
+        )}
       </div>
     </section>
   );

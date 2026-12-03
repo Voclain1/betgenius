@@ -15,6 +15,7 @@ import { orderForDisplay } from "@/lib/predictionOrdering";
 import { assessMatchEvidence } from "@/lib/matchEvidence";
 import { isSubstantiveH2H } from "@/lib/h2hEvidence";
 import { missingLeagueCrestTeamIds } from "@/lib/leagueClubIds";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 // Backs the four public scope pages: /predictions/league, /team, /match and
 // /h2h. Each one resolves its slug with a WHERE on an indexed, denormalised
@@ -132,6 +133,7 @@ export type ScopedResult = {
  * src/lib/predictionOrdering.ts for why history is not re-ranked.
  */
 export const getPublishedByLeagueSlug = cache(async (slug: string): Promise<ScopedResult> => {
+  await loadFavouredTeams();
   const matched = await prisma.prediction.findMany({
     where: { ...MIXED_REASSESSMENT_VISIBLE, status: "PUBLISHED", leagueSlugKey: slug },
     orderBy: { publishedAt: "desc" },
@@ -143,6 +145,7 @@ export const getPublishedByLeagueSlug = cache(async (slug: string): Promise<Scop
 
 /** All published predictions where homeTeam or awayTeam slugs to `slug`, in the same display order as the league scope above. */
 export const getPublishedByTeamSlug = cache(async (slug: string): Promise<ScopedResult> => {
+  await loadFavouredTeams();
   const matched = await prisma.prediction.findMany({
     where: { ...MIXED_REASSESSMENT_VISIBLE, status: "PUBLISHED", OR: [{ homeSlugKey: slug }, { awaySlugKey: slug }] },
     orderBy: { publishedAt: "desc" },
@@ -187,6 +190,7 @@ export type MatchScopedResult = ScopedResult & {
  * row sorted first decide.
  */
 export const getPublishedByMatchSlug = cache(async (slug: string): Promise<MatchScopedResult> => {
+  await loadFavouredTeams();
   const matched = await prisma.prediction.findMany({
     where: { ...MIXED_REASSESSMENT_VISIBLE, status: "PUBLISHED", matchSlugKey: slug },
     orderBy: [{ publishedAt: "desc" }, { id: "asc" }],

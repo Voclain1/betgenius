@@ -11,6 +11,7 @@ import { HIDDEN_LEG_EXCLUSION } from "@/lib/comboLegs";
 import { orderForDisplay } from "@/lib/predictionOrdering";
 import { isMarqueePick } from "@/lib/marqueeClubs";
 import { planFromRows, storedFields, validatePlan } from "@/lib/displayOrderPlan";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /**
  * The administrator's front-page order for one Lagos day (src/lib/displayOrderPlan.ts).
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!isAdmin(session?.user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const rows = await dayRows(new URL(req.url).searchParams.get("date"));
+  await loadFavouredTeams();
   // The automatic order (marquee clubs, then confidence), without the stored
   // plan: the page lays the plan over it, so an unpinned pick drops back to
   // where the site would put it on its own.

@@ -14,6 +14,7 @@ import { LinkTile } from "@/components/LinkTile";
 import { Prose } from "@/components/Prose";
 import { stripUnsupportedStaff } from "@/lib/ai/staffClaims";
 import { formatOdds } from "@/lib/oddsFormat";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 const BLURB = "One pick a day — the strongest call we have at a price worth taking, not the shortest-priced favourite.";
 
@@ -52,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const price = gate?.price != null ? ` at ${gate.price.toFixed(2)}` : "";
   return {
     title: "Bet of the Day",
-    description: `Bet of the Day: ${row.pick} — ${row.market}${price} for ${row.homeTeam} vs ${row.awayTeam}. ${row.confidence}% confidence with the full reasoning.`,
+    description: `Bet of the Day: ${row.pick} — ${row.market}${price} for ${row.homeTeam} vs ${row.awayTeam}.${SHOW_PUBLIC_CONFIDENCE ? ` ${row.confidence}% confidence` : ""} With the full reasoning.`,
     alternates: { canonical: "/predictions/bet-of-the-day" },
   };
 }
@@ -133,7 +134,7 @@ export default async function BetOfTheDayPage() {
         title="Bet of the Day"
         blurb={BLURB}
         stats={[
-          { label: "Confidence", value: `${row.confidence}%`, accent: true },
+          ...(SHOW_PUBLIC_CONFIDENCE ? [{ label: "Confidence", value: `${row.confidence}%`, accent: true }] : []),
           ...(live && formatOdds(data.gate?.price) !== null ? [{ label: "Best odds", value: formatOdds(data.gate?.price)! }] : []),
           ...(state === "SETTLED" ? [{ label: "Result", value: row.outcome.charAt(0) + row.outcome.slice(1).toLowerCase() }] : []),
         ]}

@@ -8,6 +8,7 @@ import { canViewCategory, presentedCategory } from "@/lib/access";
 import { getViewerEntitlement } from "@/lib/viewerEntitlement";
 import { rowViewable } from "@/lib/lockedPrediction";
 import type { PredictionCategory } from "@/lib/enums";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ export default async function PredictionUpdatePage({ params }: { params: { id: s
           <section className="rounded-2xl border border-brand-border p-6">
             <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">Originally published selection</p>
             <h2 className="mt-3 text-2xl font-semibold">{row.pick}</h2>
-            <p className="mt-2 text-sm text-gray-400">{row.market} · Published confidence: {row.confidence}%</p>
+            <p className="mt-2 text-sm text-gray-400">{row.market}{SHOW_PUBLIC_CONFIDENCE ? ` · Published confidence: ${row.confidence}%` : ""}</p>
             {withdrawn ? (
               <p className="mt-5 font-medium text-amber-300">Withdrawn — this selection is no longer recommended.</p>
             ) : flagged ? (
