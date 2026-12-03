@@ -199,6 +199,11 @@ async function OverviewSection({
     completed: !!personal.onboardingCompletedAt,
   });
   const firstName = name?.trim().split(/\s+/)[0];
+  const today = longDateInZone(now, tz);
+  const fixturesToday = upcoming
+    .filter((fixture) => longDateInZone(fixture.kickoff, tz) === today)
+    .sort((a, b) => Number(b.followedTeam) - Number(a.followedTeam));
+  const fixturesToShow = fixturesToday.length ? fixturesToday.slice(0, 6) : upcoming.slice(0, 1);
 
   return (
     <div className="space-y-8">
@@ -208,18 +213,35 @@ async function OverviewSection({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-500">
-            {longDateInZone(now, tz)} · {zoneAbbreviation(tz, now)}
+            {today} · {zoneAbbreviation(tz, now)}
           </p>
           <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-[1.75rem]">
             {greeting(now, tz)}{firstName ? `, ${firstName}` : ""}
           </h1>
         </div>
-        <Link href="/dashboard/preferences" className="btn btn-ghost px-3 py-1.5 text-sm">Edit preferences</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/predictions/today" className="btn btn-ghost px-3 py-1.5 text-sm">Today&apos;s tips</Link>
+          <Link href="/dashboard/preferences" className="btn btn-ghost px-3 py-1.5 text-sm">Edit preferences</Link>
+        </div>
       </header>
 
-      <JumpRow links={jumpLinks({ savedTotal: saved.total, upcomingCount: upcoming.length, favouriteCount })} />
+      <JumpRow links={jumpLinks({ savedTotal: saved.total, upcomingCount: fixturesToShow.length, favouriteCount })} />
 
       {invite && <PersonalizeInvite />}
+
+      <section id={DASHBOARD_ANCHORS.upcoming} className="scroll-mt-16 space-y-3" aria-label="Fixtures for you">
+        <SectionHeader
+          title={fixturesToday.length ? "Your matches today" : fixturesToShow.length ? "Your next match" : "Upcoming for you"}
+          action={{ href: "/dashboard/preferences#teams", label: favouriteCount ? "Manage teams and competitions" : "Choose teams" }}
+        />
+        {fixturesToShow.length > 0 ? (
+          <UpcomingList fixtures={fixturesToShow} timezone={tz} />
+        ) : favouriteCount ? (
+          <EmptyState icon={<CalendarDays size={18} />} title="No upcoming fixtures found" body="There are no scheduled matches for your teams or competitions in the available fixture list." />
+        ) : (
+          <EmptyState icon={<Star size={18} />} title="Follow your teams" body="See their next matches here, even before a prediction is published." />
+        )}
+      </section>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section className="space-y-3" aria-labelledby="for-you">
@@ -258,17 +280,6 @@ async function OverviewSection({
         </section>
 
         <div className="space-y-8">
-          <section id={DASHBOARD_ANCHORS.upcoming} className="scroll-mt-16 space-y-3">
-            <SectionHeader title="Upcoming for you" action={favouriteCount ? { href: "/dashboard/preferences#teams", label: "Manage" } : undefined} />
-            {upcoming.length > 0 ? (
-              <UpcomingList fixtures={upcoming.slice(0, 6)} timezone={tz} />
-            ) : favouriteCount ? (
-              <EmptyState icon={<CalendarDays size={18} />} title="No upcoming fixtures found" body="We have no scheduled matches for your teams or competitions in the next three weeks. Fixture lists refresh daily." />
-            ) : (
-              <EmptyState icon={<Star size={18} />} title="Follow your teams" body="Choose the clubs and competitions you care about and their next matches appear here." action={{ href: "/dashboard/preferences#teams", label: "Choose teams" }} />
-            )}
-          </section>
-
           <section id={DASHBOARD_ANCHORS.saved} className="scroll-mt-16 space-y-3">
             <SectionHeader title="Saved" count={saved.total || undefined} action={saved.total ? { href: "/dashboard/saved", label: "View all" } : undefined} />
             {saved.total === 0 ? (
@@ -292,7 +303,7 @@ async function OverviewSection({
           </section>
 
           <section id={DASHBOARD_ANCHORS.favourites} className="scroll-mt-16 space-y-3">
-            <SectionHeader title="Your favourites" action={{ href: "/dashboard/preferences", label: favouriteCount ? "Edit" : "Add" }} />
+            <SectionHeader title="Teams and competitions you follow" action={{ href: favouriteCount ? "/following" : "/dashboard/preferences#teams", label: favouriteCount ? "View Following" : "Choose teams" }} />
             {favouriteCount ? (
               <div className="flex flex-wrap gap-2">
                 {personal.teams.map((t) => (

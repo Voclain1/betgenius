@@ -50,8 +50,8 @@ async function main() {
   console.log("\ndashboard anchors");
   const dash = src("src/app/dashboard/page.tsx");
   for (const [k, id] of Object.entries(sc.DASHBOARD_ANCHORS)) check(`the ${k} section carries id "${id}"`, dash.includes(`id={DASHBOARD_ANCHORS.${k}}`));
-  check("the jump row is on the overview, with the dashboard's own counts", /<JumpRow links=\{jumpLinks\(\{ savedTotal: saved\.total, upcomingCount: upcoming\.length, favouriteCount \}\)\} \/>/.test(dash));
-  check("no second dashboard: the overview still has one 'Saved' section and one 'Upcoming for you'", (dash.match(/title="Saved"/g) ?? []).length === 1 && (dash.match(/title="Upcoming for you"/g) ?? []).length === 1);
+  check("the jump row is on the overview, with the dashboard's own counts", /<JumpRow links=\{jumpLinks\(\{ savedTotal: saved\.total, upcomingCount: fixturesToShow\.length, favouriteCount \}\)\} \/>/.test(dash));
+  check("no second dashboard: the overview still has one 'Saved' section and one fixtures section", (dash.match(/title="Saved"/g) ?? []).length === 1 && (dash.match(/id=\{DASHBOARD_ANCHORS.upcoming\}/g) ?? []).length === 1);
   check("'Recently settled' no longer claims recency it does not check", !dash.includes("Recently settled") && dash.includes("Latest results"));
 
   console.log("\naccount navigation");

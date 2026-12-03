@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { trackEngagement } from "@/lib/engagement";
@@ -170,15 +169,13 @@ export function PreferencesForm({ initial, competitions, popularTeams }: { initi
 }
 
 const STEPS = [
-  { key: "welcome", label: "Welcome" },
-  { key: "competitions", label: "Competitions" },
   { key: "teams", label: "Teams" },
+  { key: "competitions", label: "Competitions" },
   { key: "markets", label: "Markets" },
-  { key: "done", label: "Done" },
 ] as const;
 
 /**
- * First-time setup. Five short steps, every one skippable, nothing required:
+ * First-time setup. Three short steps, every one skippable, nothing required:
  * an account is fully usable with no preferences at all. Selections are held
  * locally and saved once, on finish, so a half-finished flow leaves nothing
  * behind. Skipping records the skip so the flow is not offered again; the
@@ -210,30 +207,37 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
     if (busy) return;
     setBusy(true);
     setError("");
-    // The browser's own zone, if it is one we accept, so times read right from the start; otherwise the Lagos default.
-    let timezone: string | undefined;
-    try {
-      timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    } catch {
-      timezone = undefined;
+    const res = await putPreferences({
+      onboarding: "complete",
+      ...(teams !== initial.teams ? { teamIds: teams.map((team) => team.id) } : {}),
+      ...(leagues !== initial.leagues ? { leagueIds: leagues.map((league) => league.id) } : {}),
+      ...(markets !== initial.markets ? { preferredMarkets: markets } : {}),
+    });
+    if (!res.ok) {
+      setBusy(false);
+      return setError(res.error);
     }
-    let res = await putPreferences({ teamIds: teams.map((t) => t.id), leagueIds: leagues.map((l) => l.id), preferredMarkets: markets, onboarding: "complete", ...(timezone && initial.timezone === "Africa/Lagos" ? { timezone } : {}) });
-    if (!res.ok && timezone) res = await putPreferences({ teamIds: teams.map((t) => t.id), leagueIds: leagues.map((l) => l.id), preferredMarkets: markets, onboarding: "complete" });
-    setBusy(false);
-    if (!res.ok) return setError(res.error);
     trackEngagement("onboarding_complete", { teams: teams.length, leagues: leagues.length, markets: markets.length });
-    setStep(STEPS.length - 1);
+    router.replace("/dashboard");
+    router.refresh();
   };
 
   const skip = async () => {
     if (busy) return;
     setBusy(true);
-    await putPreferences({ onboarding: "skip" });
+    setError("");
+    const res = await putPreferences({ onboarding: "skip" });
+    if (!res.ok) {
+      setBusy(false);
+      return setError(res.error);
+    }
     trackEngagement("onboarding_skip", { step: current.key });
-    router.push("/dashboard");
+    router.replace("/dashboard");
+    router.refresh();
   };
 
-  const next = () => (step === 3 ? finish() : setStep((s) => Math.min(s + 1, STEPS.length - 1)));
+  const lastStep = step === STEPS.length - 1;
+  const selectedCount = current.key === "teams" ? teams.length : current.key === "competitions" ? leagues.length : markets.length;
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col sm:min-h-0">
@@ -243,13 +247,11 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
           <span>
             Step {step + 1} of {STEPS.length} · <span className="text-gray-300">{current.label}</span>
           </span>
-          {step < STEPS.length - 1 && (
-            <button type="button" onClick={skip} disabled={busy} className="min-h-9 px-1 font-semibold text-gray-400 hover:text-gray-100">
-              Skip setup
-            </button>
-          )}
+          <button type="button" onClick={skip} disabled={busy} className="min-h-9 px-1 font-semibold text-gray-400 hover:text-gray-100">
+            Skip setup
+          </button>
         </div>
-        <div className="grid grid-cols-5 gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1} aria-label="Setup progress">
+        <div className="grid grid-cols-3 gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1} aria-label="Setup progress">
           {STEPS.map((s, i) => (
             <span key={s.key} className={`h-1 rounded-full ${i <= step ? "bg-brand" : "bg-brand-border"}`} />
           ))}
@@ -257,24 +259,11 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
       </div>
 
       <div className="flex-1 py-8 sm:flex-none">
-        {current.key === "welcome" && (
-          <div className="space-y-5">
-            <h1 ref={heading} tabIndex={-1} className="text-3xl font-black tracking-tight focus:outline-none sm:text-4xl">Welcome to BetGenius</h1>
-            <p className="max-w-lg text-gray-300">
-              Tell us what you follow and your dashboard will open on the matches and predictions that matter to you — your teams first, then your competitions and the markets you play.
-            </p>
-            <ul className="space-y-2 text-sm text-gray-400">
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-brand" aria-hidden /> Three quick choices, each optional</li>
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-brand" aria-hidden /> Change everything later in Preferences</li>
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-brand" aria-hidden /> Statistical predictions and match analysis — never guarantees</li>
-            </ul>
-          </div>
-        )}
         {current.key === "competitions" && (
           <div className="space-y-4">
             <div>
               <h1 ref={heading} tabIndex={-1} className="text-2xl font-black tracking-tight focus:outline-none">Which competitions do you follow?</h1>
-              <p className="text-sm text-gray-400">Pick as many as you like.</p>
+              <p className="text-sm text-gray-400">Choose the competitions you want in For You.</p>
             </div>
             <CompetitionPicker all={competitions} selected={leagues} onChange={setLeagues} />
           </div>
@@ -292,27 +281,17 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
           <div className="space-y-4">
             <div>
               <h1 ref={heading} tabIndex={-1} className="text-2xl font-black tracking-tight focus:outline-none">Markets you prefer</h1>
-              <p className="text-sm text-gray-400">Predictions in these markets rank higher. Skip to treat all markets equally.</p>
+              <p className="text-sm text-gray-400">Optional. Leave these blank if you want to see all markets.</p>
             </div>
             <MarketPicker selected={markets} onChange={setMarkets} />
-          </div>
-        )}
-        {current.key === "done" && (
-          <div className="space-y-5">
-            <h1 ref={heading} tabIndex={-1} className="text-3xl font-black tracking-tight focus:outline-none">You&apos;re set up</h1>
-            <p className="text-gray-300">
-              {teams.length || leagues.length || markets.length
-                ? `Following ${teams.length} team${teams.length === 1 ? "" : "s"} and ${leagues.length} competition${leagues.length === 1 ? "" : "s"}${markets.length ? `, with ${markets.length} preferred market${markets.length === 1 ? "" : "s"}` : ""}.`
-                : "No preferences chosen — your dashboard will show today's top predictions. You can personalise it any time."}
-            </p>
-            <p className="text-sm text-gray-500">Predictions are statistical assessments, not certainties. Please play responsibly.</p>
+            <p className="text-sm text-gray-400">Predictions are match assessments, never guarantees.</p>
           </div>
         )}
         {error && <p className="mt-4 text-sm text-red-300" role="alert">{error}</p>}
       </div>
 
       <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-brand-border surface-blur px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
-        {step > 0 && step < STEPS.length - 1 ? (
+        {step > 0 ? (
           <button type="button" onClick={() => setStep((s) => s - 1)} disabled={busy} className="btn btn-ghost px-3 py-2.5 text-sm">
             <ArrowLeft size={16} aria-hidden /> Back
           </button>
@@ -320,18 +299,10 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
           <span />
         )}
         <div className="ml-auto flex items-center gap-3">
-          {step > 0 && step < 4 && (
-            <span className="hidden text-xs text-gray-500 sm:inline">
-              {step === 1 ? `${leagues.length} selected` : step === 2 ? `${teams.length} selected` : `${markets.length} selected`}
-            </span>
-          )}
-          {current.key === "done" ? (
-            <Link href="/dashboard" className="btn btn-primary px-5 py-2.5 text-sm">Go to my dashboard <ArrowRight size={16} aria-hidden /></Link>
-          ) : (
-            <button type="button" onClick={next} disabled={busy} className="btn btn-primary px-5 py-2.5 text-sm disabled:opacity-60">
-              {busy ? "Saving…" : step === 0 ? "Get started" : step === 3 ? "Finish" : "Next"} {!busy && <ArrowRight size={16} aria-hidden />}
-            </button>
-          )}
+          <span className="hidden text-xs text-gray-500 sm:inline">{selectedCount} selected</span>
+          <button type="button" onClick={lastStep ? finish : () => setStep(step + 1)} disabled={busy} className="btn btn-primary px-5 py-2.5 text-sm disabled:opacity-60">
+            {busy ? "Saving…" : lastStep ? "Finish" : "Next"} {!busy && <ArrowRight size={16} aria-hidden />}
+          </button>
         </div>
       </div>
     </div>
