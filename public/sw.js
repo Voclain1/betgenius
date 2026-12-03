@@ -34,7 +34,7 @@
 // artwork under the SAME filenames, and /icons/ is served cache-first as
 // immutable — without this bump every already-installed client would keep
 // showing the old mark on its home screen indefinitely.
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const SHELL_CACHE = `betgenius-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `betgenius-runtime-${CACHE_VERSION}`;
 
@@ -47,7 +47,7 @@ const RUNTIME_CACHE = `betgenius-runtime-${CACHE_VERSION}`;
 const SHELL_ASSETS = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 /** Paths whose responses are never valid to reuse. */
-const NEVER_CACHE = [/^\/api\//, /^\/livescores/, /^\/fixtures/, /^\/admin/, /^\/dashboard/, /^\/following/, /^\/notifications/];
+const NEVER_CACHE = [/^\/api\//, /^\/livescores/, /^\/fixtures/, /^\/admin/, /^\/dashboard/, /^\/following/, /^\/notifications/, /^\/predictions(?:\/|$)/];
 
 const isNeverCached = (pathname) => NEVER_CACHE.some((re) => re.test(pathname));
 
@@ -147,7 +147,12 @@ async function networkFirst(request) {
     const response = await fetch(request);
     // Only 200s are stored. Caching a redirect or an error page would pin a
     // logged-out or errored state in front of the reader on the next cold open.
-    if (response.ok && response.type === "basic") cache.put(request, response.clone());
+    const cacheControl = response.headers.get("cache-control") ?? "";
+    if (/\b(?:private|no-store|no-cache)\b/i.test(cacheControl)) {
+      await cache.delete(request);
+    } else if (response.ok && response.type === "basic") {
+      await cache.put(request, response.clone());
+    }
     return response;
   } catch {
     return (await cache.match(request)) ?? (await cache.match("/offline")) ?? Response.error();
