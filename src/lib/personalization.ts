@@ -212,9 +212,74 @@ export const PreferencesUpdate = z
     teamIds: z.array(ProviderId).max(LIMITS.teams, `Up to ${LIMITS.teams} teams`).optional(),
     leagueIds: z.array(ProviderId).max(LIMITS.leagues, `Up to ${LIMITS.leagues} competitions`).optional(),
     onboarding: z.enum(["complete", "skip"]).optional(),
+    /**
+     * OPTIONAL stale-edit guard. The selection the client last loaded, per
+     * list. When a list is being written AND its `expected` entry is present,
+     * the write is applied only if the stored list still equals it (as a
+     * set); otherwise nothing is written and the response is 409
+     * STALE_PREFERENCES carrying the current state.
+     *
+     * Omitted = last write wins, exactly as before, so clients that do not
+     * send it keep working unchanged. An entry for a list that is not being
+     * written is ignored.
+     */
+    expected: z
+      .object({
+        teamIds: z.array(ProviderId).max(LIMITS.teams * 10).optional(),
+        leagueIds: z.array(ProviderId).max(LIMITS.leagues * 10).optional(),
+        preferredMarkets: z.array(z.string()).max(LIMITS.markets * 10).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type PreferencesUpdateInput = z.infer<typeof PreferencesUpdate>;
+
+/** Per-user ceiling across every follow type. Far above real use; stops scripted growth. */
+export const MAX_FOLLOWS = 300;
+
+export const FOLLOW_TYPES = ["TEAM", "LEAGUE", "PREDICTION", "CATEGORY"] as const;
+
+export const FollowInput = z.object({
+  targetType: z.enum(FOLLOW_TYPES),
+  targetKey: z.string().min(1).max(100),
+  label: z.string().trim().max(120).optional(),
+});
+export type FollowInputValue = z.infer<typeof FollowInput>;
+
+/** Removal takes only the identity of the follow, with the same loose key shape as before. */
+export const UnfollowInput = FollowInput.pick({ targetType: true, targetKey: true });
+
+/** True when the update would change nothing: no field to write. `expected` alone is a precondition, not a write. */
+export function isEmptyPreferencesUpdate(u: PreferencesUpdateInput): boolean {
+  return u.timezone === undefined && u.preferredMarkets === undefined && u.teamIds === undefined && u.leagueIds === undefined && u.onboarding === undefined;
+}
+
+/**
+ * The stored provider id of a TEAM/LEAGUE follow, whatever its spelling.
+ * `/api/follows` once accepted any digit string, so "0123" may be stored for
+ * 123. Null for a key that is not a positive integer id (legacy junk).
+ */
+export function providerIdOfKey(key: string): number | null {
+  if (!/^\d{1,15}$/.test(key)) return null;
+  const n = Number(key);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/** The one spelling every new follow is stored under, and dispatch matches on: the decimal id, no leading zeros. Null when it is not a valid id. */
+export function canonicalProviderKey(key: string): string | null {
+  const n = providerIdOfKey(key);
+  return n !== null && n <= 10_000_000 ? String(n) : null;
+}
+
+/** Same members, order and duplicates ignored. */
+export function sameMembers<T extends string | number>(a: Iterable<T>, b: Iterable<T>): boolean {
+  const x = new Set(a);
+  const y = new Set(b);
+  if (x.size !== y.size) return false;
+  for (const v of x) if (!y.has(v)) return false;
+  return true;
+}
 
 /** Order-preserving de-duplication; the API stores each id once whatever the client sends. */
 export function uniqueIds(ids: readonly number[]): number[] {
