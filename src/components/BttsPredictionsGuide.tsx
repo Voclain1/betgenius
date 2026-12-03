@@ -10,7 +10,7 @@ export function BttsPredictionsGuide() {
         match does not decide this market.
       </p>
       <p className="mt-3 text-sm leading-6 text-gray-300">
-        Every card states whether the prediction is Yes or No. Its confidence rating compares the available
+        Every card states whether the prediction is Yes or No, and the reasoning weighs the available
         evidence; it does not guarantee that the scoring pattern will occur.
       </p>
     </section>

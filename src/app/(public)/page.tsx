@@ -56,6 +56,7 @@ import { TopMatches, type TopMatchCard } from "@/components/TopMatches";
 import { getTopMatches, predictionSlug } from "@/lib/topMatches";
 import { getLiveSnapshot } from "@/lib/liveSnapshot";
 import { classifyStatus } from "@/lib/matchStatus";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 export const revalidate = 60;
 
@@ -197,6 +198,7 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
   // Verified in production: Cache-Control is no-store and x-vercel-cache MISS.
   const day = parseFeedDay(searchParams?.date);
   const showOutcomes = dayShowsOutcomes(day);
+  await loadFavouredTeams();
   const [featuredDay, geniusDay, session, leagues, matchIndex, heroSlides, betOfTheDay, slate, recentResults] = await Promise.all([
     fetchFeatured(day),
     fetchGeniusPreview(day),
@@ -332,7 +334,7 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
                     the marketType mix in the corpus — so the line reinforces
                     what a reader searches for without promising a market this
                     site has never produced. */}
-                Data-driven football predictions across every major league — banker picks, match winner, double chance, over/under and combo bets — each with a confidence rating and the reasoning behind it.
+                Data-driven football predictions across every major league — banker picks, match winner, double chance, over/under and combo bets — each with the reasoning behind it.
               </p>
             </div>
             {heroSlides.length > 0 && <HeroSlider slides={heroSlides} />}

@@ -11,6 +11,7 @@ import { OddsFigure } from "@/components/OddsFigure";
 import { ShortcutLink } from "@/components/personal/ClientBits";
 import type { JumpLink } from "@/lib/returnShortcuts";
 import type { DashboardPick, SavedItem } from "@/lib/personalizationData";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 /** Section heading with an optional trailing link. Same weight across every dashboard section. */
 export function SectionHeader({ title, action, count }: { title: string; action?: { href: string; label: string }; count?: number }) {
@@ -115,7 +116,7 @@ export function PickRow({ row, reasons, timezone }: { row: DashboardPick; reason
         <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-gray-500">{row.market}</div>
         <div className="truncate text-sm font-black text-brand">{row.pick}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-gray-500">
-          <span>Confidence {row.confidence}%</span>
+          {SHOW_PUBLIC_CONFIDENCE && <span>Confidence {row.confidence}%</span>}
           <OddsFigure value={row.odds} lead="Odds " className="tabular-nums" />
           {/* "Today" says nothing on a list of today's picks; the others (Banker, Genius, Featured, Bet of the Day, VIP, Premium, Goals, Combo Bet) do. */}
           {row.presented !== "TODAY" && <span>{categoryChipLabel(row.presented)}</span>}

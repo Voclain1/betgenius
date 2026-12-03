@@ -86,13 +86,13 @@ console.log("PredictionsTable:");
   const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(first);
   check("desktop kickoff: time and zone first, then the full date", h.includes(`${clock} <span class="text-[11px] font-semibold text-gray-500">WAT</span></span><span class="block text-[11px] font-semibold text-gray-500">${day}</span>`), `${clock} / ${day}`);
   check("phone line carries the date, not just a weekday", t.includes(`${day} ${clock} WAT`));
-  check("bare confidence figure is labelled for screen readers", h.includes('<span class="sr-only">Confidence </span>71%'));
+  check("confidence is hidden from readers (no column, no figure)", !h.includes("sr-only\">Confidence") && !h.includes("71%"));
   const lockedHtml = html(<PredictionsTable rows={[rows[5]]} />);
   check("locked row: LOCKED shown, no confidence, no over/under, no save control", text(lockedHtml).includes("LOCKED") && !lockedHtml.includes("sr-only\">Confidence") && !lockedHtml.includes("Over 2.5") && !lockedHtml.includes("Save prediction") && !lockedHtml.includes("Sign in to save"));
   check("locked row's status is still shown (a public fact)", /Kicked off|Awaiting|Postponed/.test(text(html(<PredictionsTable rows={[{ ...rows[5], kickoff: iso(-5 * 60 * MIN), matchStatus: "PST" }]} />))));
   check("missing kickoff renders a dash, not a date", text(html(<PredictionsTable rows={[mk("nokick", "NoKick", 0, { kickoff: null })]} />)).includes("—"));
   const withAd = html(<PredictionsTable rows={rows} ads={[{ after: 2, node: <i>AD</i> }]} />);
-  check("an in-feed ad still spans the same 7 columns (colSpan formula intact)", /colSpan="7"/.test(withAd) && text(withAd).includes("AD"));
+  check("an in-feed ad spans every column (6 with confidence hidden)", /colSpan="6"/.test(withAd) && text(withAd).includes("AD"));
 }
 
 console.log("dashboard rows:");
@@ -118,7 +118,7 @@ console.log("dashboard rows:");
   check("postponed: warning tone, no score, no result", text(pst).includes("Postponed") && pst.includes("text-amber-400") && !/FT|WON|LOST/.test(text(pst)));
   check("postponed beats a stray stored score", text(row(pick({ kickoff: at(-5 * 60 * MIN), statusCode: "PST", finalHomeScore: 1, finalAwayScore: 0 }))).includes("Postponed"));
   const odds = text(row(pick({ odds: 1.72 })));
-  check("odds are labelled 'Odds', apart from confidence", odds.includes("Confidence 68%") && /Odds\s+(Decimal odds\s+)?1\.72/.test(odds) && !odds.includes("@ 1.72"));
+  check("odds are labelled 'Odds'; confidence is hidden", !odds.includes("Confidence") && !odds.includes("68%") && /Odds\s+(Decimal odds\s+)?1\.72/.test(odds) && !odds.includes("@ 1.72"));
   check("missing odds print nothing (not 0, not a dash)", !text(up).includes("Odds"));
   check("match link intact", up.includes('href="/predictions/match/arsenal-vs-chelsea-2026-11-14"'));
   check("save control present on a visible pick", up.includes("Sign in to save this prediction"));

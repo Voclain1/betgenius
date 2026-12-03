@@ -21,7 +21,7 @@ export function BankerPredictionsIntro() {
         evidence is not strong enough.
       </p>
       <p className="mt-3 text-sm leading-6 text-gray-300">
-        A Banker label is not a guarantee. Check the market, confidence rating and reasoning, then consider
+        A Banker label is not a guarantee. Check the market and reasoning, then consider
         late team news before making your own decision. The full pick and reasoning are available after free
         registration.
       </p>

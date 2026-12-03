@@ -7,6 +7,7 @@
 import { SOCIAL_CARD } from "@/lib/brandAssets";
 import { schemaEventStatus } from "@/lib/matchStatus";
 import { matchSlug, teamSlug } from "@/lib/slug";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 export const SITE_NAME = "BetGenius";
 // Public search identity is independent of the authentication callback origin.
@@ -162,7 +163,7 @@ export function matchDescription(input: {
     const { market, pick, confidence } = input.topPick;
     const extra =
       input.marketCount > 1 ? ` Plus ${input.marketCount - 1} more market${input.marketCount === 2 ? "" : "s"}, form, team news and head-to-head.` : "";
-    return fitMetaDescription(`${fixture}${where ? ` (${where})` : ""}: we back ${pick} — ${market} at ${confidence}% confidence.${extra}`);
+    return fitMetaDescription(`${fixture}${where ? ` (${where})` : ""}: we back ${pick} — ${market}${SHOW_PUBLIC_CONFIDENCE ? ` at ${confidence}% confidence` : ""}.${extra}`);
   }
 
   return fitMetaDescription(`${fixture}${where ? ` (${where})` : ""} — prediction, recent form, team news, head-to-head and league table context.`);
@@ -289,7 +290,7 @@ export function leagueSeo(leagueApiId: number | null | undefined, name: string):
     researchedLeagueSeo(leagueApiId) ?? {
       title: `${name} Predictions`,
       phrase: `${name} predictions`,
-      blurb: "Each pick names its market, its confidence rating and the reasoning behind it.",
+      blurb: "Each pick names its market and the reasoning behind it.",
     }
   );
 }

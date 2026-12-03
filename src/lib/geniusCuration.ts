@@ -4,8 +4,10 @@ import { EARLY_FREE_GENERATION_INTENT } from "@/lib/ai/generationRisk";
 import { prisma } from "@/lib/prisma";
 import { lagosDateKey, lagosDayBounds } from "@/lib/lagosDate";
 import { compareByEditorialRank } from "@/lib/predictionOrdering";
+import { marqueeRank } from "@/lib/marqueeClubs";
 import { matchKey } from "@/lib/slug";
 import { VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE, isPaidOnlyProvenance } from "@/lib/paidOnly";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 export const CURATION_MIN = 5;
 export const CURATION_MAX = 15;
@@ -41,7 +43,7 @@ export const VIP_CONFIDENCE_FLOOR = 75;
  */
 export const PREMIUM_CONFIDENCE_FLOOR = 80;
 
-type Rankable = { id: string; leagueApiId: number | null; confidence: number; marketType?: string; analysisJson?: unknown };
+type Rankable = { id: string; leagueApiId: number | null; confidence: number; marketType?: string; analysisJson?: unknown; homeTeamApiId?: number | null; awayTeamApiId?: number | null };
 
 /**
  * A pick this ranking is not allowed to remove.
@@ -283,14 +285,17 @@ export function selectCuratedIds<T extends Rankable>(
   floor: number,
   min = CURATION_MIN,
   max = CURATION_MAX,
-  opts: { hardFloor?: boolean; confidenceFirst?: boolean } = {},
+  opts: { hardFloor?: boolean; confidenceFirst?: boolean; marquee?: boolean } = {},
 ): string[] {
   // Competition priority first, then confidence — the editorial ranking for
   // CHOOSING which picks get featured. Deliberately not the display order,
   // which leads with confidence; see the note in src/lib/predictionOrdering.ts
   // on why selecting a pick and ordering a list are different questions.
   // confidenceFirst (GENIUS) inverts it: confidence decides, priority breaks ties.
-  const ranked = [...rows].sort(opts.confidenceFirst ? compareByConfidenceRank : compareByEditorialRank);
+  // marquee (free tiers): picks on marquee clubs are chosen first, above the
+  // floor like any other (src/lib/marqueeClubs.ts). Never for paid tiers.
+  const base = opts.confidenceFirst ? compareByConfidenceRank : compareByEditorialRank;
+  const ranked = [...rows].sort(opts.marquee ? (a, b) => marqueeRank(a) - marqueeRank(b) || base(a, b) : base);
   const aboveFloor = ranked.filter((r) => r.confidence >= floor);
   const chosen = aboveFloor.slice(0, max);
   const chosenIds = new Set(chosen.map((row) => row.id));
@@ -602,7 +607,7 @@ export function planCuration(
         }
         return out;
       })()
-    : selectCuratedIds(curatable, rule.floor, remainingMin, remainingMax, { hardFloor: rule.hardFloor, confidenceFirst: rule.confidenceFirst });
+    : selectCuratedIds(curatable, rule.floor, remainingMin, remainingMax, { hardFloor: rule.hardFloor, confidenceFirst: rule.confidenceFirst, marquee: !rule.paid });
   if (paidVerdicts) {
     const chosenNow = new Set(curatedIds);
     for (const r of rows) {
@@ -741,6 +746,7 @@ export const GENIUS_CURATION_DAYS = 3;
 
 /** Today's plan (the shape settlement records), plus what was added on the days ahead. */
 export async function curateGeniusTips(now: Date = new Date()) {
+  await loadFavouredTeams();
   const today = await curateCategory("GENIUS", now, 0);
   const ahead: Array<{ dayOffset: number; selected: number; added: number }> = [];
   const dayCount = earlyFixtureMode() === "on" ? 7 : GENIUS_CURATION_DAYS;
@@ -838,10 +844,11 @@ export const BANKER_CURATION_DAYS = 2;
  * Highest confidence first. Competition priority only breaks ties, so a
  * Champions League 82 is chosen over a lower-league 82, but never over an 85.
  */
-type BankerRankable = { id: string; leagueApiId: number | null; confidence: number };
+type BankerRankable = { id: string; leagueApiId: number | null; confidence: number; homeTeamApiId?: number | null; awayTeamApiId?: number | null };
 
+/** Banker is a free feed: marquee clubs first (src/lib/marqueeClubs.ts), then confidence. */
 export function compareBankerRank(a: BankerRankable, b: BankerRankable): number {
-  return b.confidence - a.confidence || compareByEditorialRank(a, b);
+  return marqueeRank(a) - marqueeRank(b) || b.confidence - a.confidence || compareByEditorialRank(a, b);
 }
 
 export type BankerPlan = {
@@ -917,6 +924,7 @@ async function curateBankerDay(now: Date, dayOffset: number): Promise<BankerPlan
 
 /** Today's Banker plan, plus what changed for tomorrow. */
 export async function curateBankerTips(now: Date = new Date()) {
+  await loadFavouredTeams();
   const today = await curateBankerDay(now, 0);
   const ahead: Array<{ dayOffset: number; selected: number; added: number; removed: number }> = [];
   const dayCount = earlyFixtureMode() === "on" ? 7 : BANKER_CURATION_DAYS;

@@ -419,6 +419,12 @@ model Prediction {
   overUnder            String? // display string derived from ouLine/ouDirection, e.g. "Over 2.5 Goals"
   odds                 Float?
   confidence           Int
+  // Administrator's display order (src/lib/predictionOrdering.ts adminOrderRank).
+  // displayPin: 1 is the top of every free list the pick appears in; null when
+  // not pinned. displayDemoted: removed from the top, listed after every other
+  // pending pick. Both override marquee and confidence ordering.
+  displayPin           Int?
+  displayDemoted       Boolean                  @default(false)
   reasoning            String
   matchPreview         String?
   // Structured AI output beyond the prose: { keyFactors: string[] }.

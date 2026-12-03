@@ -13,6 +13,7 @@ import { trustMetadata } from "@/lib/trustMetadata";
 import { JsonLd, breadcrumbJsonLd, sportsEventJsonLd, matchDescription } from "@/lib/seo";
 import { matchSlug, matchKey } from "@/lib/slug";
 import { getFixtureEventContext } from "@/lib/predictionScope";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 // Funnel landing page: one free pick, one upgrade CTA, nothing else. Linked
 // from the WhatsApp Channel and social bios, deliberately absent from Nav.
@@ -85,7 +86,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // a locked pick must never reach a meta tag.
   return trustMetadata(
     TITLE,
-    `${fixture ? `${fixture}: ` : ""}our free tip is ${row.pick} — ${row.market} at ${row.confidence}% confidence, with the full reasoning. One free pick, updated as new tips publish.`,
+    `${fixture ? `${fixture}: ` : ""}our free tip is ${row.pick} — ${row.market}${SHOW_PUBLIC_CONFIDENCE ? ` at ${row.confidence}% confidence` : ""}, with the full reasoning. One free pick, updated as new tips publish.`,
     "/free-ticket",
   );
 }
@@ -182,7 +183,7 @@ export default async function FreeTicketPage() {
         kicker="Free tip"
         title="Today's free ticket"
         blurb={BLURB}
-        stats={[{ label: "Confidence", value: `${row.confidence}%`, accent: true }]}
+        stats={SHOW_PUBLIC_CONFIDENCE ? [{ label: "Confidence", value: `${row.confidence}%`, accent: true }] : []}
       />
 
       <PremiumPanel kicker="The pick" title={home && away ? `${home} vs ${away}` : "Free tip"} id="free-pick" bare>

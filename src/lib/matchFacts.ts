@@ -22,6 +22,7 @@
  */
 
 import type { TeamDigest, Split3, RecordSplit } from "@/lib/ai/digest";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 /** Below this many matches, percentage rates are withheld rather than shown. */
 export const MIN_RATE_SAMPLE = 5;
@@ -290,7 +291,9 @@ export const CONFIDENCE_BAND_STYLES: Record<ConfidenceBand, string> = {
  */
 export function verdictLine(input: { market: string; pick: string; confidence: number; overUnder?: string | null }): string {
   const band = confidenceBand(input.confidence);
-  const lead = `BetGenius backs ${input.pick} (${input.market}) at ${input.confidence}% confidence — a ${band.toLowerCase()} call.`;
+  const lead = SHOW_PUBLIC_CONFIDENCE
+    ? `BetGenius backs ${input.pick} (${input.market}) at ${input.confidence}% confidence — a ${band.toLowerCase()} call.`
+    : `BetGenius backs ${input.pick} (${input.market}).`;
   // The secondary goals line is an outlook, not a second backed selection: it
   // has no price check of its own and strikes in line with the market
   // (56.5% on 2,479 settled rows, Oct-Nov 2026), so it must not read as one.

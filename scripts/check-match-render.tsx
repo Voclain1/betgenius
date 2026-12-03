@@ -175,9 +175,10 @@ check("standings: renders nothing when neither side has played",
 // ===========================================================================
 const verdict = html(<MatchVerdict market="Match Winner" pick="Arsenal" confidence={72} overUnder="Over 2.5 Goals" />);
 check("verdict: shows the pick", verdict.includes("Arsenal"), verdict);
-check("verdict: shows the confidence", verdict.includes("72"), verdict);
-check("verdict: shows the band", verdict.includes("Solid"), verdict);
-check("verdict: handles missing over/under", html(<MatchVerdict market="M" pick="P" confidence={50} overUnder={null} />).includes("—"));
+check("verdict: confidence is hidden from readers (no figure, no band)", !verdict.includes("72%") && !/>72</.test(verdict) && !verdict.includes("Solid") && !/Confidence/.test(verdict), verdict);
+check("verdict: shows the goals outlook when there is one", verdict.includes("Goals outlook: over 2.5 goals."), verdict);
+const noOu = html(<MatchVerdict market="M" pick="P" confidence={50} overUnder={null} />);
+check("verdict: handles missing over/under", noOu.includes("BetGenius backs P (M).") && !noOu.includes("Goals outlook"), noOu);
 
 const kf = html(<KeyFactors analysisJson={buildAnalysis({ keyFactors: ["Home side unbeaten at home", "Away side missing top scorer"] })} />);
 check("key factors: renders each bullet", kf.includes("Home side unbeaten at home") && kf.includes("Away side missing top scorer"), kf);

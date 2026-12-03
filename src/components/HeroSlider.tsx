@@ -10,6 +10,7 @@ import { matchSlug } from "@/lib/slug";
 import { OUTCOME_STYLES } from "@/lib/outcomeStyles";
 import { textTone } from "@/lib/tone";
 import type { HeroSlideData } from "@/lib/heroSlides";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 /**
  * The hero's top picks of the day, one per slide (selection: lib/heroSlides).
@@ -155,11 +156,15 @@ function Slide({ slide: s, index, total }: { slide: HeroSlideData; index: number
             </>
           ) : (
             <>
-              <div className="text-3xl font-black leading-none tabular-nums text-gray-100">
-                {s.confidence}
-                <span className="text-base text-gray-500">%</span>
-              </div>
-              <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-500">Confidence</div>
+              {SHOW_PUBLIC_CONFIDENCE && (
+                <>
+                  <div className="text-3xl font-black leading-none tabular-nums text-gray-100">
+                    {s.confidence}
+                    <span className="text-base text-gray-500">%</span>
+                  </div>
+                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-500">Confidence</div>
+                </>
+              )}
               <div className="mt-1 flex justify-end">
                 <ScoreCell
                   homeTeamApiId={s.homeTeamApiId}

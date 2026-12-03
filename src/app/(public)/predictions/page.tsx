@@ -12,7 +12,7 @@ import { CupDiscoveryDirectory } from "@/components/CupDiscoveryDirectory";
 
 const baseMetadata: Metadata = {
   title: "Football Predictions & Betting Tips",
-  description: "Browse today's football predictions by category, with confidence ratings, match reasoning and a public record of settled results.",
+  description: "Browse today's football predictions by category, with match reasoning and a public record of settled results.",
   // Self-canonical, like the category feeds this page links to.
   alternates: { canonical: "/predictions" },
 };
@@ -38,7 +38,7 @@ const cats = [
 
 const evidenceLinks = [
   { href: "/track-record", name: "Track record", desc: "Review settled predictions, including both wins and losses." },
-  { href: "/methodology", name: "How predictions are assessed", desc: "Understand the evidence, confidence ratings and limitations behind a pick." },
+  { href: "/methodology", name: "How predictions are assessed", desc: "Understand the evidence and limitations behind a pick." },
   { href: "/fixtures", name: "Football fixtures", desc: "Browse matches by date and open the prediction where one has been published." },
   { href: "/responsible-gambling", name: "Responsible gambling", desc: "Use predictions as information, never as a guarantee of an outcome." },
 ];

@@ -285,7 +285,10 @@ export async function publishedFeaturedSingleFor(
   if (!sameFixture.length) return null;
   const other = await db.prediction.findFirst({
     where: { id: { not: row.id }, status: "PUBLISHED", marketType: { not: "SAME_GAME_DOUBLE" },
-      categories: { some: { category: "FEATURED" } }, OR: sameFixture },
+      categories: { some: { category: "FEATURED" } }, OR: sameFixture,
+      // A favoured-result pick sits beside the fixture's own pick and never
+      // blocks it (src/lib/favouredResultPass.ts).
+      NOT: { aiJob: { is: { prompt: { contains: `"intent":"FAVOURED_RESULT"` } } } } },
     select: { id: true },
   });
   return other?.id ?? null;

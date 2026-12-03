@@ -26,6 +26,10 @@ async function main() {
   (client as any).$on("query", (e: any) => events.push({ query: e.query, params: e.params }));
   for (let i = 0; i < 5; i++) { try { await client.$queryRaw`SELECT 1`; break; } catch { await new Promise((r) => setTimeout(r, 3000)); } }
   events.length = 0;
+  // Prisma delivers query events asynchronously: one can land just after the
+  // awaited call returns. Let pending events drain before every count, so a
+  // query is never attributed to the next day (CI: day-12 "0", day-13 "2").
+  const settle = () => new Promise((r) => setTimeout(r, 25));
 
   const { getCategoryPredictions, parseFeedDay, dayShowsOutcomes, feedDayHref, FEED_DAYS } =
     await import("../src/lib/categoryPredictions");
@@ -68,8 +72,10 @@ async function main() {
   console.log("\nONE query per day, and the day is in the WHERE clause:");
   const perDay: Record<string, { ids: Set<string>; count: number }> = {};
   for (const day of FEED_DAYS) {
+    await settle();
     events.length = 0;
     const rows = await getCategoryPredictions("FEATURED", day);
+    await settle();
     const selects = events.filter((e) => /SELECT/i.test(e.query) && /"Prediction"/i.test(e.query));
     check(`${day}: exactly one Prediction SELECT`, selects.length === 1, `${selects.length} issued`);
     const bounds = lagosDayBounds(feedDayOffset(day));
@@ -93,12 +99,15 @@ async function main() {
   console.log(`  counts — yesterday ${perDay.yesterday.count}, today ${perDay.today.count}, tomorrow ${perDay.tomorrow.count}`);
 
   console.log("\nthe DEFAULT view does no extra work:");
+  await settle();
   events.length = 0;
   await getCategoryPredictions("FEATURED");
+  await settle();
   const defaultSelects = events.filter((e) => /SELECT/i.test(e.query) && /"Prediction"/i.test(e.query));
   check("no-argument call issues exactly one SELECT", defaultSelects.length === 1, `${defaultSelects.length} issued`);
   events.length = 0;
   await getCategoryPredictions("FEATURED", "today");
+  await settle();
   const todaySelects = events.filter((e) => /SELECT/i.test(e.query) && /"Prediction"/i.test(e.query));
   check("explicit 'today' issues the same single SELECT", todaySelects.length === 1);
   check("and it is the SAME sql as the no-argument call",

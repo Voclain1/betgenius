@@ -16,7 +16,7 @@ export function StraightWinPredictionsGuide() {
         </p>
         <p className="text-sm leading-6 text-gray-300">
           This page collects every published home-win and away-win tip for the selected day from the free feeds, whatever
-          category it first appeared in. Each pick shows its confidence rating and the reasoning behind it.
+          category it first appeared in. Each pick shows the reasoning behind it.
         </p>
       </div>
     </details>

@@ -58,7 +58,7 @@ check("panel: market table appears at 30+ settled", panel.includes("Double chanc
 check("panel: latest settled list", panel.includes("Latest settled") && panel.includes("Arsenal v Chelsea"));
 check("panel: no AI wording", !/\bAI\b/.test(panel));
 const intro = text(renderToStaticMarkup(<PaidFeedIntro tier="Premium" />));
-check("intro: confidence is an estimate, not a guarantee", intro.includes("not a guarantee") && !/\bAI\b/.test(intro));
+check("intro: no pick is a guarantee, and no confidence number is claimed", intro.includes("No pick is a guarantee") && !/confidence/i.test(intro) && !/\bAI\b/.test(intro));
 
 console.log(`\n  ${passed} passed, ${failures.length} failed`);
 for (const f of failures) console.log(`  FAIL  ${f}`);

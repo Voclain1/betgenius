@@ -22,4 +22,10 @@
 # going, the early run stands down and retries 30 minutes later.
 27,57 * * * * /ops/cron-call.sh /api/admin/generate/early-run?limit=3
 16,46 * * * * /ops/cron-call.sh /api/admin/generate/early-publish?limit=16
+# Favoured-result pass (src/lib/favouredResultPass.ts): a result pick for the
+# next big-club match, beside the early lane. Its own lease and no
+# API-Football calls (cached evidence and odds only), so it can never make
+# another generation run stand down or touch the provider budget. Model
+# spend: one fixture a run, at most 30 a Lagos day.
+1,13,31,43 * * * * /ops/cron-call.sh /api/admin/generate/favoured-run?limit=1
 6,21,36,51 * * * * /ops/cron-call.sh /api/admin/generate/reassess?limit=3

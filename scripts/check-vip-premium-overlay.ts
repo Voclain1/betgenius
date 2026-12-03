@@ -383,7 +383,7 @@ async function main() {
     const row = (id: string, confidence: number, o: { fx?: number; prov?: string | null; market?: string; tags?: string[]; kickoff?: Date; league?: number } = {}) => ({
       id, confidence, leagueApiId: o.league ?? 39, provenance: o.prov === undefined ? "VIP_ROUTE_CONFIRMED" : o.prov,
       marketType: o.market ?? "MATCH_WINNER", createdAt: new Date("2026-10-09T08:00:00.000Z"),
-      kickoff: o.kickoff ?? TODAY, fixtureApiId: 5000 + (o.fx ?? ++seq), homeTeamApiId: 100 + (o.fx ?? seq), awayTeamApiId: 200 + (o.fx ?? seq), categories: o.tags ?? [],
+      kickoff: o.kickoff ?? TODAY, fixtureApiId: 5000 + (o.fx ?? ++seq), homeTeamApiId: 100_100 + (o.fx ?? seq), awayTeamApiId: 100_200 + (o.fx ?? seq), categories: o.tags ?? [],
     });
     const plan = (cat: string, rows: Any[], claimed: string[] = []) => curation.planCuration(cat, rows, new Set(claimed));
 

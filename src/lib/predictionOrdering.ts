@@ -1,7 +1,21 @@
 import { leaguePriorityRank } from "@/lib/leagues";
+import { marqueeRank } from "@/lib/marqueeClubs";
 
 /**
  * The single display order for every list of picks on the site.
+ *
+ * ADMINISTRATOR FIRST, THEN MARQUEE CLUBS (owner's direction, 3 Dec 2026).
+ * Before anything below is considered, two rules apply to pending picks:
+ *
+ *   1. An administrator's order wins outright (adminOrderRank). A pinned pick
+ *      sits at the top, pins in the order the administrator set; a pick the
+ *      administrator removed from the top sits after every other pending pick.
+ *      Nothing automatic overrides either.
+ *   2. On free lists, a pick on a match involving a marquee club
+ *      (src/lib/marqueeClubs.ts) leads, whatever its confidence. Paid feeds
+ *      (VIP, PREMIUM) pass { marquee: false } and keep confidence first.
+ *
+ * Confidence then orders the rest, as described next.
  *
  * CONFIDENCE LEADS. In any category, the highest-confidence pick sits at the
  * top; competition priority only breaks ties between picks of equal
@@ -41,7 +55,33 @@ export type DisplayRankable = {
   outcome?: string | null;
   kickoff?: Date | string | null;
   publishedAt?: Date | string | null;
+  homeTeamApiId?: number | null;
+  awayTeamApiId?: number | null;
+  /** Administrator's pin: 1 is the top. Null when not pinned. */
+  displayPin?: number | null;
+  /** Administrator removed this pick from the top: after every other pending pick. */
+  displayDemoted?: boolean | null;
 };
+
+export type DisplayOrderOptions = {
+  /** Marquee-club picks first. On for free lists (the default); off for VIP and PREMIUM. */
+  marquee?: boolean;
+};
+
+/**
+ * The administrator's order: pinned picks first (by pin), then everything
+ * else, then picks removed from the top. Pure, total within the pinned group
+ * only up to equal pins (the caller's next key decides those).
+ */
+export function adminOrderRank(row: { displayPin?: number | null; displayDemoted?: boolean | null }): number {
+  if (row.displayPin != null) return row.displayPin;
+  return row.displayDemoted ? 2_000_000 : 1_000_000;
+}
+
+/** Administrator's order, then marquee clubs when `marquee` is on. Zero when neither decides. */
+export function compareAdminAndMarquee(a: DisplayRankable, b: DisplayRankable, opts: DisplayOrderOptions = {}): number {
+  return adminOrderRank(a) - adminOrderRank(b) || ((opts.marquee ?? true) ? marqueeRank(a) - marqueeRank(b) : 0);
+}
 
 const time = (value: Date | string | null | undefined): number => {
   if (!value) return 0;
@@ -60,7 +100,7 @@ const confidenceOf = (row: DisplayRankable): number => row.confidence ?? 50;
 const isSettled = (row: DisplayRankable): boolean => !!row.outcome && row.outcome !== "PENDING";
 
 /** The comparator behind both display ordering and automatic curation. */
-export function comparePredictionsForDisplay(a: DisplayRankable, b: DisplayRankable): number {
+export function comparePredictionsForDisplay(a: DisplayRankable, b: DisplayRankable, opts: DisplayOrderOptions = {}): number {
   const settledA = isSettled(a);
   const settledB = isSettled(b);
   if (settledA !== settledB) return settledA ? 1 : -1;
@@ -70,6 +110,7 @@ export function comparePredictionsForDisplay(a: DisplayRankable, b: DisplayRanka
   }
 
   return (
+    compareAdminAndMarquee(a, b, opts) ||
     confidenceOf(b) - confidenceOf(a) ||
     leaguePriorityRank(a.leagueApiId) - leaguePriorityRank(b.leagueApiId) ||
     a.id.localeCompare(b.id)
@@ -88,6 +129,8 @@ export function comparePredictionsForDisplay(a: DisplayRankable, b: DisplayRanka
  * in one file rather than being an accident spread across call sites.
  */
 export function compareByEditorialRank(a: DisplayRankable, b: DisplayRankable): number {
+  // Paid curation also calls this: no marquee or admin rule here. Free
+  // selection uses compareFreeEditorialRank below.
   return (
     leaguePriorityRank(a.leagueApiId) - leaguePriorityRank(b.leagueApiId) ||
     confidenceOf(b) - confidenceOf(a) ||
@@ -95,7 +138,12 @@ export function compareByEditorialRank(a: DisplayRankable, b: DisplayRankable): 
   );
 }
 
+/** compareByEditorialRank for FREE selection (Bet of the Day, free curation): administrator, then marquee clubs, first. */
+export function compareFreeEditorialRank(a: DisplayRankable, b: DisplayRankable): number {
+  return compareAdminAndMarquee(a, b) || compareByEditorialRank(a, b);
+}
+
 /** Non-mutating sort — callers hand in query results they may also read unsorted. */
-export function orderForDisplay<T extends DisplayRankable>(rows: readonly T[]): T[] {
-  return [...rows].sort(comparePredictionsForDisplay);
+export function orderForDisplay<T extends DisplayRankable>(rows: readonly T[], opts: DisplayOrderOptions = {}): T[] {
+  return [...rows].sort((a, b) => comparePredictionsForDisplay(a, b, opts));
 }

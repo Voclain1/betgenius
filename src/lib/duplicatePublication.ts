@@ -9,6 +9,10 @@
  */
 import type { Prisma } from "@prisma/client";
 
+/** Was this row written by the favoured-result pass? Read from its AIJob prompt. */
+export const FAVOURED_PASS_PROMPT_MARK = `"intent":"FAVOURED_RESULT"`;
+export const isFavouredPassPrompt = (prompt: string | null | undefined): boolean => !!prompt && prompt.includes(FAVOURED_PASS_PROMPT_MARK);
+
 export type SelectionSummary = {
   market: string; pick: string; marketType: string; selection: unknown;
   confidence: number; odds: number | null; categories: string[];
@@ -70,11 +74,20 @@ export async function reviewFeaturedDuplicate(db: Db, row: RowIdentity & { homeT
   if (row.marketType === "SAME_GAME_DOUBLE" || !row.categories.some((c) => c.category === "FEATURED")) return null;
   const clauses = sameFixtureClauses(row);
   if (!clauses.length) return null;
-  const others = await db.prediction.findMany({
+  const found = await db.prediction.findMany({
     where: { id: { not: row.id }, status: "PUBLISHED", marketType: { not: "SAME_GAME_DOUBLE" }, categories: { some: { category: "FEATURED" } }, OR: clauses },
     orderBy: [{ publishedAt: "asc" }, { id: "asc" }],
-    select: SUMMARY_SELECT,
+    select: { ...SUMMARY_SELECT, aiJob: { select: { prompt: true } } },
   });
+  // The favoured-result pass adds a result pick BESIDE a fixture's other pick
+  // by the owner's decision (src/lib/favouredResultPass.ts): a different
+  // market between the two is not a duplicate in either direction. A repeat
+  // or a contradiction still is.
+  const self = typeof db.prediction.findUnique === "function"
+    ? await Promise.resolve(db.prediction.findUnique({ where: { id: row.id }, select: { aiJob: { select: { prompt: true } } } })).catch(() => null)
+    : null;
+  const selfFavoured = isFavouredPassPrompt(self?.aiJob?.prompt);
+  const others = found.filter((o) => !((selfFavoured || isFavouredPassPrompt(o.aiJob?.prompt)) && classifyDuplicate(o, row) === "DISTINCT_MARKET"));
   if (!others.length) return null;
   const proposed = summarize(row);
   const existing = others.map(summarize);

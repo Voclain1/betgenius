@@ -41,6 +41,7 @@ import { loadPaidCardDetails, getPaidPerformance } from "@/lib/paidFeedData";
 import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformancePanel";
 import { EvergreenCategoryEvidence } from "@/components/EvergreenCategoryEvidence";
 import { evergreenEmptyDescription, isEvergreenCategory, shouldIndexCategoryFeed } from "@/lib/searchLandingPolicy";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 export async function generateMetadata(
   { params, searchParams }: { params: { category: string }; searchParams?: DiscoveryParams },
@@ -201,7 +202,7 @@ export default async function CategoryPage(
     { label: shaped.length === 1 ? "Pick" : "Picks", value: String(shaped.length) },
     { label: competitions === 1 ? "Competition" : "Competitions", value: String(competitions) },
   ];
-  if (topConfidence > 0) stats.push({ label: "Top confidence", value: `${topConfidence}%` });
+  if (SHOW_PUBLIC_CONFIDENCE && topConfidence > 0) stats.push({ label: "Top confidence", value: `${topConfidence}%` });
   if (record?.rate != null && (cat !== "BANKER" || record.decided >= MIN_SETTLED_SAMPLE_SIZE)) stats.push({ label: cat === "BANKER" ? "All-time win rate" : "Win rate", value: `${Math.round(record.rate * 100)}%`, accent: true });
   if (paidCovered) stats.length = 0;
   // url points at the match page, so the SportsEvent resolves to the one page

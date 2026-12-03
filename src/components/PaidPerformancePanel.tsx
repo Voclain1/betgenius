@@ -98,7 +98,7 @@ export function PaidPerformancePanel({ tier, perf }: { tier: "VIP" | "Premium"; 
 export function PaidFeedIntro({ tier }: { tier: "VIP" | "Premium" }) {
   return (
     <p className="max-w-3xl text-sm leading-relaxed text-gray-400">
-      Each {tier} pick shows its confidence — our estimate of its chance of landing, not a guarantee — the median bookmaker price and where that price comes from, when it was published, and its status through to the result. Your bookmaker&apos;s price may differ.
+      Each {tier} pick shows the median bookmaker price and where that price comes from, when it was published, and its status through to the result. No pick is a guarantee, and your bookmaker&apos;s price may differ.
     </p>
   );
 }

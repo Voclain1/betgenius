@@ -56,6 +56,8 @@ export const JOB_EARLY_ODDS = "early-free-odds" as const;
 export const JOB_EARLY_FREE_PUBLICATION = "early-free-publication" as const;
 /** Dedicated 2-14 day ordinary singles generation pass. */
 export const JOB_EARLY_GENERATION = "early-free-generation" as const;
+/** Favoured-result pass: a result pick for every big-club match (src/lib/favouredResultPass.ts). */
+export const JOB_FAVOURED_RESULT = "favoured-result-pass" as const;
 /** Evidence-aware post-publication monitoring. */
 export const JOB_PREDICTION_REASSESSMENT = "prediction-reassessment" as const;
 /**
@@ -85,6 +87,7 @@ export const KNOWN_JOBS = [
   JOB_EARLY_ODDS,
   JOB_EARLY_FREE_PUBLICATION,
   JOB_EARLY_GENERATION,
+  JOB_FAVOURED_RESULT,
   JOB_PREDICTION_REASSESSMENT,
   JOB_REFRESH_ODDS,
   JOB_GENERATE_VIP_PREMIUM,

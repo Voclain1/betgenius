@@ -27,6 +27,7 @@ import {
   type PeriodKind,
   type PeriodWindow,
 } from "@/lib/periodPredictions";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /**
  * /predictions/weekend and /predictions/midweek. The rules (which days, which
@@ -44,6 +45,7 @@ const WEEKDAY = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", wee
 /** One read per request, shared by generateMetadata and the page. */
 const getPeriodRows = cache(async (kind: PeriodKind, startIso: string, endIso: string) => {
   void kind;
+  await loadFavouredTeams();
   const rows = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere("TODAY"), kickoff: { gte: new Date(startIso), lt: new Date(endIso) } },
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],

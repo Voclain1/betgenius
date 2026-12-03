@@ -17,6 +17,7 @@ import { SavePredictionButton } from "@/components/SavePredictionButton";
 import type { PaidCardDetail } from "@/lib/paidFeedData";
 import { OddsFigure } from "@/components/OddsFigure";
 import { validOdds } from "@/lib/oddsFormat";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 export type PredictionRow = {
   id: string;
@@ -97,7 +98,7 @@ export function PredictionCard({
   const leagueName = p.leagueName ?? p.fixture?.league.name;
 
   const isDouble = p.marketType === "SAME_GAME_DOUBLE";
-  const hasConfidence = p.confidence !== null && p.confidence !== undefined;
+  const hasConfidence = SHOW_PUBLIC_CONFIDENCE && p.confidence !== null && p.confidence !== undefined;
 
   return (
     <article className="flex flex-col gap-4 rounded-3xl border border-brand-border bg-brand-card p-5">

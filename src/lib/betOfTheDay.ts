@@ -3,12 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { MIXED_REASSESSMENT_VISIBLE, FREE_REASSESSMENT_VISIBLE } from "@/lib/reassessment/visibility";
 import { lagosTodayBounds } from "@/lib/lagosDate";
 import { betOfTheDayState, isCurrentBetOfTheDay, showBetOfTheDayOnHomepage, type BetOfTheDayState } from "@/lib/betOfTheDayStatus";
-import { compareByEditorialRank } from "@/lib/predictionOrdering";
+import { compareFreeEditorialRank } from "@/lib/predictionOrdering";
 import { matchKey } from "@/lib/slug";
 import { qualifiesForBetOfDay, affordsBetOfDayPrice, MIN_ODDS, MAX_ODDS, type FixtureOdds, type OddsGateResult } from "@/lib/odds";
 import { leaguePriorityRank } from "@/lib/leagues";
 import { GENERATE_FROM_HOURS, GENERATE_UNTIL_HOURS } from "@/lib/generation/selector";
 import { HIDDEN_LEG_EXCLUSION, HiddenComboLegError, isHiddenComboLeg } from "@/lib/comboLegs";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /**
  * Bet of the Day — the single pinned pick.
@@ -229,6 +230,10 @@ export type Candidate = {
   market: string;
   pick: string;
   kickoff: Date | null;
+  homeTeamApiId?: number | null;
+  awayTeamApiId?: number | null;
+  displayPin?: number | null;
+  displayDemoted?: boolean;
   gate: OddsGateResult;
 };
 
@@ -247,6 +252,7 @@ export type Candidate = {
  */
 export async function getBetOfTheDayCandidates(now: Date = new Date()): Promise<{ eligible: Candidate[]; rejected: Candidate[] }> {
   const { start, end } = lagosTodayBounds(now);
+  await loadFavouredTeams();
   const rows = await prisma.prediction.findMany({
     where: {
       ...FREE_REASSESSMENT_VISIBLE,
@@ -273,6 +279,8 @@ export async function getBetOfTheDayCandidates(now: Date = new Date()): Promise<
       kickoff: true,
       homeTeamApiId: true,
       awayTeamApiId: true,
+      displayPin: true,
+      displayDemoted: true,
     },
   });
   void start;
@@ -301,13 +309,18 @@ export async function getBetOfTheDayCandidates(now: Date = new Date()): Promise<
       market: r.market,
       pick: r.pick,
       kickoff: r.kickoff,
+      homeTeamApiId: r.homeTeamApiId,
+      awayTeamApiId: r.awayTeamApiId,
+      displayPin: r.displayPin,
+      displayDemoted: r.displayDemoted,
       gate,
     };
     (gate.qualifies ? eligible : rejected).push(candidate);
   }
 
-  eligible.sort(compareByEditorialRank);
-  rejected.sort(compareByEditorialRank);
+  // Free slot: the administrator's order, then marquee clubs, then the editorial ranking.
+  eligible.sort(compareFreeEditorialRank);
+  rejected.sort(compareFreeEditorialRank);
   return { eligible, rejected };
 }
 

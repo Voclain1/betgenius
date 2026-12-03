@@ -1,4 +1,5 @@
 import { leaguePriorityRank } from "@/lib/leagues";
+import { compareAdminAndMarquee } from "@/lib/predictionOrdering";
 import { isValidSelection, type MarketType, type Selection } from "@/lib/markets";
 import { checkLegCompatibility } from "@/lib/sameGameDouble";
 import type { FeedDay } from "@/lib/categoryPredictions";
@@ -83,6 +84,8 @@ export type HomepageFeaturedCandidate = {
   fixtureApiId?: number | null;
   homeTeam?: string | null;
   awayTeam?: string | null;
+  displayPin?: number | null;
+  displayDemoted?: boolean | null;
   /** Carries `selectionQuality`, fixed at generation (src/lib/ai/generate.ts). Optional: legacy rows have none. */
   analysisJson?: unknown;
 };
@@ -106,6 +109,7 @@ export function storedQualityRank(row: { analysisJson?: unknown; marketType: str
 
 export type HomepageRankingOptions = { qualityRanking?: boolean };
 const comparatorFor = (opts: HomepageRankingOptions) => (a: HomepageFeaturedCandidate, b: HomepageFeaturedCandidate) =>
+  compareAdminAndMarquee(a, b) ||
   (opts.qualityRanking ? storedQualityRank(a) - storedQualityRank(b) : 0) || compareForHomepageExcerpt(a, b);
 
 /** What the page loads for each leg a combo references. Pre-match fields only. */
@@ -135,7 +139,9 @@ const time = (value: Date | string | null | undefined): number => {
 };
 
 /**
- * Homepage excerpt ranking (Featured and Genius): confidence, then
+ * Homepage excerpt ranking (Featured and Genius), after the administrator's
+ * order and marquee clubs (compareAdminAndMarquee, applied by comparatorFor):
+ * confidence, then
  * competition priority, then earliest published, then id.
  *
  * Total: id is always the final tiebreak, so the same rows give the same order

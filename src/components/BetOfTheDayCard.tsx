@@ -9,6 +9,7 @@ import { Prose } from "@/components/Prose";
 import { stripUnsupportedStaff } from "@/lib/ai/staffClaims";
 import { OddsFigure } from "@/components/OddsFigure";
 import { validOdds } from "@/lib/oddsFormat";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 /**
  * The Bet of the Day pick, with its bookmaker price.
@@ -167,14 +168,16 @@ export function BetOfTheDayCard({
             )}
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-brand-border" aria-hidden>
-            <div className="h-full rounded-full bg-brand" style={{ width: `${confidence}%` }} />
+        {SHOW_PUBLIC_CONFIDENCE && (
+          <div className="mt-4 flex items-center gap-3">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-brand-border" aria-hidden>
+              <div className="h-full rounded-full bg-brand" style={{ width: `${confidence}%` }} />
+            </div>
+            <span className="text-xs font-bold tabular-nums text-gray-200">
+              {row.confidence}% <span className="font-semibold text-gray-500">confidence</span>
+            </span>
           </div>
-          <span className="text-xs font-bold tabular-nums text-gray-200">
-            {row.confidence}% <span className="font-semibold text-gray-500">confidence</span>
-          </span>
-        </div>
+        )}
         {live && gate && (
           <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] text-gray-500">
             <span>

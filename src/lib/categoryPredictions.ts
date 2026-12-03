@@ -12,10 +12,15 @@ import { orderForDisplay } from "@/lib/predictionOrdering";
 import { goalsFeedRows } from "@/lib/goalsCategory";
 import { tagFeedHiddenLegExclusion } from "@/lib/comboLegs";
 import { PREMIUM_CONFIDENCE_FLOOR, VIP_CONFIDENCE_FLOOR } from "@/lib/geniusCuration";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /** Tag-based feeds that must not surface hidden combo legs. TODAY, SAME_GAME_DOUBLE and GOALS handle legs in their own filters. */
 /** The feeds a paid-only pick may appear in. */
 const PAID_FEEDS: ReadonlySet<PredictionCategory> = new Set<PredictionCategory>(["VIP", "PREMIUM"]);
+/** Rows a category page shows, after ranking. */
+export const FEED_LIMIT = 60;
+/** Rows read for ranking: a whole busy day, so the cut to FEED_LIMIT is made by the ranking, not by kickoff. */
+export const FEED_QUERY_CAP = 400;
 
 export const TAG_FEEDS_EXCLUDING_LEGS: ReadonlySet<PredictionCategory> = new Set<PredictionCategory>(["FEATURED", "GENIUS", "BANKER", "VIP", "PREMIUM", "BET_OF_THE_DAY"]);
 
@@ -157,21 +162,23 @@ export function categoryFeedWhere(cat: PredictionCategory) {
 // two keys and therefore two queries for the same rows.
 export const getCategoryPredictions = cache(async (cat: PredictionCategory, day: FeedDay = "today") => {
   const today = lagosDayBounds(feedDayOffset(day));
+  await loadFavouredTeams();
   const found = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere(cat), kickoff: { gte: today.start, lt: today.end } },
     // Deterministic, but not the order the page renders in — the ranking in
-    // orderForDisplay decides that. This clause exists so the `take` below
-    // always cuts the same 60 rows out of a larger day, rather than letting an
-    // unordered query decide which ones the ranking never gets to see.
+    // orderForDisplay decides that. The page shows at most FEED_LIMIT rows,
+    // cut AFTER ranking: cutting the query by kickoff first dropped a busy
+    // day's evening matches (the Champions League's 20:00 slots) before the
+    // ranking, pins and marquee rule ever saw them.
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: { fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
-    take: 60,
+    take: FEED_QUERY_CAP,
   });
   const rows = cat === "GOALS" ? goalsFeedRows(found) : found;
-  const ordered = orderForDisplay(rows);
+  const ordered = orderForDisplay(rows, { marquee: !PAID_FEEDS.has(cat) });
   // The Banker feed is one call per match: the best-ranked pick on each
   // (src/lib/fixtureIdentity.ts). Every other category lists every pick.
-  return cat === "BANKER" ? onePerFixture(ordered) : ordered;
+  return (cat === "BANKER" ? onePerFixture(ordered) : ordered).slice(0, FEED_LIMIT);
 });
 
 
@@ -185,12 +192,13 @@ export const getUpcomingWeekPredictions = cache(async (cat: PredictionCategory, 
   const afterTomorrow = lagosDayBounds(1, now).end;
   const horizon = new Date(now.getTime() + 7 * 86_400_000);
   if (horizon <= afterTomorrow) return [];
+  await loadFavouredTeams();
   const rows = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere(cat), kickoff: { gte: afterTomorrow, lt: horizon } },
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: { fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
     take: 70,
   });
-  const ranked = orderForDisplay(cat === "GOALS" ? goalsFeedRows(rows) : rows);
+  const ranked = orderForDisplay(cat === "GOALS" ? goalsFeedRows(rows) : rows, { marquee: !PAID_FEEDS.has(cat) });
   return cat === "BANKER" ? onePerFixture(ranked) : ranked;
 });

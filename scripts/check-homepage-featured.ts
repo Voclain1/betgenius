@@ -434,9 +434,9 @@ console.log("\n9. Short days are not padded; empty-state copy");
     /takeFixture\(betOfTheDay\.row, shownMatches\)/.test(page) && /selectHomepageFeatured\(featuredDay\.candidates, featuredDay\.legs, HOMEPAGE_FEATURED_LIMIT, shownMatches(, ranking)?\)/.test(page));
   const feeds = readFileSync("src/lib/categoryPredictions.ts", "utf8");
   check("/predictions/genius untouched: the category feed never uses the homepage selector",
-    !/homepageFeatured|selectHomepageGenius|isHomepageGeniusEligible/.test(feeds) && /const ordered = orderForDisplay\(rows\)/.test(feeds));
+    !/homepageFeatured|selectHomepageGenius|isHomepageGeniusEligible/.test(feeds) && /const ordered = orderForDisplay\(rows, \{ marquee: !PAID_FEEDS\.has\(cat\) \}\)/.test(feeds));
   check("category feeds list every pick; only Banker is one per match",
-    /return cat === "BANKER" \? onePerFixture\(ordered\) : ordered;/.test(feeds));
+    /return \(cat === "BANKER" \? onePerFixture\(ordered\) : ordered\)\.slice\(0, FEED_LIMIT\);/.test(feeds));
 }
 
 // ── 10. Source guards ───────────────────────────────────────────────────────
@@ -462,7 +462,7 @@ console.log("\n10. Source guards");
   check("only the homepage uses the homepage selector", outside.length === 0, outside.join(", "));
   check(
     "category feeds (incl. combo-bets) still order with orderForDisplay",
-    /const ordered = orderForDisplay\(rows\)/.test(readFileSync("src/lib/categoryPredictions.ts", "utf8")),
+    /const ordered = orderForDisplay\(rows, \{ marquee: !PAID_FEEDS\.has\(cat\) \}\)/.test(readFileSync("src/lib/categoryPredictions.ts", "utf8")),
   );
 }
 

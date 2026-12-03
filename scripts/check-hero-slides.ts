@@ -21,7 +21,8 @@ let n = 0;
 const row = (confidence: number, over: Partial<HeroSlideData> = {}): HeroSlideData => {
   n++;
   return {
-    id: `p${n}`, homeTeam: `H${n}`, awayTeam: `A${n}`, homeTeamApiId: n * 10, awayTeamApiId: n * 10 + 1, kickoff: new Date(Date.UTC(2026, 9, 18, 12 + (n % 8))),
+    id: `p${n}`, homeTeam: `H${n}`, awayTeam: `A${n}`, homeTeamApiId: 100_000 + n * 10, awayTeamApiId: 100_000 + n * 10 + 1, // clear of real club ids (src/lib/marqueeClubs.ts)
+    kickoff: new Date(Date.UTC(2026, 9, 18, 12 + (n % 8))),
     leagueName: "League", leagueApiId: 39, market: "Match Winner", pick: "x", confidence, outcome: null, finalHomeScore: null, finalAwayScore: null, ...over,
   };
 };

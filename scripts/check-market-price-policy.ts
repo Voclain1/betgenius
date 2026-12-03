@@ -102,10 +102,10 @@ check("order: with no fixed market it does not name a pick", !/FIXED PICK/.test(
 // Wiring (source patterns: these are the lines that make the order binding)
 const rw = readFileSync(join(__dirname, "../src/lib/ai/rewrite.ts"), "utf8");
 const an = readFileSync(join(__dirname, "../src/lib/ai/analysis.ts"), "utf8");
-check("wiring: an ordered market is checked after the model answers, asked again once, then refused", /!drafts\.some\(\(d\) => sameDirectedMarket\(d, directedMarket\)\)/.test(rw) && /The model would not write/.test(rw));
+check("wiring: an ordered market is checked after the model answers, asked again once, then refused", /!drafts\.some\(isAllowed\)/.test(rw) && /allowed\.some\(\(m\) => sameDirectedMarket\(d, m\)\)/.test(rw) && /The model would not write/.test(rw));
 check("wiring: a re-pick is ranked, not first-fit", /rankDrafts\(odds, drafts\)/.test(rw) && !/drafts\.find\(clears\) \?\? drafts\[0\]/.test(rw));
 check("wiring: the order is the last thing in the prompt", /\$\{marketInstruction\}\$\{directiveBlock\}`;/.test(an));
-check("wiring: the ordered market is recorded on the job for the publish check", /directedMarket: \{ marketType: directedMarket\.marketType/.test(rw));
+check("wiring: the ordered market is recorded on the job for the publish check", /allowed\.length \? \{ directedMarket: \{ marketType: draft\.marketType/.test(rw));
 
 console.log(failures ? `\n${failures} failed` : "\nPrice policy checks passed");
 if (failures) process.exit(1);

@@ -78,6 +78,7 @@ const EXPECTED_WITHIN_MIN: Record<string, number> = {
 };
 
 const LABEL: Record<string, string> = {
+  "favoured-result-pass": "Favoured-club result picks",
   "generation-discovery": "Candidate discovery & coverage",
   "early-fixture-discovery": "Early fixture capture (optional rollout)",
   "early-free-odds": "Early bookmaker pricing & coverage",

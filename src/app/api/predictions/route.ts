@@ -10,6 +10,8 @@ import { orderForDisplay } from "@/lib/predictionOrdering";
 import { stripUnsupportedStaff } from "@/lib/ai/staffClaims";
 import { lockedPredictionView, rowViewable } from "@/lib/lockedPrediction";
 import { NOT_PAID_ONLY } from "@/lib/paidOnly";
+import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
+import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 
 // The answer depends on who is asking: never cached by a shared cache or CDN.
 export const dynamic = "force-dynamic";
@@ -41,7 +43,8 @@ export async function GET(req: Request) {
     // See getCategoryPredictions: a deterministic cut of the day, re-ranked
     // below into the order every surface displays picks in.
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
-    take: 60,
+    // Cut to 60 after ranking, not by kickoff (see getCategoryPredictions).
+    take: 400,
     include: {
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
       author: { select: { name: true } },
@@ -49,7 +52,8 @@ export async function GET(req: Request) {
     },
   });
 
-  const rows = orderForDisplay(unordered);
+  await loadFavouredTeams();
+  const rows = orderForDisplay(unordered, { marquee: category !== "VIP" && category !== "PREMIUM" }).slice(0, 60);
 
   const shaped = rows.map((r) => {
     // Gate on the requested category page when one is set; otherwise a row is
@@ -60,7 +64,7 @@ export async function GET(req: Request) {
     const canView = rowViewable(r, canViewCategory(gateCategory as PredictionCategory, tier, status, role), (c) => canViewCategory(c as PredictionCategory, tier, status, role));
     const teams = { coaches: [], teams: [r.homeTeam, r.awayTeam] };
     return canView
-      ? { ...r, reasoning: stripUnsupportedStaff(r.reasoning, teams), matchPreview: r.matchPreview && stripUnsupportedStaff(r.matchPreview, teams) }
+      ? { ...r, ...(SHOW_PUBLIC_CONFIDENCE ? {} : { confidence: null }), reasoning: stripUnsupportedStaff(r.reasoning, teams), matchPreview: r.matchPreview && stripUnsupportedStaff(r.matchPreview, teams) }
       // Allowlist: the fixture, never the pick (see src/lib/lockedPrediction.ts).
       : lockedPredictionView(r);
   });

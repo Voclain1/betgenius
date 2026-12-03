@@ -51,7 +51,7 @@ console.log("\ndashboard pick and saved rows");
 const pick = (odds: number | null) => ({ id: "a", category: "TODAY", categories: [], marketType: "BTTS", market: "Both Teams to Score", pick: "Yes", odds, confidence: 68, outcome: "PENDING", leagueApiId: 39, leagueName: "Premier League", homeTeam: "Arsenal", awayTeam: "Chelsea", homeTeamApiId: 42, awayTeamApiId: 49, fixtureApiId: 1, kickoff: new Date(Date.now() + 36 * 3_600_000), publishedAt: new Date(), finalHomeScore: null, finalAwayScore: null, presented: "TODAY", href: "/x", statusCode: null }) as any;
 const pickText = (odds: number | null) => text(html(<PickRow row={pick(odds)} reasons={["team"]} timezone="Africa/Lagos" />));
 check("pick row: Odds 1.72", pickText(1.72).includes("Odds 1.72") || pickText(1.72).includes("Decimal odds 1.72"), pickText(1.72));
-check("pick row: confidence is separate from odds", pickText(1.72).includes("Confidence 68%"));
+check("pick row: confidence is hidden from readers (SHOW_PUBLIC_CONFIDENCE off)", !/Confidence|68%/.test(pickText(1.72)), pickText(1.72));
 for (const v of [null, ...BAD]) check(`pick row: ${String(v)} shows no price`, !/odds/i.test(pickText(v)) && !NUMBER_JUNK.test(pickText(v)), pickText(v));
 const saved = (odds: number | null, view: Record<string, unknown> = {}) => ({ id: "s", predictionId: "p", homeTeam: "Arsenal", awayTeam: "Chelsea", homeTeamApiId: 42, awayTeamApiId: 49, leagueApiId: 39, leagueName: "Premier League", kickoff: new Date(Date.now() + 36 * 3_600_000), settledAt: null, savedAt: new Date(), category: "TODAY", market: "Match Winner", pick: "Arsenal", odds, confidence: 70, href: "/m", statusCode: null, view: { state: "upcoming", outcome: null, changedTo: null, finalScore: null, locked: false, ...view } }) as any;
 const savedText = (it: any) => text(html(<SavedRow item={it} timezone="Africa/Lagos" />));
@@ -99,7 +99,7 @@ const g = (price: number | null) => ({ qualifies: true, reasons: [], price, book
 const bt = (d: any) => text(html(<BetOfTheDayCard data={d} variant="page" />));
 const live = bt(botd(g(2.4)));
 check("BOTD: shows 2.40, the bookmaker count and the quote's age", live.includes("2.40") && live.includes("Best of 6 bookmakers") && /\d+m ago/.test(live), live);
-check("BOTD: confidence and odds stay separate figures", live.includes("77%") && live.includes("confidence"));
+check("BOTD: confidence is hidden from readers", !live.includes("77%") && !/confidence/i.test(live), live);
 for (const v of [null, ...BAD]) check(`BOTD: price ${String(v)} → 'Price not available yet'`, bt(botd(g(v as number | null))).includes("Price not available yet") && !NUMBER_JUNK.test(bt(botd(g(v as number | null)))), bt(botd(g(v as number | null))));
 check("BOTD: no gate → 'Price not available yet'", bt(botd(null)).includes("Price not available yet"));
 const settled = bt(botd(g(2.4), "WON", Date.now() - 6 * 3_600_000));
@@ -115,7 +115,7 @@ for (const [label, out] of [["upcoming", teaserPending], ["settled", teaserSettl
   check(`BOTD hero (${label}): no pick, market, odds, confidence or price note`, !/Match Winner|2\.40|Odds|confidence|77%|Best of|Price not available/.test(out), out);
   check(`BOTD hero (${label}): no result, score or full-time label`, !/\b(Won|Lost|Void|Result|Full time)\b/.test(out) && !/\b2\s*[-:–]\s*1\b/.test(out), out);
 }
-check("BOTD page: still shows the pick, odds and confidence", live.includes("Match Winner") && live.includes("2.40") && live.includes("77%"), live);
+check("BOTD page: still shows the pick and odds, never confidence", live.includes("Match Winner") && live.includes("2.40") && !live.includes("77%"), live);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

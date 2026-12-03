@@ -29,7 +29,7 @@ export async function generateMetadata({ searchParams }: { searchParams?: { date
   return {
     title: `Over 2.5 Goals Predictions ${feedDayTitle(day)}`,
     description: rows.length
-      ? `${rows.length} Over 2.5 Goals predictions for ${feedDayText(day)}${sample ? `, including ${sample}` : ""}. Read the match evidence and confidence rating for every pick.`
+      ? `${rows.length} Over 2.5 Goals predictions for ${feedDayText(day)}${sample ? `, including ${sample}` : ""}. Read the match evidence and reasoning for every pick.`
       : `Over 2.5 goals predictions with scoring-pattern analysis and verified results. New picks appear when published; review the market guide in the meantime.`,
     robots: shouldIndexMarketHub(day) ? undefined : { index: false, follow: true },
     alternates: { canonical: feedDayHref("over-2-5-goals", day) },
