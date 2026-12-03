@@ -21,6 +21,7 @@ const groups: Array<{ title: string; items: Array<{ href: string; label: string 
     { href: "/admin/review", label: "Review queue" },
     { href: "/admin/updates", label: "Published picks to re-check" },
     { href: "/admin/predictions", label: "All predictions" },
+    { href: "/admin/display-order", label: "Front-page order" },
   ] },
   { title: "Generation", items: [
     { href: "/admin/ai", label: "Generation panel" },

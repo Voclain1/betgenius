@@ -18,18 +18,14 @@ import { isPaidOnlyProvenance } from "../src/lib/paidOnly";
 import { generationTierOf } from "../src/lib/leagues";
 import { comparePredictionsForDisplay } from "../src/lib/predictionOrdering";
 import { lagosDateKey } from "../src/lib/lagosDate";
+import { MARQUEE_CLUBS } from "../src/lib/marqueeClubs";
 
 const db = new PrismaClient();
 const out = (section: string, data: unknown) => console.log(JSON.stringify({ section, ...(data as object) }));
 const D = 86_400_000;
 
 // API-Football team ids of the clubs readers come looking for.
-const MARQUEE: Record<number, string> = {
-  541: "Real Madrid", 529: "Barcelona", 530: "Atletico Madrid", 40: "Liverpool", 50: "Manchester City", 33: "Manchester United",
-  42: "Arsenal", 49: "Chelsea", 47: "Tottenham", 34: "Newcastle", 66: "Aston Villa", 157: "Bayern Munich", 165: "Borussia Dortmund",
-  168: "Bayer Leverkusen", 173: "RB Leipzig", 85: "Paris Saint Germain", 496: "Juventus", 505: "Inter", 489: "AC Milan", 492: "Napoli",
-  497: "AS Roma", 487: "Lazio", 499: "Atalanta", 211: "Benfica", 212: "FC Porto", 228: "Sporting CP", 194: "Ajax", 197: "PSV", 81: "Marseille",
-};
+const MARQUEE: Record<number, string> = { ...MARQUEE_CLUBS };
 const isMarquee = (h?: number | null, a?: number | null) => (h != null && h in MARQUEE) || (a != null && a in MARQUEE);
 const TOP_COMPS = new Set([2, 3, 848, 39, 140, 135, 78, 61]);
 const tierOf = (id?: number | null) => generationTierOf(id) ?? "UNTIERED";

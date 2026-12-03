@@ -3,6 +3,7 @@ import { MIXED_REASSESSMENT_VISIBLE } from "@/lib/reassessment/visibility";
 import { NOT_PAID_ONLY } from "@/lib/paidOnly";
 import { GENIUS_CONFIDENCE_FLOOR } from "@/lib/geniusCuration";
 import { leaguePriorityRank } from "@/lib/leagues";
+import { compareAdminAndMarquee } from "@/lib/predictionOrdering";
 import { lagosDateKey, lagosDayBounds } from "@/lib/lagosDate";
 
 /**
@@ -43,6 +44,8 @@ export type HeroSlideData = {
   market: string;
   pick: string;
   confidence: number;
+  displayPin?: number | null;
+  displayDemoted?: boolean;
   outcome: string | null;
   finalHomeScore: number | null;
   finalAwayScore: number | null;
@@ -52,6 +55,8 @@ const fixtureOf = (r: HeroSlideData) =>
   r.homeTeamApiId != null && r.awayTeamApiId != null ? `${r.homeTeamApiId}-${r.awayTeamApiId}` : `${r.homeTeam}|${r.awayTeam}`.toLowerCase();
 
 const rank = (a: HeroSlideData, b: HeroSlideData) =>
+  // Free surface: administrator's order, then marquee clubs (src/lib/predictionOrdering.ts).
+  compareAdminAndMarquee(a, b) ||
   b.confidence - a.confidence ||
   leaguePriorityRank(a.leagueApiId) - leaguePriorityRank(b.leagueApiId) ||
   (a.kickoff?.getTime() ?? 0) - (b.kickoff?.getTime() ?? 0) ||
@@ -123,7 +128,7 @@ export async function getHeroSlides(now: Date = new Date()): Promise<HeroSlideDa
     select: {
       id: true, homeTeam: true, awayTeam: true, homeTeamApiId: true, awayTeamApiId: true, kickoff: true,
       leagueName: true, leagueApiId: true, market: true, pick: true, confidence: true,
-      outcome: true, finalHomeScore: true, finalAwayScore: true,
+      outcome: true, finalHomeScore: true, finalAwayScore: true, displayPin: true, displayDemoted: true,
     },
   });
   const candidates = rows.map((r) => ({ ...r, homeTeam: r.homeTeam!, awayTeam: r.awayTeam! }));

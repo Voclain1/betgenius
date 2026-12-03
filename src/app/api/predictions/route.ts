@@ -41,7 +41,8 @@ export async function GET(req: Request) {
     // See getCategoryPredictions: a deterministic cut of the day, re-ranked
     // below into the order every surface displays picks in.
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
-    take: 60,
+    // Cut to 60 after ranking, not by kickoff (see getCategoryPredictions).
+    take: 400,
     include: {
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
       author: { select: { name: true } },
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
     },
   });
 
-  const rows = orderForDisplay(unordered);
+  const rows = orderForDisplay(unordered, { marquee: category !== "VIP" && category !== "PREMIUM" }).slice(0, 60);
 
   const shaped = rows.map((r) => {
     // Gate on the requested category page when one is set; otherwise a row is

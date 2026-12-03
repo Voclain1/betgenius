@@ -76,6 +76,8 @@ jobs:
         run: npx tsx scripts/check-reader-clarity.ts
       - name: Named markets (an admin rewrite note naming markets is held to exactly those)
         run: npx tsx scripts/check-named-markets.ts
+      - name: Front-page order (administrator pins first, then marquee clubs on free lists, paid unchanged)
+        run: npx tsx scripts/check-front-page-order.ts
       - name: Prediction updates workspace (evidence diff, decision rules, quota order, admin-only guards)
         run: npx tsx scripts/check-prediction-updates.ts
       - name: Early evidence freshness, queue, odds-yield and API telemetry checks
