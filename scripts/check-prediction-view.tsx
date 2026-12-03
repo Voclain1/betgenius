@@ -135,8 +135,8 @@ for (const category of ["GENIUS", "BANKER", "VIP", "GOALS", "PREMIUM"] as const)
   check(`${category} compact uses PredictionsTable`, count(compact, TABLE) === 1 && count(compact, CARD) === 0, compact);
   check(`${category} compact has no reasoning`, !compact.includes(REASONING));
   check(`${category} compact has one body row per pick`, count(compact, "<tr") === 1 + 5);
-  check(`${category} compact shows pick, Over/Under and confidence`,
-    compact.includes("Pick-3") && compact.includes("Over-3.5") && compact.includes("73%"));
+  check(`${category} compact shows pick and Over/Under, never confidence`,
+    compact.includes("Pick-3") && compact.includes("Over-3.5") && !compact.includes("73%"));
   check(`${category} same row order in both views`, JSON.stringify(order(detailed)) === JSON.stringify(order(compact)),
     `${order(detailed)} vs ${order(compact)}`);
 }
