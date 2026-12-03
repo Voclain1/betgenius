@@ -129,6 +129,14 @@ async function main() {
     r = await putPref(u1, { teamIds: [TEAM_A] });
     eq("teams only: leagues, markets, timezone intact", [ids(r.json.preferences.leagues), r.json.preferences.preferredMarkets, r.json.preferences.timezone], [[LEAGUE], ["OVER_UNDER"], "Africa/Lagos"]);
 
+    // With connection_limit=1 the team/competition lookups must run on the transaction's own
+    // connection; run through a global client they would wait on the one the transaction holds.
+    const uAdd = await mkUser("uadd");
+    r = await putPref(uAdd, { teamIds: [TEAM_C], leagueIds: [LEAGUE] });
+    eq("adding a valid team and competition succeeds (lookups on the transaction client)", [r.status, ids(r.json.preferences.teams), ids(r.json.preferences.leagues)], [200, [TEAM_C], [LEAGUE]]);
+    r = await putPref(uAdd, { teamIds: [TEAM_C, TEAM_A], leagueIds: [LEAGUE, 140], expected: { teamIds: [TEAM_C], leagueIds: [LEAGUE] } });
+    eq("adding more with expected succeeds", [r.status, ids(r.json.preferences.teams), ids(r.json.preferences.leagues)], [200, [TEAM_A, TEAM_C], [39, 140]]);
+
     console.log("preferences: explicit empty lists clear only their own list");
     r = await putPref(u1, { teamIds: [] });
     eq("teamIds [] clears teams, keeps the rest", [ids(r.json.preferences.teams), ids(r.json.preferences.leagues), r.json.preferences.preferredMarkets], [[], [LEAGUE], ["OVER_UNDER"]]);
@@ -215,6 +223,7 @@ async function main() {
     eq("tab B (stale) removes a team: 409 STALE_PREFERENCES", [r.status, r.json.code, r.json.stale], [409, "STALE_PREFERENCES", ["teamIds"]]);
     eq("409 carries the current state", ids(r.json.preferences.teams), [TEAM_A, TEAM_B, TEAM_C]);
     check("409 is private, no-store", isPrivate(r.headers));
+    eq("409 preferences equal the stored state exactly", r.json.preferences, await getPref(u7));
     eq("nothing was written by the stale save", ids((await getPref(u7)).teams), [TEAM_A, TEAM_B, TEAM_C]);
     r = await putPref(u7, { preferredMarkets: ["OVER_UNDER"], expected: { teamIds: loaded.teamIds, preferredMarkets: loaded.preferredMarkets } });
     eq("stale expected for a list that is NOT being written is ignored", [r.status, ids(r.json.preferences.teams)], [200, [TEAM_A, TEAM_B, TEAM_C]]);

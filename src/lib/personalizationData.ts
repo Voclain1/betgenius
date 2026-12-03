@@ -48,6 +48,17 @@ import {
 // Preferences
 // ---------------------------------------------------------------------------
 
+/**
+ * The client or an interactive-transaction client. Derived from the exported
+ * `prisma` rather than Prisma.TransactionClient because that client is built
+ * with $extends, and an extended client's `tx` is not the base type.
+ *
+ * Anything called from inside `prisma.$transaction(async (tx) => …)` must be
+ * handed `tx`. A read through the global client opens a SECOND connection, and
+ * with connection_limit=1 it waits forever for the one the transaction holds.
+ */
+type Db = typeof prisma | Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
 export type Favourite = { id: number; name: string };
 
 /** One entry per provider id: a legacy "0123" row and a "123" row are the same favourite. */
@@ -112,11 +123,11 @@ type TeamRow = { id: number; name: string; n: number };
  * neither is not a team this site covers and is refused — a client cannot
  * follow an arbitrary number or choose the label stored for it.
  */
-export async function resolveTeams(ids: readonly number[]): Promise<Map<number, string>> {
+export async function resolveTeams(ids: readonly number[], db: Db = prisma): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!ids.length) return out;
   const list = [...ids];
-  const rows = await prisma.$queryRaw<TeamRow[]>`
+  const rows = await db.$queryRaw<TeamRow[]>`
     SELECT id, (array_agg(name ORDER BY kickoff DESC NULLS LAST))[1] AS name, count(*)::int AS n FROM (
       SELECT "homeTeamApiId" AS id, "homeTeam" AS name, kickoff FROM "Prediction"
         WHERE status = 'PUBLISHED' AND "homeTeamApiId" = ANY(${list}) AND "homeTeam" IS NOT NULL
@@ -127,14 +138,14 @@ export async function resolveTeams(ids: readonly number[]): Promise<Map<number, 
   for (const r of rows) out.set(Number(r.id), r.name);
   const missing = list.filter((id) => !out.has(id));
   if (missing.length) {
-    const cached = await prisma.teamEnrichmentCache.findMany({ where: { teamApiId: { in: missing }, teamName: { not: null } }, select: { teamApiId: true, teamName: true } });
+    const cached = await db.teamEnrichmentCache.findMany({ where: { teamApiId: { in: missing }, teamName: { not: null } }, select: { teamApiId: true, teamName: true } });
     for (const c of cached) if (c.teamName) out.set(c.teamApiId, c.teamName);
   }
   return out;
 }
 
 /** League ids: the catalogue, or any competition a published prediction carries. */
-export async function resolveLeagues(ids: readonly number[]): Promise<Map<number, string>> {
+export async function resolveLeagues(ids: readonly number[], db: Db = prisma): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   const unknown: number[] = [];
   for (const id of ids) {
@@ -143,7 +154,7 @@ export async function resolveLeagues(ids: readonly number[]): Promise<Map<number
     else unknown.push(id);
   }
   if (unknown.length) {
-    const rows = await prisma.prediction.findMany({
+    const rows = await db.prediction.findMany({
       where: { status: "PUBLISHED", leagueApiId: { in: unknown }, leagueName: { not: null } },
       distinct: ["leagueApiId"],
       select: { leagueApiId: true, leagueName: true },
@@ -225,12 +236,14 @@ export async function updatePreferences(userId: string, input: PreferencesUpdate
     if (teamIds && expected.teamIds && !sameMembers(rows.TEAM.keys(), uniqueIds(expected.teamIds))) stale.push("teamIds");
     if (leagueIds && expected.leagueIds && !sameMembers(rows.LEAGUE.keys(), uniqueIds(expected.leagueIds))) stale.push("leagueIds");
     if (markets && expected.preferredMarkets && !sameMembers(pref.preferredMarkets.filter(isPreferenceMarket), expected.preferredMarkets)) stale.push("preferredMarkets");
-    if (stale.length) throw new PreferenceConflict(stale, await readPersonalizationFresh(userId));
+    if (stale.length) throw new PreferenceConflict(stale, await readPersonalizationFresh(userId, tx));
 
     // Look up only what is being added.
     const addTeams = teamIds ? teamIds.filter((id) => !rows.TEAM.has(id)) : [];
     const addLeagues = leagueIds ? leagueIds.filter((id) => !rows.LEAGUE.has(id)) : [];
-    const [teamNames, leagueNames] = await Promise.all([resolveTeams(addTeams), resolveLeagues(addLeagues)]);
+    // One connection: the lookups run on `tx`, one after the other.
+    const teamNames = await resolveTeams(addTeams, tx);
+    const leagueNames = await resolveLeagues(addLeagues, tx);
     if (addTeams.some((id) => !teamNames.has(id))) throw new PreferenceError("One or more teams are not recognised");
     if (addLeagues.some((id) => !leagueNames.has(id))) throw new PreferenceError("One or more competitions are not recognised");
 
@@ -270,10 +283,10 @@ export async function updatePreferences(userId: string, input: PreferencesUpdate
 }
 
 /** Uncached read for the response to a mutation. */
-async function readPersonalizationFresh(userId: string): Promise<PersonalizationState> {
+async function readPersonalizationFresh(userId: string, db: Db = prisma): Promise<PersonalizationState> {
   const [pref, follows] = await Promise.all([
-    prisma.userPreference.findUnique({ where: { userId } }),
-    prisma.userFollow.findMany({ where: { userId, targetType: { in: ["TEAM", "LEAGUE"] } }, select: { targetType: true, targetKey: true, label: true }, orderBy: { createdAt: "asc" } }),
+    db.userPreference.findUnique({ where: { userId } }),
+    db.userFollow.findMany({ where: { userId, targetType: { in: ["TEAM", "LEAGUE"] } }, select: { targetType: true, targetKey: true, label: true }, orderBy: { createdAt: "asc" } }),
   ]);
   const fav = (type: string) =>
     uniqueFavourites(
