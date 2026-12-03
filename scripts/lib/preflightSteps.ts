@@ -135,6 +135,7 @@ export const INTEGRATION_STEPS = [
   "tsx scripts/check-vip-premium-gate.ts",
   "tsx scripts/check-betofday-targeting.ts",
   "tsx scripts/check-personalization-db.ts",
+  "tsx scripts/check-r1-preferences-follows.ts",
   "tsx scripts/check-match-centre-db.ts",
   "tsx scripts/check-prediction-experience-db.ts",
   "tsx scripts/check-discovery-search-db.ts",

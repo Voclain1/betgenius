@@ -41,6 +41,7 @@ import {
   ONBOARDING_WINDOW_MS,
   type Interests,
 } from "../src/lib/personalization";
+import * as R1 from "../src/lib/personalization";
 import { MARKET_TYPES } from "../src/lib/markets";
 import { decideAccountAccess } from "../src/lib/accountApi";
 import { rateLimit, resetRateLimits } from "../src/lib/rateLimit";
@@ -288,7 +289,10 @@ console.log("account API access:");
     check(`${f}: force-dynamic (never statically cached)`, /export const dynamic = "force-dynamic"/.test(code));
   }
   check("account responses are private, no-store", /"cache-control": "private, no-store"/.test(src("src/lib/accountApi.ts")));
-  check("/api/follows is rate limited and capped", /rateLimit\(`follows:/.test(src("src/app/api/follows/route.ts")) && /MAX_FOLLOWS/.test(src("src/app/api/follows/route.ts")));
+  // Rate limit: both mutations pass the shared gate under the same `follows:<userId>` budget the route always used
+  // (behaviour is exercised in check-r1-preferences-follows.ts: 429 after 60, private). Cap: enforced where follows are written.
+  const followsRoute = src("src/app/api/follows/route.ts");
+  check("/api/follows is rate limited and capped", (followsRoute.match(/requireAccount\(req, \{ write: true, scope: "follows" \}\)/g) ?? []).length === 2 && /MAX_FOLLOWS/.test(src("src/lib/follows.ts")) && /MAX_FOLLOWS = 300/.test(src("src/lib/personalization.ts")));
 }
 
 console.log("rate limiter:");
@@ -354,6 +358,27 @@ console.log("design rules (CLAUDE.md):");
     check(`${f}: no coloured accent stripes`, !/border-[lr]-(2|4|8|\[)|border-[lr]-(brand|emerald|red|amber|yellow|blue|purple|orange)/.test(text));
     check(`${f}: no tinted status pills`, !/bg-(brand|emerald|red|amber|yellow|blue|purple|orange)-?\d*\/\d+[^"]*rounded-full|rounded-full[^"]*bg-(brand|emerald|red|amber|yellow|blue|purple|orange)-?\d*\/\d+/.test(text));
   }
+}
+
+
+console.log("R1: preferences update contract and follow keys:");
+{
+  const P = R1.PreferencesUpdate;
+  check("expected is optional and strict", P.safeParse({}).success && P.safeParse({ expected: { teamIds: [1], leagueIds: [], preferredMarkets: ["BTTS"] } }).success && !P.safeParse({ expected: { other: [1] } }).success);
+  check("expected ids are provider ids (numbers or digit strings)", P.safeParse({ expected: { teamIds: ["12", 13] } }).success && !P.safeParse({ expected: { teamIds: ["x"] } }).success);
+  check("null is not an empty list", !P.safeParse({ teamIds: null }).success && !P.safeParse({ preferredMarkets: null }).success);
+  check("an empty list is accepted (it clears)", P.safeParse({ teamIds: [], leagueIds: [], preferredMarkets: [] }).success);
+  const empty = (v: unknown) => R1.isEmptyPreferencesUpdate(P.parse(v));
+  eq("no fields / expected only = nothing to write", [empty({}), empty({ expected: { teamIds: [1] } })], [true, true]);
+  eq("any field, even an empty list, is a write", [empty({ teamIds: [] }), empty({ preferredMarkets: [] }), empty({ onboarding: "skip" }), empty({ timezone: "Africa/Lagos" })], [false, false, false, false]);
+  eq("canonicalProviderKey: leading zeros and plain ids", [R1.canonicalProviderKey("0123"), R1.canonicalProviderKey("42"), R1.canonicalProviderKey("10000000")], ["123", "42", "10000000"]);
+  eq("canonicalProviderKey: refuses non-ids", ["", "0", "-1", "1.5", "1e3", " 7", "abc", "10000001", "123456789012345678"].map(R1.canonicalProviderKey), Array(9).fill(null));
+  eq("providerIdOfKey reads legacy spellings but not junk", [R1.providerIdOfKey("0042"), R1.providerIdOfKey("legacy"), R1.providerIdOfKey("99999999999999999999")], [42, null, null]);
+  eq("sameMembers ignores order and repeats", [R1.sameMembers([1, 2, 2], [2, 1]), R1.sameMembers([1], [1, 2]), R1.sameMembers([], []), R1.sameMembers(["a"], ["b"])], [true, false, true, false]);
+  check("follow input shape unchanged (4 types, key ≤100, label ≤120)", R1.FollowInput.safeParse({ targetType: "TEAM", targetKey: "1", label: "x" }).success && !R1.FollowInput.safeParse({ targetType: "VENUE", targetKey: "1" }).success && !R1.FollowInput.safeParse({ targetType: "TEAM", targetKey: "9".repeat(101) }).success);
+  check("unfollow accepts any non-empty key of a known type (legacy removal)", R1.UnfollowInput.safeParse({ targetType: "TEAM", targetKey: "legacy-key" }).success && R1.UnfollowInput.safeParse({ targetType: "CATEGORY", targetKey: "RENAMED" }).success && !R1.UnfollowInput.safeParse({ targetType: "TEAM" }).success);
+  const routeSrc = readFileSync(join("src", "app", "api", "follows", "route.ts"), "utf8");
+  check("follows route has no bare NextResponse (every response is private)", !/NextResponse/.test(routeSrc) && /requireAccount/.test(routeSrc));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

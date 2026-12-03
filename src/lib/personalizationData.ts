@@ -22,11 +22,13 @@ import {
   DEFAULT_TIMEZONE,
   LIMITS,
   buildUpcoming,
-  diffIds,
   hasInterests,
   isCatalogueLeague,
+  isEmptyPreferencesUpdate,
   isPreferenceMarket,
+  providerIdOfKey,
   rankPersonalized,
+  sameMembers,
   SAVED_FILTERS,
   matchesSavedFilter,
   orderSaved,
@@ -47,6 +49,12 @@ import {
 // ---------------------------------------------------------------------------
 
 export type Favourite = { id: number; name: string };
+
+/** One entry per provider id: a legacy "0123" row and a "123" row are the same favourite. */
+function uniqueFavourites(list: Favourite[]): Favourite[] {
+  const seen = new Set<number>();
+  return list.filter((f) => !seen.has(f.id) && !!seen.add(f.id));
+}
 
 export type PersonalizationState = {
   hasPreferenceRow: boolean;
@@ -83,8 +91,8 @@ export const getPersonalization = cache(async (userId: string): Promise<Personal
     preferredMarkets: (pref?.preferredMarkets ?? []).filter(isPreferenceMarket),
     onboardingCompletedAt: pref?.onboardingCompletedAt ?? null,
     onboardingSkippedAt: pref?.onboardingSkippedAt ?? null,
-    teams: follows.filter((f) => f.targetType === "TEAM").map((f) => toFav(f, () => null)).filter((f): f is Favourite => !!f),
-    leagues: follows.filter((f) => f.targetType === "LEAGUE").map((f) => toFav(f, leagueNameFromCatalogue)).filter((f): f is Favourite => !!f),
+    teams: uniqueFavourites(follows.filter((f) => f.targetType === "TEAM").map((f) => toFav(f, () => null)).filter((f): f is Favourite => !!f)),
+    leagues: uniqueFavourites(follows.filter((f) => f.targetType === "LEAGUE").map((f) => toFav(f, leagueNameFromCatalogue)).filter((f): f is Favourite => !!f)),
   };
 });
 
@@ -152,35 +160,89 @@ export class PreferenceError extends Error {
 }
 
 /**
- * Apply a validated update. Omitted fields are left alone; a provided list
- * REPLACES the current set (the client sends the whole selection), applied as
- * a diff so untouched follows keep their createdAt and notification history.
- * One transaction: a half-applied save cannot leave teams changed and markets
- * not.
+ * The stored selection no longer matches what the client says it edited from
+ * (another tab or device saved first). Nothing was written. `stale` names the
+ * lists that differ; `current` is the state to show the user.
+ */
+export class PreferenceConflict extends PreferenceError {
+  constructor(readonly stale: ("teamIds" | "leagueIds" | "preferredMarkets")[], readonly current: PersonalizationState) {
+    super("Your preferences changed in another tab or device. Review the latest selection and save again.", 409);
+  }
+}
+
+type FollowRow = { id: string; targetKey: string };
+
+/** Stored rows grouped by the provider id they stand for; rows whose key is not an id are ignored. */
+function rowsByProviderId(rows: FollowRow[]): Map<number, FollowRow[]> {
+  const out = new Map<number, FollowRow[]>();
+  for (const r of rows) {
+    const id = providerIdOfKey(r.targetKey);
+    if (id !== null) out.set(id, [...(out.get(id) ?? []), r]);
+  }
+  return out;
+}
+
+/**
+ * Apply a validated update.
+ *
+ *  - OMITTED fields are never touched. A list that is present REPLACES the
+ *    stored selection, and an explicit empty list clears it.
+ *  - An update with nothing to write is a no-op and creates no row: a
+ *    UserPreference row means "has been offered or has done setup" to the
+ *    dashboard, so an empty PUT must not manufacture one.
+ *  - Applied as a diff so untouched follows keep their createdAt and
+ *    notification history.
+ *  - Only ids being ADDED are looked up. A follow the user already has is kept
+ *    even if it can no longer be resolved (a legacy or since-withdrawn team),
+ *    so one stale entry can never make every later save fail.
+ *  - Rows are matched by the provider id they stand for, not by exact key, so
+ *    a legacy "0123" row is the same follow as 123: it is neither duplicated
+ *    on add nor impossible to remove.
+ *  - One transaction, serialised per user by a row lock on UserPreference, so
+ *    the stale-edit check and the write cannot interleave with another save.
  */
 export async function updatePreferences(userId: string, input: PreferencesUpdateInput): Promise<PersonalizationState> {
+  if (isEmptyPreferencesUpdate(input)) return readPersonalizationFresh(userId);
+
   const teamIds = input.teamIds ? uniqueIds(input.teamIds) : null;
   const leagueIds = input.leagueIds ? uniqueIds(input.leagueIds) : null;
+  const markets = input.preferredMarkets ? Array.from(new Set(input.preferredMarkets)) : null;
+  const expected = input.expected ?? {};
 
-  const [teamNames, leagueNames] = await Promise.all([
-    teamIds ? resolveTeams(teamIds) : Promise.resolve(new Map<number, string>()),
-    leagueIds ? resolveLeagues(leagueIds) : Promise.resolve(new Map<number, string>()),
-  ]);
-  if (teamIds?.some((id) => !teamNames.has(id))) throw new PreferenceError("One or more teams are not recognised");
-  if (leagueIds?.some((id) => !leagueNames.has(id))) throw new PreferenceError("One or more competitions are not recognised");
-
-  const now = new Date();
   await prisma.$transaction(async (tx) => {
+    // The upsert creates the row if needed; the lock then holds every other
+    // save for this user until this transaction ends. (An update with no
+    // fields would not lock by itself, hence the explicit SELECT.)
+    await tx.userPreference.upsert({ where: { userId }, update: {}, create: { userId } });
+    await tx.$queryRaw`SELECT 1 FROM "UserPreference" WHERE "userId" = ${userId} FOR UPDATE`;
+
+    const pref = await tx.userPreference.findUniqueOrThrow({ where: { userId } });
+    const follows = await tx.userFollow.findMany({ where: { userId, targetType: { in: ["TEAM", "LEAGUE"] } }, select: { id: true, targetType: true, targetKey: true } });
+    const rows = { TEAM: rowsByProviderId(follows.filter((f) => f.targetType === "TEAM")), LEAGUE: rowsByProviderId(follows.filter((f) => f.targetType === "LEAGUE")) };
+
+    // Stale-edit guard, before anything is resolved or written.
+    const stale: ("teamIds" | "leagueIds" | "preferredMarkets")[] = [];
+    if (teamIds && expected.teamIds && !sameMembers(rows.TEAM.keys(), uniqueIds(expected.teamIds))) stale.push("teamIds");
+    if (leagueIds && expected.leagueIds && !sameMembers(rows.LEAGUE.keys(), uniqueIds(expected.leagueIds))) stale.push("leagueIds");
+    if (markets && expected.preferredMarkets && !sameMembers(pref.preferredMarkets.filter(isPreferenceMarket), expected.preferredMarkets)) stale.push("preferredMarkets");
+    if (stale.length) throw new PreferenceConflict(stale, await readPersonalizationFresh(userId));
+
+    // Look up only what is being added.
+    const addTeams = teamIds ? teamIds.filter((id) => !rows.TEAM.has(id)) : [];
+    const addLeagues = leagueIds ? leagueIds.filter((id) => !rows.LEAGUE.has(id)) : [];
+    const [teamNames, leagueNames] = await Promise.all([resolveTeams(addTeams), resolveLeagues(addLeagues)]);
+    if (addTeams.some((id) => !teamNames.has(id))) throw new PreferenceError("One or more teams are not recognised");
+    if (addLeagues.some((id) => !leagueNames.has(id))) throw new PreferenceError("One or more competitions are not recognised");
+
+    const now = new Date();
     const data: Prisma.UserPreferenceUncheckedUpdateInput = {};
     if (input.timezone) data.timezone = input.timezone;
-    if (input.preferredMarkets) data.preferredMarkets = Array.from(new Set(input.preferredMarkets));
-    if (input.onboarding === "complete") data.onboardingCompletedAt = now;
-    if (input.onboarding === "skip") data.onboardingSkippedAt = now;
-    await tx.userPreference.upsert({
-      where: { userId },
-      update: data,
-      create: { ...(data as Omit<Prisma.UserPreferenceUncheckedCreateInput, "userId">), userId },
-    });
+    if (markets) data.preferredMarkets = markets;
+    // First completion / first skip wins: repeating the call is a no-op, and a
+    // skip after completion must not make a finished setup look dismissed.
+    if (input.onboarding === "complete" && !pref.onboardingCompletedAt) data.onboardingCompletedAt = now;
+    if (input.onboarding === "skip" && !pref.onboardingCompletedAt && !pref.onboardingSkippedAt) data.onboardingSkippedAt = now;
+    if (Object.keys(data).length) await tx.userPreference.update({ where: { userId }, data });
     // Keep notification quiet hours on the same clock, but never create a
     // NotificationPreference row here — whether one exists changes alert
     // defaults, which is not this screen's decision.
@@ -191,12 +253,11 @@ export async function updatePreferences(userId: string, input: PreferencesUpdate
       ["LEAGUE", leagueIds, leagueNames],
     ] as const) {
       if (!ids) continue;
-      const current = await tx.userFollow.findMany({ where: { userId, targetType: type }, select: { targetKey: true } });
-      const { add, remove } = diffIds(
-        current.map((c) => Number(c.targetKey)).filter((n) => Number.isInteger(n)),
-        ids,
-      );
-      if (remove.length) await tx.userFollow.deleteMany({ where: { userId, targetType: type, targetKey: { in: remove.map(String) } } });
+      const stored = rows[type];
+      const keep = new Set(ids);
+      const removeRowIds = [...stored].filter(([id]) => !keep.has(id)).flatMap(([, r]) => r.map((x) => x.id));
+      if (removeRowIds.length) await tx.userFollow.deleteMany({ where: { userId, id: { in: removeRowIds } } });
+      const add = ids.filter((id) => !stored.has(id));
       if (add.length) {
         await tx.userFollow.createMany({
           data: add.map((id) => ({ userId, targetType: type, targetKey: String(id), label: names.get(id) ?? null })),
@@ -215,10 +276,12 @@ async function readPersonalizationFresh(userId: string): Promise<Personalization
     prisma.userFollow.findMany({ where: { userId, targetType: { in: ["TEAM", "LEAGUE"] } }, select: { targetType: true, targetKey: true, label: true }, orderBy: { createdAt: "asc" } }),
   ]);
   const fav = (type: string) =>
-    follows
-      .filter((f) => f.targetType === type)
-      .map((f) => ({ id: Number(f.targetKey), name: f.label || (type === "LEAGUE" ? leagueNameFromCatalogue(Number(f.targetKey)) : null) || `#${f.targetKey}` }))
-      .filter((f) => Number.isInteger(f.id) && f.id > 0);
+    uniqueFavourites(
+      follows
+        .filter((f) => f.targetType === type)
+        .map((f) => ({ id: Number(f.targetKey), name: f.label || (type === "LEAGUE" ? leagueNameFromCatalogue(Number(f.targetKey)) : null) || `#${f.targetKey}` }))
+        .filter((f) => Number.isInteger(f.id) && f.id > 0),
+    );
   return {
     hasPreferenceRow: !!pref,
     timezone: safeTimeZone(pref?.timezone),
