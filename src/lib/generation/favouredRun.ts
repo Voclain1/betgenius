@@ -62,7 +62,7 @@ export async function runFavouredResultPass(opts: { authorId: string; now?: Date
           kickoff: t.kickoff.toISOString(), round: t.round,
           categories: ["FEATURED"], intent: FAVOURED_RESULT_INTENT, authorId: opts.authorId,
           homeTeamApiId: t.homeTeamApiId, awayTeamApiId: t.awayTeamApiId, fixtureApiId: t.fixtureApiId,
-          allowedMarkets: allowed,
+          allowedMarkets: allowed, cacheOnlyEvidence: true,
         }));
         for (const p of predictions) {
           const settled = await settleFavouredDraft(p.id, opts.authorId, allowed, new Date());

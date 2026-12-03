@@ -78,7 +78,7 @@ setDynamicFavoured([]);
   ok(/FAVOURED_LOCK_KEY = "favoured-pass-run"/.test(pass), "its own lease: never makes another lane stand down");
   ok(/backOffFavouredFixture/.test(pass), "a failed call backs off and retries, not rejected");
   const gen = readFileSync("src/lib/ai/generate.ts", "utf8");
-  ok(/input\.intent === FAVOURED_RESULT_INTENT \|\| input\.cacheOnlyEvidence/.test(gen), "evidence and odds read from cache only");
+  ok(/allowedMarkets: allowed, cacheOnlyEvidence: true,/.test(pass) && /cacheOnly: input\.intent === EARLY_FREE_GENERATION_INTENT \|\| input\.cacheOnlyEvidence === true/.test(gen), "evidence and odds read from cache only");
   ok(/riskCalibration: favoured \? false/.test(gen), "no lower-risk calibration steering it to a double chance");
   ok(/!earlyFree && !favoured && modelDrafts\.length > 0 && payable\.length === 0/.test(gen), "never rejected on price: held for review instead");
   ok(/favoured \? modelDrafts\.slice\(0, 1\)/.test(gen), "one pick per fixture");

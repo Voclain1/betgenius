@@ -232,14 +232,14 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
     // Early analysis NEVER refreshes missing team/standings/H2H caches, nor
     // does a cache-only combo pass. The ordinary and paid pipelines retain their
     // existing cache-filling behavior.
-    cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT || input.intent === FAVOURED_RESULT_INTENT || input.cacheOnlyEvidence === true,
+    cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT || input.cacheOnlyEvidence === true,
   });
 
   // No model can support match statistics or confidence when there is zero
   // sporting evidence. Deferring BEFORE the model call prevents fabricated
   // recent scores from becoming reviewable tips and saves model tokens.
   // The generation ledger retains the fixture for a later evidence retry.
-  const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT || input.intent === FAVOURED_RESULT_INTENT || input.cacheOnlyEvidence === true;
+  const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT || input.cacheOnlyEvidence === true;
   if (!hasSubstantiveFootballEvidence(digest)) {
     throw new FootballEvidenceUnavailableError(unavailableEvidenceReason({
       homeId: homeApiId, awayId: awayApiId, cacheOnly,
@@ -529,7 +529,9 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // invited "a separately justified unpriced pick"), and every one was being
   // persisted: Leipzig v Lens reached FEATURED twice from one job. Extra drafts
   // stay in the job record; they are never a second public pick.
-  const persistedDrafts = favoured ? modelDrafts.slice(0, 1) : (earlyFree ? modelDrafts : drafts).slice(0, marketBreadth === "single" ? 1 : undefined);
+  // The favoured pass keeps exactly its one best allowed draft (ranked above).
+  const persistedDrafts = favoured ? modelDrafts.slice(0, 1)
+    : (earlyFree ? modelDrafts : drafts).slice(0, marketBreadth === "single" ? 1 : undefined);
   // From here a rejection throws away a job that was paid for and already
   // recorded; it is marked REJECTED so the panel shows that spend apart from
   // the jobs that produced picks.
