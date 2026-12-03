@@ -26,6 +26,9 @@ import { assembleGeneratedSameGameDouble } from "@/lib/sameGameDoubleAssembly";
 import { scanDraftForCertainty, type CertaintyViolation } from "@/lib/certaintyLanguage";
 import { scanDraftForInternalTerminology, type InternalTerminologyViolation } from "@/lib/houseVoice";
 import { normalizeLeagueName } from "@/lib/leagues";
+import { FAVOURED_RESULT_INTENT, isFavouredMarket } from "@/lib/favouredResultPass";
+import type { DirectedMarket } from "@/lib/directedMarkets";
+import { findSelection, toBookmakerSelection } from "@/lib/odds";
 import { VIP_ROUTE_PROVENANCE, BANKER_INTENT_PROVENANCE, STANDARD_CURATED_PROVENANCE } from "@/lib/geniusCuration";
 import { GOALS_INTENT, GOALS_GENERATED_PROVENANCE, GOALS_PERSISTED_CATEGORIES, pickGoalsDraft, type GoalsDraftRejection } from "@/lib/goalsGeneration";
 
@@ -62,6 +65,12 @@ export type GenerateFixtureInput = {
   quotaExperiment?: string;
   /** Dedicated early FREE row cannot auto-publish if generation-time price checks flagged it. */
   earlyPriceUnsafe?: boolean;
+  /**
+   * Favoured-result pass (src/lib/favouredResultPass.ts): the only markets the
+   * pick may be. Enforced after the model answers; asked once more, then the
+   * call fails without writing a row (the pass retries later).
+   */
+  allowedMarkets?: DirectedMarket[];
   fixtureId?: string;
   /**
    * Provider fixture id. Supplied by the scheduled worker, which already has it
@@ -223,14 +232,14 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
     // Early analysis NEVER refreshes missing team/standings/H2H caches, nor
     // does a cache-only combo pass. The ordinary and paid pipelines retain their
     // existing cache-filling behavior.
-    cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT || input.cacheOnlyEvidence === true,
+    cacheOnly: input.intent === EARLY_FREE_GENERATION_INTENT || input.intent === FAVOURED_RESULT_INTENT || input.cacheOnlyEvidence === true,
   });
 
   // No model can support match statistics or confidence when there is zero
   // sporting evidence. Deferring BEFORE the model call prevents fabricated
   // recent scores from becoming reviewable tips and saves model tokens.
   // The generation ledger retains the fixture for a later evidence retry.
-  const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT || input.cacheOnlyEvidence === true;
+  const cacheOnly = input.intent === EARLY_FREE_GENERATION_INTENT || input.intent === FAVOURED_RESULT_INTENT || input.cacheOnlyEvidence === true;
   if (!hasSubstantiveFootballEvidence(digest)) {
     throw new FootballEvidenceUnavailableError(unavailableEvidenceReason({
       homeId: homeApiId, awayId: awayApiId, cacheOnly,
@@ -259,6 +268,10 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // the prompt and enforced again below by pickGoalsDraft.
   const goalsOnly = input.intent === GOALS_INTENT;
   const earlyFree = input.intent === EARLY_FREE_GENERATION_INTENT;
+  // Favoured-result pass: one of input.allowedMarkets, never rejected on price
+  // (held for review instead), no long-shot retry, no combo assembly.
+  const favoured = input.intent === FAVOURED_RESULT_INTENT && !!input.allowedMarkets?.length;
+  const allowed = input.allowedMarkets ?? [];
   const provenance = goalsOnly
     ? GOALS_GENERATED_PROVENANCE
     : riskRoute.calibration === "legacy"
@@ -269,7 +282,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // A regular-combo or legacy doubles job asks for several markets so a
   // same-game double can be assembled from independently-reasoned rows.
   // The dedicated VIP/PREMIUM pass also uses multi breadth for its odds gate.
-  const marketBreadth = goalsOnly ? "single" : marketBreadthForCategories(input.categories, input.intent);
+  const marketBreadth = goalsOnly ? "single" : favoured ? "multi" : marketBreadthForCategories(input.categories, input.intent);
   // Quote checks run on ordinary AND dedicated Goals generation. The European
   // Handicap lane has its own sourced-line/value gate and VIP/PREMIUM has its
   // own stricter fair-odds and independent confirmation gate.
@@ -293,11 +306,25 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   const selectionMode = marketSelectionMode();
   const selectionApplies = selectionMode !== "off" && !goalsOnly && !input.handicapLine && marketBreadth === "single"
     && riskRoute.calibration !== "legacy" && !["VIP_PREMIUM", "EUROPEAN_CLUB", "MARKET_CONFIRMED", REGULAR_COMBO_INTENT].includes(String(input.intent ?? ""));
-  const callModel = (block: string, breadth: typeof marketBreadth = marketBreadth) =>
+  const optionLabel = (m: DirectedMarket) => deriveMarketAndPick(m.marketType as MarketType, m.selection as Selection, homeTeamName, awayTeamName, { market: "Other", pick: "" });
+  const optionPrice = (m: DirectedMarket) => {
+    const mapped = toBookmakerSelection(m.marketType, m.selection);
+    const median = mapped && odds ? findSelection(odds, mapped.market, mapped.value)?.median : null;
+    return typeof median === "number" ? ` (bookmaker median ${median.toFixed(2)})` : "";
+  };
+  const favouredOrder = (extra = "") => favoured
+    ? { directive: { instruction: [
+        `THE PICK MUST BE ONE OF THESE MARKETS, AND NOTHING ELSE (no double chance, no over/under on match goals, no both-teams-to-score): ${allowed.map((m) => `${optionLabel(m).market}: ${optionLabel(m).pick} (marketType "${m.marketType}", selection ${JSON.stringify(m.selection)})${optionPrice(m)}`).join("; ")}.`,
+        "Return two or three of them, the one the evidence supports best first, each argued on its own. Prefer a market with a real price that pays; a near-formality is a weaker pick than a well-supported result.",
+        extra,
+      ].filter(Boolean).join("\n") } }
+    : {};
+  const callModel = (block: string, breadth: typeof marketBreadth = marketBreadth, extra = "") =>
     generatePredictionForFixture({
       digest,
       tiers: riskRoute.promptTiers,
-      riskCalibration: riskRoute.calibration !== "legacy",
+      riskCalibration: favoured ? false : riskRoute.calibration !== "legacy",
+      ...favouredOrder(extra),
       marketBreadth: breadth,
       handicapLine: input.handicapLine,
       shortPriceBlock: block + (pricedEarlyMarkets.length ?
@@ -313,8 +340,8 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // The real priced menu and the "choose a market that pays" rule. The early
   // lane already lists its priced markets (pricedEarlyMarkets) and the Goals
   // pass is fixed to one market, so neither gets a second list.
-  const priceMenu = !goalsOnly && pricedEarlyMarkets.length === 0 ? betterMarketBlock(priceOdds, input.home, input.away) : "";
-  const shortBlock = shortPriceBlock(shortPriceSides(priceOdds, input.home, input.away));
+  const priceMenu = !goalsOnly && !favoured && pricedEarlyMarkets.length === 0 ? betterMarketBlock(priceOdds, input.home, input.away) : "";
+  const shortBlock = favoured ? "" : shortPriceBlock(shortPriceSides(priceOdds, input.home, input.away));
   const firstBlock = shortBlock + priceMenu;
   // A call that was paid for and then rejected inside generatePredictionForFixture
   // carries its usage on the error; it is recorded as a REJECTED job so the
@@ -360,7 +387,31 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // The early lane retries too: it used to save a too-short or unpriced pick for
   // review without ever looking for a better market, and reviewers then
   // published them (a team Under 2.5 at ~1.03, Double Chances at 1.03-1.05).
-  if (!goalsOnly && first.length > 0 && first.every((p) => unpayable(p) || offMarket(p))) {
+  if (favoured) {
+    // Only the allowed markets count. None returned: ask once more, naming them.
+    if (!first.some((p) => isFavouredMarket(allowed, p))) {
+      let again: Awaited<ReturnType<typeof callModel>>;
+      try {
+        again = await callModel(firstBlock, marketBreadth, `Your previous answer used a market that is not on the list. Return only markets from the list above.`);
+      } catch (err) {
+        await recordRejectedCall(err);
+        throw err;
+      }
+      const add = (x: number | null, y: number | null) => (x == null && y == null ? null : (x ?? 0) + (y ?? 0));
+      usage = { promptTokens: add(usage.promptTokens, again.usage.promptTokens), outputTokens: add(usage.outputTokens, again.usage.outputTokens), totalTokens: add(usage.totalTokens, again.usage.totalTokens) };
+      output = again.output; model = again.model;
+    }
+    const all = Array.isArray(output.predictions) ? output.predictions : [];
+    const inList = all.filter((p) => isFavouredMarket(allowed, p));
+    if (!inList.length) {
+      await recordRejectedCall({ usage, model, name: "FavouredMarketError", message: "no allowed market returned" });
+      throw new Error(`Favoured-result pass: the model returned no allowed market for ${input.home} v ${input.away}; retried on a later run`);
+    }
+    // Payable, on-market picks first, ranked by rankDrafts; the rest after, in the model's order.
+    const ok = (p: Draft) => !unpayable(p) && !offMarket(p);
+    output = { ...output, predictions: [...rankDrafts(priceOdds, inList.filter(ok)).map((r) => r.draft), ...inList.filter((p) => !ok(p))] };
+    if (!ok(output.predictions[0])) input.earlyPriceUnsafe = true;
+  } else if (!goalsOnly && first.length > 0 && first.every((p) => unpayable(p) || offMarket(p))) {
     const dc = first.filter(tooShortDc);
     const floor: AutoOddsFailure[] = first.filter((p) => !tooShortDc(p))
       .map((p) => autoPriceIssue(p))
@@ -478,7 +529,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // invited "a separately justified unpriced pick"), and every one was being
   // persisted: Leipzig v Lens reached FEATURED twice from one job. Extra drafts
   // stay in the job record; they are never a second public pick.
-  const persistedDrafts = (earlyFree ? modelDrafts : drafts).slice(0, marketBreadth === "single" ? 1 : undefined);
+  const persistedDrafts = favoured ? modelDrafts.slice(0, 1) : (earlyFree ? modelDrafts : drafts).slice(0, marketBreadth === "single" ? 1 : undefined);
   // From here a rejection throws away a job that was paid for and already
   // recorded; it is marked REJECTED so the panel shows that spend apart from
   // the jobs that produced picks.
@@ -486,10 +537,10 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
     await prisma.aIJob.update({ where: { id: job.id }, data: { status: "REJECTED" } }).catch(() => {});
     return err;
   };
-  if (!earlyFree && modelDrafts.length > 0 && payable.length === 0 && (goalsOnly || drafts.length === 0)) {
+  if (!earlyFree && !favoured && modelDrafts.length > 0 && payable.length === 0 && (goalsOnly || drafts.length === 0)) {
     throw await rejected(new AutoOddsFloorError(`${input.home} v ${input.away}`));
   }
-  if (!earlyFree && payable.length > 0 && drafts.length === 0) {
+  if (!earlyFree && !favoured && payable.length > 0 && drafts.length === 0) {
     throw await rejected(new MarketSanityError(`${input.home} v ${input.away}`, offMarket(payable[0])!));
   }
 
@@ -645,7 +696,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   // fixture already carries ordinary coverage, and a double is never a paid
   // pick. The European-club lane asks for several for the same reason and
   // keeps at most one. Regular-combo and doubles jobs assemble exactly as before.
-  const combo = marketBreadth === "multi" && input.intent !== "MARKET_CONFIRMED" && input.intent !== "VIP_PREMIUM" && input.intent !== "EUROPEAN_CLUB"
+  const combo = marketBreadth === "multi" && !favoured && input.intent !== "MARKET_CONFIRMED" && input.intent !== "VIP_PREMIUM" && input.intent !== "EUROPEAN_CLUB"
     ? await assembleGeneratedSameGameDouble(created.map((prediction) => prediction.id), input.comboCategories ?? input.categories)
     : null;
 
