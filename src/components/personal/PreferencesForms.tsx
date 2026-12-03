@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { trackEngagement } from "@/lib/engagement";
+import type { PersonalizationState } from "@/lib/personalizationData";
 import { CompetitionPicker, MarketPicker, TeamPicker, TimezonePicker, type Option } from "@/components/personal/PreferencePickers";
 
 export type PreferencesInitial = {
@@ -13,23 +14,79 @@ export type PreferencesInitial = {
   timezone: string;
 };
 
-type SaveBody = {
+type PreferenceLists = {
   teamIds?: number[];
   leagueIds?: number[];
   preferredMarkets?: string[];
+};
+
+type SaveBody = PreferenceLists & {
+  expected?: PreferenceLists;
   timezone?: string;
   onboarding?: "complete" | "skip";
 };
 
-async function putPreferences(body: SaveBody): Promise<{ ok: true } | { ok: false; error: string }> {
+type PreferenceResponse = {
+  preferences?: Pick<PersonalizationState, "teams" | "leagues" | "preferredMarkets" | "timezone">;
+  code?: string;
+  error?: string;
+};
+
+type SaveResult =
+  | { ok: true; preferences: PreferencesInitial }
+  | { ok: false; error: string; latest?: PreferencesInitial };
+
+async function writePreferences(method: "PUT" | "DELETE", body?: SaveBody): Promise<SaveResult> {
   try {
-    const r = await fetch("/api/preferences", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (r.ok) return { ok: true };
-    const j = await r.json().catch(() => ({}));
-    return { ok: false, error: typeof j.error === "string" ? j.error : "Could not save. Try again." };
+    const r = await fetch("/api/preferences", {
+      method,
+      ...(body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    });
+    const data: PreferenceResponse | null = await r.json().catch(() => null);
+    const state = data?.preferences;
+    const preferences = state && {
+      teams: state.teams,
+      leagues: state.leagues,
+      markets: state.preferredMarkets,
+      timezone: state.timezone,
+    };
+    if (r.ok && preferences) return { ok: true, preferences };
+    if (r.status === 409 && data?.code === "STALE_PREFERENCES" && preferences) {
+      return { ok: false, error: "Preferences changed in another tab or device. Review the latest choices before saving.", latest: preferences };
+    }
+    return { ok: false, error: data?.error ?? "Could not save preferences. Try again." };
   } catch {
     return { ok: false, error: "You appear to be offline. Try again." };
   }
+}
+
+function preferenceChanges(saved: PreferencesInitial, draft: PreferencesInitial): SaveBody {
+  const current = {
+    teamIds: draft.teams.map(({ id }) => id).sort((a, b) => a - b),
+    leagueIds: draft.leagues.map(({ id }) => id).sort((a, b) => a - b),
+    preferredMarkets: [...draft.markets].sort(),
+  };
+  const previous = {
+    teamIds: saved.teams.map(({ id }) => id).sort((a, b) => a - b),
+    leagueIds: saved.leagues.map(({ id }) => id).sort((a, b) => a - b),
+    preferredMarkets: [...saved.markets].sort(),
+  };
+  const teamChanged = current.teamIds.join() !== previous.teamIds.join();
+  const leagueChanged = current.leagueIds.join() !== previous.leagueIds.join();
+  const marketsChanged = current.preferredMarkets.join() !== previous.preferredMarkets.join();
+  return {
+    ...(teamChanged && { teamIds: current.teamIds }),
+    ...(leagueChanged && { leagueIds: current.leagueIds }),
+    ...(marketsChanged && { preferredMarkets: current.preferredMarkets }),
+    ...(draft.timezone !== saved.timezone && { timezone: draft.timezone }),
+    ...((teamChanged || leagueChanged || marketsChanged) && {
+      expected: {
+        ...(teamChanged && { teamIds: previous.teamIds }),
+        ...(leagueChanged && { leagueIds: previous.leagueIds }),
+        ...(marketsChanged && { preferredMarkets: previous.preferredMarkets }),
+      },
+    }),
+  };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -53,7 +110,7 @@ function Section({ id, title, description, children }: { id: string; title: stri
 
 /**
  * The full preferences screen. Edits are local until "Save changes", which
- * sends the whole selection in one request (one transaction server-side);
+ * sends changed fields in one request (one transaction server-side);
  * the server-rendered dashboard picks it up on refresh without a full reload.
  */
 export function PreferencesForm({ initial, competitions, popularTeams }: { initial: PreferencesInitial; competitions: Option[]; popularTeams: Option[] }) {
@@ -66,42 +123,47 @@ export function PreferencesForm({ initial, competitions, popularTeams }: { initi
   const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" | "error"; message?: string }>({ kind: "idle" });
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const key = (o: Option[]) => o.map((x) => x.id).sort((a, b) => a - b).join(",");
-  const dirty =
-    key(teams) !== key(saved.teams) ||
-    key(leagues) !== key(saved.leagues) ||
-    [...markets].sort().join() !== [...saved.markets].sort().join() ||
-    timezone !== saved.timezone;
+  const changes = preferenceChanges(saved, { teams, leagues, markets, timezone });
+  const dirty = Object.keys(changes).length > 0;
+  const saving = status.kind === "saving";
+
+  const setDraft = (preferences: PreferencesInitial) => {
+    setTeams(preferences.teams);
+    setLeagues(preferences.leagues);
+    setMarkets(preferences.markets);
+    setTimezone(preferences.timezone);
+  };
+
+  const adoptPreferences = (preferences: PreferencesInitial) => {
+    setSaved(preferences);
+    setDraft(preferences);
+  };
 
   const save = async () => {
-    if (status.kind === "saving") return;
+    if (saving || !dirty) return;
     setStatus({ kind: "saving" });
-    const res = await putPreferences({ teamIds: teams.map((t) => t.id), leagueIds: leagues.map((l) => l.id), preferredMarkets: markets, timezone });
-    if (!res.ok) return setStatus({ kind: "error", message: res.error });
+    const res = await writePreferences("PUT", changes);
+    if (!res.ok) {
+      if (res.latest) adoptPreferences(res.latest);
+      return setStatus({ kind: "error", message: res.error });
+    }
     const newTeams = added(saved.teams, teams);
     const newLeagues = added(saved.leagues, leagues);
     for (let i = 0; i < newTeams; i++) trackEngagement("favourite_team_add", { source: "preferences" });
     for (let i = 0; i < newLeagues; i++) trackEngagement("favourite_league_add", { source: "preferences" });
-    trackEngagement("preferences_update", { teams: teams.length, leagues: leagues.length, markets: markets.length, timezone_changed: timezone !== saved.timezone ? 1 : 0 });
-    setSaved({ teams, leagues, markets, timezone });
+    const latest = res.preferences;
+    trackEngagement("preferences_update", { teams: latest.teams.length, leagues: latest.leagues.length, markets: latest.markets.length, timezone_changed: latest.timezone !== saved.timezone ? 1 : 0 });
+    adoptPreferences(latest);
     setStatus({ kind: "saved" });
     router.refresh();
   };
 
   const reset = async () => {
+    if (saving) return;
     setStatus({ kind: "saving" });
-    try {
-      const r = await fetch("/api/preferences", { method: "DELETE" });
-      if (!r.ok) throw new Error();
-    } catch {
-      return setStatus({ kind: "error", message: "Could not reset. Try again." });
-    }
-    const cleared = { teams: [], leagues: [], markets: [], timezone: "Africa/Lagos" };
-    setTeams([]);
-    setLeagues([]);
-    setMarkets([]);
-    setTimezone(cleared.timezone);
-    setSaved(cleared);
+    const res = await writePreferences("DELETE");
+    if (!res.ok) return setStatus({ kind: "error", message: res.error });
+    adoptPreferences(res.preferences);
     setConfirmReset(false);
     setStatus({ kind: "saved", message: "Preferences reset" });
     trackEngagement("preferences_reset");
@@ -109,43 +171,42 @@ export function PreferencesForm({ initial, competitions, popularTeams }: { initi
   };
 
   const discard = () => {
-    setTeams(saved.teams);
-    setLeagues(saved.leagues);
-    setMarkets(saved.markets);
-    setTimezone(saved.timezone);
+    setDraft(saved);
     setStatus({ kind: "idle" });
   };
 
   return (
     <div className="space-y-6 pb-24">
-      <Section id="teams" title="Favourite teams" description="Their matches and predictions lead your dashboard. Following a team also enables its alerts if notifications are on.">
-        <TeamPicker popular={popularTeams} selected={teams} onChange={setTeams} />
-      </Section>
-      <Section id="competitions" title="Favourite competitions" description="Leagues and cups to prioritise. Search to find any competition we cover.">
-        <CompetitionPicker all={competitions} selected={leagues} onChange={setLeagues} />
-      </Section>
-      <Section id="markets" title="Preferred markets" description="Predictions in these markets rank higher. Leave empty to see every market equally.">
-        <MarketPicker selected={markets} onChange={setMarkets} />
-      </Section>
-      <Section id="timezone" title="Timezone" description="Kickoff times and your dashboard date use this zone.">
-        <TimezonePicker value={timezone} onChange={setTimezone} />
-      </Section>
-      <Section id="reset" title="Reset" description="Remove favourite teams and competitions and clear market and timezone choices. Saved predictions are kept.">
-        {confirmReset ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-gray-300">Reset all preferences?</span>
-            <button type="button" onClick={reset} className="btn border border-red-400 px-3 py-1.5 text-sm text-red-300 hover:bg-brand-card">Yes, reset</button>
-            <button type="button" onClick={() => setConfirmReset(false)} className="btn btn-ghost px-3 py-1.5 text-sm">Cancel</button>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setConfirmReset(true)} className="btn btn-ghost px-3 py-1.5 text-sm">Reset preferences</button>
-        )}
-      </Section>
+      <fieldset disabled={saving} className="min-w-0 space-y-6">
+        <Section id="teams" title="Favourite teams" description="Their matches and predictions lead your dashboard. Following a team also enables its alerts if notifications are on.">
+          <TeamPicker popular={popularTeams} selected={teams} onChange={setTeams} />
+        </Section>
+        <Section id="competitions" title="Favourite competitions" description="Leagues and cups to prioritise. Search to find any competition we cover.">
+          <CompetitionPicker all={competitions} selected={leagues} onChange={setLeagues} />
+        </Section>
+        <Section id="markets" title="Preferred markets" description="Predictions in these markets rank higher. Leave empty to see every market equally.">
+          <MarketPicker selected={markets} onChange={setMarkets} />
+        </Section>
+        <Section id="timezone" title="Timezone" description="Kickoff times and your dashboard date use this zone.">
+          <TimezonePicker value={timezone} onChange={setTimezone} />
+        </Section>
+        <Section id="reset" title="Reset" description="Remove favourite teams and competitions and clear market and timezone choices. Saved predictions are kept.">
+          {confirmReset ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-gray-300">Reset all preferences?</span>
+              <button type="button" onClick={reset} className="btn border border-red-400 px-3 py-1.5 text-sm text-red-300 hover:bg-brand-card">Yes, reset</button>
+              <button type="button" onClick={() => setConfirmReset(false)} className="btn btn-ghost px-3 py-1.5 text-sm">Cancel</button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmReset(true)} className="btn btn-ghost px-3 py-1.5 text-sm">Reset preferences</button>
+          )}
+        </Section>
+      </fieldset>
 
       {/* Save bar: fixed on mobile so the action is always in reach, inline on wide screens. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-border surface-blur px-4 py-3 backdrop-blur md:sticky md:bottom-4 md:rounded-xl md:border">
-        <div className="mx-auto flex max-w-3xl items-center gap-3">
-          <p className="min-w-0 flex-1 truncate text-sm" role="status" aria-live="polite">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 basis-48 text-sm" role="status" aria-live="polite">
             {status.kind === "saving" ? (
               <span className="text-gray-400">Saving…</span>
             ) : status.kind === "error" ? (
@@ -158,7 +219,7 @@ export function PreferencesForm({ initial, competitions, popularTeams }: { initi
               <span className="text-gray-500">{plural(teams.length, "team")} · {plural(leagues.length, "competition")} · {plural(markets.length, "market")}</span>
             )}
           </p>
-          {dirty && <button type="button" onClick={discard} className="btn btn-ghost px-3 py-2 text-sm">Discard</button>}
+          {dirty && <button type="button" onClick={discard} disabled={saving} className="btn btn-ghost px-3 py-2 text-sm">Discard</button>}
           <button type="button" onClick={save} disabled={!dirty || status.kind === "saving"} className="btn btn-primary px-4 py-2 text-sm disabled:opacity-50">
             Save changes
           </button>
@@ -184,6 +245,7 @@ const STEPS = [
 export function OnboardingFlow({ initial, competitions, popularTeams }: { initial: PreferencesInitial; competitions: Option[]; popularTeams: Option[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [saved, setSaved] = useState(initial);
   const [teams, setTeams] = useState(initial.teams);
   const [leagues, setLeagues] = useState(initial.leagues);
   const [markets, setMarkets] = useState(initial.markets);
@@ -207,13 +269,16 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
     if (busy) return;
     setBusy(true);
     setError("");
-    const res = await putPreferences({
-      onboarding: "complete",
-      ...(teams !== initial.teams ? { teamIds: teams.map((team) => team.id) } : {}),
-      ...(leagues !== initial.leagues ? { leagueIds: leagues.map((league) => league.id) } : {}),
-      ...(markets !== initial.markets ? { preferredMarkets: markets } : {}),
-    });
+    const changes = preferenceChanges(saved, { teams, leagues, markets, timezone: saved.timezone });
+    const res = await writePreferences("PUT", { ...changes, onboarding: "complete" });
     if (!res.ok) {
+      if (res.latest) {
+        setSaved(res.latest);
+        setTeams(res.latest.teams);
+        setLeagues(res.latest.leagues);
+        setMarkets(res.latest.markets);
+        setStep(0);
+      }
       setBusy(false);
       return setError(res.error);
     }
@@ -226,7 +291,7 @@ export function OnboardingFlow({ initial, competitions, popularTeams }: { initia
     if (busy) return;
     setBusy(true);
     setError("");
-    const res = await putPreferences({ onboarding: "skip" });
+    const res = await writePreferences("PUT", { onboarding: "skip" });
     if (!res.ok) {
       setBusy(false);
       return setError(res.error);
