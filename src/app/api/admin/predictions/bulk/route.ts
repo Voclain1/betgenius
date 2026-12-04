@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { countsAsFreeSingle, FREE_SINGLE_CAP_MESSAGE, FREE_SINGLES_PER_MATCH, isFreeSingleCapError, publishedFreeSinglesOnMatch } from "@/lib/freeSingleCap";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
@@ -105,6 +106,12 @@ export async function POST(req: Request) {
           continue;
         }
         const next = applyCategoryChanges(current, parsed.data.add, parsed.data.remove);
+        // Moving a published paid-only pick into a free feed takes one of the match's two free slots.
+        if (row.status === "PUBLISHED" && !countsAsFreeSingle({ ...row, categories: current }) && countsAsFreeSingle({ ...row, categories: next })
+          && await publishedFreeSinglesOnMatch(prisma, row) >= FREE_SINGLES_PER_MATCH) {
+          results.push({ id: row.id, ok: false, error: FREE_SINGLE_CAP_MESSAGE });
+          continue;
+        }
         // The row already carries its market, so GOALS is derived without a re-read.
         await setPredictionCategories(row.id, next, row, undefined, { manual: true });
       } else {
@@ -123,6 +130,7 @@ export async function POST(req: Request) {
       results.push({ id: row.id, ok: true });
     } catch (err: any) {
       if (err instanceof DuplicateReviewRequired) { results.push({ id: row.id, ok: false, review: err.review, error: "Needs duplicate review" }); continue; }
+      if (isFreeSingleCapError(err)) { results.push({ id: row.id, ok: false, error: FREE_SINGLE_CAP_MESSAGE }); continue; }
       results.push({ id: row.id, ok: false, error: err?.message ?? String(err) });
     }
   }

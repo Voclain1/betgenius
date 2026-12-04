@@ -80,6 +80,8 @@ jobs:
         run: npx tsx scripts/check-front-page-order.ts
       - name: Favoured-result pass (result pick for big-club matches, cache-only, never archived)
         run: npx tsx scripts/check-favoured-result-pass.ts
+      - name: Free picks per match (at most two; combos and paid tiers exempt)
+        run: npx tsx scripts/check-free-single-cap.ts
       - name: Prediction updates workspace (evidence diff, decision rules, quota order, admin-only guards)
         run: npx tsx scripts/check-prediction-updates.ts
       - name: Early evidence freshness, queue, odds-yield and API telemetry checks

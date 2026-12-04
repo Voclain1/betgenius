@@ -813,6 +813,7 @@ export const RETRYABLE_GATE_REASONS = ["NO_ODDS", "STALE_QUOTE"] as const;
  * gate that promoted it.
  */
 export type PaidPublishBlock =
+  | "MATCH_FULL" // a free-tagged row would be the match's third free pick (src/lib/freeSingleCap.ts)
   | "NOT_DEDICATED_PAID" // provenance is not VIP_GENERATED / PREMIUM_GENERATED
   | "NOT_PAID_PASS_JOB" // its AIJob did not carry the VIP_PREMIUM intent
   | "NOT_PENDING_REVIEW"

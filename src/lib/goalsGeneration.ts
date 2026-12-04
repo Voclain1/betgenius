@@ -1,4 +1,5 @@
 import { GOALS, isGoalsPrediction, withGoalsCategory } from "@/lib/goalsCategory";
+import { countsAsFreeSingle, FREE_SINGLES_PER_MATCH } from "@/lib/freeSingleCap";
 import { scanDraftForCertainty } from "@/lib/certaintyLanguage";
 import { scanDraftForInternalTerminology } from "@/lib/houseVoice";
 import { LEAGUE_CATALOGUE, leaguePriorityRank, normalizeLeagueName } from "@/lib/leagues";
@@ -177,6 +178,7 @@ export type GoalsTarget = {
 };
 
 export type GoalsSkipReason =
+  | "MATCH_FULL" // the match already shows its two free picks
   | "OUTSIDE_WINDOW"
   | "NOT_YET_GENERATED" // ordinary generation has not covered it: the ledger row is not SUCCEEDED, or it has no ordinary row
   | "NO_MATCH_CONTEXT"
@@ -277,6 +279,8 @@ export function planGoalsTargets(input: {
       skip("HAS_STANDALONE_TOTAL_GOALS");
       continue;
     }
+    // The match already shows its two free picks (src/lib/freeSingleCap.ts): no model call to make a third.
+    if (rows.filter((r) => r.status === "PUBLISHED" && countsAsFreeSingle(r)).length >= FREE_SINGLES_PER_MATCH) { skip("MATCH_FULL"); continue; }
     if (attempted.has(l.fixtureApiId)) { skip("ALREADY_ATTEMPTED"); continue; }
     if (input.backingOff?.has(l.fixtureApiId)) { skip("BACKING_OFF"); continue; }
     const [homeId, awayId] = l.matchKey.split("-").map(Number);
@@ -333,6 +337,7 @@ export function readGoalsAttempt(prompt: string, createdAt: Date): GoalsAttempt 
  * the point of the gate is that the feed can be filled without anyone looking.
  */
 export type GoalsPublishBlock =
+  | "MATCH_FULL"
   | "NOT_GOALS_GENERATED"
   | "NOT_PENDING_REVIEW"
   | "REWRITTEN"

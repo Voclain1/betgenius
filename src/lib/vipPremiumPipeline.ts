@@ -1,4 +1,5 @@
 import { experimentalDays, quotaExperimentConfig, PAID_BASE_DAILY_ATTEMPTS, PAID_DAILY_SPEND_CAP } from "@/lib/vipQuotaExperiment";
+import { isFreeSingleCapError } from "@/lib/freeSingleCap";
 import { paidFixtureReadiness, summarisePaidOdds } from "@/lib/vipPremiumReadiness";
 import { reliabilityControls } from "@/lib/reliabilitySnapshot";
 import { recordReliability } from "@/lib/reliabilityStore";
@@ -906,6 +907,7 @@ export async function autoPublishVipPremiumPrediction(
   } catch (error) {
     if (error instanceof KickoffPassedError) return { published: false, blocks: ["KICKED_OFF"], ordinaryPaidTagsRemoved: 0 };
     if (error instanceof PaidPublicationEvidenceError) return { published: false, blocks: ["INVALID_PUBLICATION_EVIDENCE"], ordinaryPaidTagsRemoved: 0 };
+    if (isFreeSingleCapError(error)) return { published: false, blocks: ["MATCH_FULL"], ordinaryPaidTagsRemoved: 0 };
     throw error;
   }
 

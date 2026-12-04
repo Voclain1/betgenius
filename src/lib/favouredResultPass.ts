@@ -28,6 +28,7 @@
  * never hold up ordinary, VIP/Premium, European or early generation.
  * FAVOURED_PASS_MODE=off disables it.
  */
+import { countsAsFreeSingle, FREE_SINGLES_PER_MATCH, isFreeSingleCapError } from "@/lib/freeSingleCap";
 import { lagosDateKey } from "@/lib/lagosDate";
 import { isFavouredTeam, FAVOURED_MIN_CONFIDENCE } from "@/lib/marqueeClubs";
 import { sameDirectedMarket, type DirectedMarket } from "@/lib/directedMarkets";
@@ -88,13 +89,15 @@ export type FavouredLedgerRow = {
 export type FavouredFixtureRow = {
   fixtureApiId: number | null; homeTeamApiId: number | null; awayTeamApiId: number | null; kickoff: Date | null;
   status: string; provenance: string | null; marketType: string; selection: unknown; fromPass: boolean;
+  /** Feed tags; absent in older callers, then the row counts as a free single. */
+  categories?: string[];
 };
 export type FavouredAttempt = { fixtureApiId: number | null; createdAt: Date };
 export type FavouredTarget = {
   matchKey: string; fixtureApiId: number; leagueApiId: number; leagueName: string; homeTeam: string; awayTeam: string;
   homeTeamApiId: number; awayTeamApiId: number; kickoff: Date; round: string | null; sides: Side[];
 };
-export type FavouredSkipReason = "OUTSIDE_WINDOW" | "NOT_FAVOURED" | "HAS_RESULT_PICK" | "BACKING_OFF" | "NO_COMPETITION" | "NO_TEAM_IDS";
+export type FavouredSkipReason = "OUTSIDE_WINDOW" | "NOT_FAVOURED" | "HAS_RESULT_PICK" | "MATCH_FULL" | "BACKING_OFF" | "NO_COMPETITION" | "NO_TEAM_IDS";
 export type FavouredPlan = { targets: FavouredTarget[]; considered: number; skipped: Partial<Record<FavouredSkipReason, number>>; spentToday: number; stoodDown: string | null };
 
 const LIVE = new Set(["DRAFT", "PENDING_REVIEW", "APPROVED", "PUBLISHED"]);
@@ -132,6 +135,8 @@ export function planFavouredTargets(input: {
       && (r.fixtureApiId === l.fixtureApiId || (r.homeTeamApiId === homeId && r.awayTeamApiId === awayId && r.kickoff?.getTime() === l.kickoff.getTime())));
     // Done when this pass already wrote a live pick here, or any lane already has one of these markets.
     if (onFixture.some((r) => r.fromPass || isFavouredMarket(allowed, r))) { skip("HAS_RESULT_PICK"); continue; }
+    // The match already shows its two free picks (src/lib/freeSingleCap.ts): no model call to make a third.
+    if (onFixture.filter((r) => r.status === "PUBLISHED" && countsAsFreeSingle({ ...r, categories: r.categories ?? [] })).length >= FREE_SINGLES_PER_MATCH) { skip("MATCH_FULL"); continue; }
     if (input.backingOff?.has(l.fixtureApiId)) { skip("BACKING_OFF"); continue; }
     eligible.push({ matchKey: l.matchKey, fixtureApiId: l.fixtureApiId, leagueApiId: l.leagueApiId, leagueName: l.leagueName, homeTeam: l.homeTeam, awayTeam: l.awayTeam,
       homeTeamApiId: homeId, awayTeamApiId: awayId, kickoff: l.kickoff, round: l.round, sides });
@@ -142,7 +147,7 @@ export function planFavouredTargets(input: {
 
 export type FavouredPublishBlock =
   | "NOT_FAVOURED_PASS" | "NOT_PENDING_REVIEW" | "REWRITTEN" | "NOT_A_FAVOURED_MARKET" | "BELOW_CONFIDENCE" | "NO_MATCH_CONTEXT"
-  | "PRICE_CHECK_FAILED" | "NO_VERIFIED_PRICE" | "TOO_CLOSE_TO_KICKOFF" | "SAME_OR_CONFLICTING_PICK_ON_FIXTURE" | "PAID_ONLY";
+  | "PRICE_CHECK_FAILED" | "NO_VERIFIED_PRICE" | "TOO_CLOSE_TO_KICKOFF" | "SAME_OR_CONFLICTING_PICK_ON_FIXTURE" | "PAID_ONLY" | "MATCH_FULL";
 
 /**
  * May this pick be published with no reviewer? Pure. Blocked picks are held
@@ -212,7 +217,7 @@ export async function selectFavouredTargets(now: Date = new Date(), limit = FAVO
     }),
     prisma.prediction.findMany({
       where: { kickoff: { gte: from, lte: until }, status: { not: "ARCHIVED" } },
-      select: { fixtureApiId: true, homeTeamApiId: true, awayTeamApiId: true, kickoff: true, status: true, provenance: true, marketType: true, selection: true, aiJobId: true },
+      select: { fixtureApiId: true, homeTeamApiId: true, awayTeamApiId: true, kickoff: true, status: true, provenance: true, marketType: true, selection: true, aiJobId: true, categories: { select: { category: true } } },
     }),
     loadFavouredAttempts(now),
     prisma.appLock.findMany({ where: { key: { startsWith: FAVOURED_PASS_BACKOFF_PREFIX }, expiresAt: { gt: now } }, select: { key: true } }),
@@ -228,7 +233,7 @@ export async function selectFavouredTargets(now: Date = new Date(), limit = FAVO
   }
   return planFavouredTargets({
     ledger: usable.map((l) => ({ ...l, round: l.round ?? null })),
-    rows: rows.map((r) => ({ ...r, fromPass: !!r.aiJobId && jobIds.has(r.aiJobId) })),
+    rows: rows.map((r) => ({ ...r, categories: r.categories.map((c) => c.category), fromPass: !!r.aiJobId && jobIds.has(r.aiJobId) })),
     attempts,
     backingOff: new Set(backoffs.map((b) => Number(b.key.slice(FAVOURED_PASS_BACKOFF_PREFIX.length))).filter(Number.isFinite)),
     marketFavourite, now, limit,
@@ -293,6 +298,7 @@ export async function settleFavouredDraft(predictionId: string, actorId: string,
   } catch (error) {
     if (error instanceof KickoffPassedError) return { outcome: "held", blocks: ["TOO_CLOSE_TO_KICKOFF"] };
     if ((error as Error)?.message === "FAVOURED_CLASH") return { outcome: "held", blocks: ["SAME_OR_CONFLICTING_PICK_ON_FIXTURE"] };
+    if (isFreeSingleCapError(error)) return { outcome: "held", blocks: ["MATCH_FULL"] };
     throw error;
   }
 }

@@ -1,4 +1,5 @@
 import { publicationStatusProblem } from "./predictionOperations";
+import { assertFreeSingleRoom } from "@/lib/freeSingleCap";
 import { Prisma } from "@prisma/client";
 import { lockFixtureForPublication } from "@/lib/duplicatePublication";
 import { matchKey } from "@/lib/slug";
@@ -196,6 +197,8 @@ export async function applyReviewAction(
       const locked = await tx.prediction.findUniqueOrThrow({where:{id:row.id},include:{categories:true}});
       if (action === "PUBLISH" && locked.status === "PUBLISHED") return locked;
       await assertPublicationFixture(locked, tx);
+      // At most FREE_SINGLES_PER_MATCH free picks on a match, whoever publishes.
+      if (action === "PUBLISH") await assertFreeSingleRoom(tx, locked);
       if (action === "PUBLISH" && guard) await guard(tx, locked);
       if (action === "APPROVE" && locked.status === "PUBLISHED") throw new Error("CANNOT_UNPUBLISH_BY_APPROVAL");
       row = locked;
@@ -237,6 +240,8 @@ export async function publishPaidPredictionAtomically(
     if (!before || before.status === "PUBLISHED") return false;
     if (reviewBlockedByKickoff("PUBLISH", before.kickoff)) throw new KickoffPassedError();
     await assertPublicationFixture(before, tx);
+    // A no-op for a paid-only pick; guards a free-tagged row that ever reaches this path.
+    await assertFreeSingleRoom(tx, before);
     const snapshot = appendPublicationQuoteEvidence(before.marketConfirmation, publicationEvidence);
     if (!snapshot) throw new Error("Paid publication requires an unrecorded confirmation snapshot");
     // Validate the exact publication snapshot against the locked row, never
@@ -323,6 +328,7 @@ export async function publishEarlyFreePredictionAtomically(
       locked.manualSettlementOnly || locked.marketType === "OTHER")
       throw new Error("EARLY_PUBLICATION_PROTECTED_CATEGORY");
     await assertPublicationFixture(locked, tx);
+    await assertFreeSingleRoom(tx, locked);
     // One public FEATURED single per fixture across jobs: a fixture that
     // already shows one stays in review for an administrator to decide.
     // Same per-fixture lock as the admin publish path (duplicatePublishGuard),
