@@ -1,7 +1,8 @@
 /**
  * One-off clean-up (owner's request, 4 Dec 2026): every UPCOMING match that
  * shows more than two free picks keeps its two best by the site's own order
- * (administrator pins first, then the display ranking) and the rest are
+ * (a big club's favoured-result pick first, then administrator pins and the
+ * display ranking) and the rest are
  * archived, so they leave every feed. Combo bets, hidden legs and paid-only
  * picks are never touched (src/lib/freeSingleCap.ts). Matches that have
  * kicked off are left alone: their picks are part of the track record.
@@ -17,6 +18,7 @@ import { PrismaClient } from "@prisma/client";
 import { countsAsFreeSingle, FREE_SINGLES_PER_MATCH } from "../src/lib/freeSingleCap";
 import { lockFixtureForPublication, sameFixtureClauses } from "../src/lib/duplicatePublication";
 import { comparePredictionsForDisplay } from "../src/lib/predictionOrdering";
+import { isFavouredPassPrompt } from "../src/lib/duplicatePublication";
 
 const db = new PrismaClient();
 const APPLY = process.argv.includes("--apply");
@@ -26,6 +28,7 @@ const SELECT = {
   id: true, fixtureApiId: true, homeTeamApiId: true, awayTeamApiId: true, kickoff: true, homeTeam: true, awayTeam: true,
   leagueApiId: true, leagueName: true, marketType: true, market: true, pick: true, provenance: true, confidence: true,
   outcome: true, publishedAt: true, displayPin: true, displayDemoted: true, categories: { select: { category: true } },
+  aiJob: { select: { prompt: true } },
 } as const;
 
 async function main() {
@@ -45,10 +48,13 @@ async function main() {
     const first = list[0];
     const label = `${first.homeTeam} v ${first.awayTeam}`;
     const decide = (l: typeof rows) => {
-      const ranked = [...l].sort((a, b) => comparePredictionsForDisplay(a, b));
+      // A big club's result pick (the favoured-result pass) is kept by the
+      // owner's decision that such a match shows one beside its other pick.
+      const favoured = (r: (typeof l)[number]) => isFavouredPassPrompt(r.aiJob?.prompt);
+      const ranked = [...l].sort((a, b) => Number(favoured(b)) - Number(favoured(a)) || comparePredictionsForDisplay(a, b));
       return { keep: ranked.slice(0, FREE_SINGLES_PER_MATCH), drop: ranked.slice(FREE_SINGLES_PER_MATCH) };
     };
-    const brief = (r: (typeof rows)[number]) => ({ id: r.id, pick: `${r.market}: ${r.pick}`, categories: r.categories.map((c) => c.category).join(","), pinned: r.displayPin });
+    const brief = (r: (typeof rows)[number]) => ({ id: r.id, pick: `${r.market}: ${r.pick}`, categories: r.categories.map((c) => c.category).join(","), pinned: r.displayPin, favouredResultPick: isFavouredPassPrompt(r.aiJob?.prompt) });
     if (!APPLY) {
       const { keep, drop } = decide(list);
       out("match", { match: label, kickoff: first.kickoff, keep: keep.map(brief), archive: drop.map(brief) });
