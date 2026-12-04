@@ -43,7 +43,8 @@ const plan = (fixtures: Array<{ ledger: BankerLedgerRow; rows: BankerFixtureRow[
   eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false })] }]).skipped, { HAS_REGULAR_ASSESSMENT: 1 }, "a fixture with a regular (fresh-evidence) row is left to normal curation");
   eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "BANKER_GENERATED", categories: ["BANKER"] })] }]).skipped, { HAS_BANKER_PICK: 1 }, "one Banker pick per fixture");
   eq(plan([{ ledger: a.ledger, rows: [a.row({ categories: ["FEATURED", "BANKER"] })] }]).skipped, { HAS_BANKER_PICK: 1 }, "an early pick already in Banker is enough");
-  eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "GOALS_GENERATED", categories: ["GOALS"] })] }]).targets.length, 1, "a Goals row is not a regular assessment");
+  eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "GOALS_GENERATED", categories: ["GOALS"], status: "PENDING_REVIEW" })] }]).targets.length, 1, "a Goals row is not a regular assessment");
+  eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "GOALS_GENERATED", categories: ["GOALS"] })] }]).skipped, { MATCH_FULL: 1 }, "two free picks already published (early + Goals): no third from the Banker pass");
   eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "VIP_GENERATED", categories: ["VIP"] })] }]).targets.length, 1, "a paid-only row is invisible here");
   eq(plan([{ ledger: a.ledger, rows: [] }]).skipped, { NOT_YET_GENERATED: 1 }, "uncovered fixtures belong to ordinary generation, not this pass");
   eq(plan([{ ledger: a.ledger, rows: [a.row()], signal: null }]).skipped, { NO_MARKET_SIGNAL: 1 }, "no cached market: not worth a model call");
