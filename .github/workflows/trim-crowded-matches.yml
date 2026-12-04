@@ -1,0 +1,56 @@
+# One-off clean-up (Dec 2026): upcoming matches showing more than two free
+# picks keep their two best and the rest are archived
+# (scripts/trim-crowded-matches.ts). Combo bets and paid picks are untouched;
+# kicked-off matches are untouched.
+#
+# A push runs a DRY RUN. It writes only when ops/trim-crowded-matches.apply is
+# present in the pushed commit (an explicit, reviewed step), or when dispatched
+# by hand with apply=true. Prints free public picks only.
+
+name: trim-crowded-matches
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write the changes (false = dry run)"
+        default: "false"
+  push:
+    branches: ["ccr-*"]
+    paths:
+      - scripts/trim-crowded-matches.ts
+      - ops/trim-crowded-matches.apply
+      - .github/workflows/trim-crowded-matches.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trim-crowded-matches
+  cancel-in-progress: false
+
+jobs:
+  trim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      API_FOOTBALL_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps-db-tunnel
+        with:
+          enabled: ${{ vars.DB_ON_VPS }}
+          host: ${{ secrets.VPS_HOST }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Dry run (what would change)
+        run: npx tsx scripts/trim-crowded-matches.ts
+      - name: Apply
+        if: ${{ github.event.inputs.apply == 'true' || hashFiles('ops/trim-crowded-matches.apply') != '' }}
+        run: npx tsx scripts/trim-crowded-matches.ts --apply
