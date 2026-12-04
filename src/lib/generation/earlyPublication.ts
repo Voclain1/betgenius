@@ -343,6 +343,8 @@ export async function runEarlyFreePublication(input: { now?: Date; limit?: numbe
         // Another FEATURED single for this fixture is already public: the row
         // stays in review (the transaction rolled back), not a failure.
         if (message === "EARLY_PUBLICATION_DUPLICATE_FIXTURE") report.blocked["duplicate-fixture"] = (report.blocked["duplicate-fixture"] ?? 0) + 1;
+        // Two free picks already on the match: stays in review, not a failure.
+        else if (message === "FREE_SINGLE_CAP_REACHED") report.blocked["match-full"] = (report.blocked["match-full"] ?? 0) + 1;
         else report.failures.push(row.id + ": publish: " + message);
       }
     }

@@ -91,9 +91,15 @@ export async function loadReviewQueue(now: Date = new Date()) {
     select: {
       id: true, marketType: true, selection: true, market: true, pick: true, confidence: true, homeTeam: true, awayTeam: true,
       leagueName: true, kickoff: true, contextComplete: true, aiJobId: true, createdAt: true, matchPreview: true, reasoning: true, aiJob: { select: { prompt: true } }, homeTeamApiId: true, awayTeamApiId: true,
+      fixtureApiId: true, provenance: true, categories: { select: { category: true } },
     },
   });
-  const odds = await oddsForRows(rows);
-  const items = rows.map((r) => classifyQueueRow({ ...r, jobPrompt: r.aiJob?.prompt ?? null }, odds.get(r.id) ?? null, now));
-  return { ready: items.filter((i) => i.problems.length === 0), attention: items.filter((i) => i.problems.length > 0) };
+  // A pick for a match that already shows its two free picks is not review
+  // work: it goes to its own page (src/lib/fullMatches.ts), beside those picks.
+  const { waitingOnFullMatches } = await import("@/lib/fullMatches"); // lazy: fullMatches imports this module
+  const full = await waitingOnFullMatches(rows);
+  const open = rows.filter((r) => !full.has(r.id));
+  const odds = await oddsForRows(open);
+  const items = open.map((r) => classifyQueueRow({ ...r, jobPrompt: r.aiJob?.prompt ?? null }, odds.get(r.id) ?? null, now));
+  return { ready: items.filter((i) => i.problems.length === 0), attention: items.filter((i) => i.problems.length > 0), waitingOnFullMatches: full.size };
 }

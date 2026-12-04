@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isFreeSingleCapError } from "@/lib/freeSingleCap";
 import { lagosDateKey } from "@/lib/lagosDate";
 import { GENERATE_UNTIL_HOURS, SAME_DAY_GENERATE_FROM_HOURS } from "@/lib/generation/window";
 import { applyReviewAction, KickoffPassedError } from "@/lib/predictions";
@@ -139,6 +140,8 @@ export async function autoPublishGoalsPrediction(
   } catch (error) {
     // Kickoff passed between the read and the publish: not published, not a failed run.
     if (error instanceof KickoffPassedError) return { published: false, blocks: ["KICKED_OFF"] };
+    // The match already shows two free picks: held for an administrator, not a failure.
+    if (isFreeSingleCapError(error)) return { published: false, blocks: ["MATCH_FULL"] };
     throw error;
   }
   return { published: true, blocks: [] };

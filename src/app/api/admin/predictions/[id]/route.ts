@@ -19,6 +19,7 @@ import { normalizeLeagueName } from "@/lib/leagues";
 import { oddsForRows, publishPriceProblem } from "@/lib/reviewQueue";
 import { recordPredictionEvents } from "@/lib/notifications";
 import { DuplicateReviewRequired, lockFixtureForPublication, reviewFeaturedDuplicate } from "@/lib/duplicatePublication";
+import { assertFreeSingleRoom, countsAsFreeSingle, FREE_SINGLE_CAP_MESSAGE, FreeSingleCapError } from "@/lib/freeSingleCap";
 import { broadcastTopPrediction } from "@/lib/topPredictions";
 import { curateBankerTips, curateGeniusTips } from "@/lib/geniusCuration";
 import { leagueTeamMismatch, LEAGUE_TEAM_MISMATCH } from "@/lib/leagueTeamCheck";
@@ -309,14 +310,26 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     // at all: it is re-derived from effectiveMarket on every write.
     await setPredictionCategories(params.id, categoriesToWrite, effectiveMarket, tx, { manual: true });
   }
+    // At most two free picks on a match. Checked against what the row WILL be
+    // (its edited market and categories), whenever this save makes it a public
+    // free single it was not before: a publish, or an edit that moves a
+    // published paid pick or combo leg into a free feed.
+    const finalStatus = (data.status as string | undefined) ?? before.status;
+    if (finalStatus === "PUBLISHED") {
+      const finalRow = { ...before, marketType: (data.marketType as string | undefined) ?? before.marketType,
+        categories: categoriesToWrite ? withGoalsCategory(categoriesToWrite, effectiveMarket) : before.categories.map((c) => c.category) };
+      if (before.status !== "PUBLISHED" || !countsAsFreeSingle(before)) await assertFreeSingleRoom(tx, finalRow);
+    }
     const row = await tx.prediction.update({ where: { id: params.id }, data, include: { categories: true } });
     if (correction) await tx.jobRun.create({data:{job:"settlement-correction",summary:`Authorized correction ${params.id}`,detail:{actorId:session!.user.id,reason:correctionReason,before:{outcome:before.outcome,home:before.finalHomeScore,away:before.finalAwayScore,settledAt:before.settledAt?.toISOString()??null,evidence:before.marketConfirmation},after:{outcome:row.outcome,home:row.finalHomeScore,away:row.finalAwayScore}}}});
     await recordPredictionEvents(tx, before, row, action);
     return row;
   }).catch((error) => {
     if (error instanceof DuplicateReviewRequired) return error;
+    if (error instanceof FreeSingleCapError) return error;
     if (error?.code === "P2025") return null; throw error;
   });
+  if (updated instanceof FreeSingleCapError) return NextResponse.json({ error: FREE_SINGLE_CAP_MESSAGE, code: "FREE_SINGLE_CAP_REACHED" }, { status: 409 });
   if (updated instanceof DuplicateReviewRequired) return NextResponse.json({ error: "This match already shows a published FEATURED selection. Review the duplicate from the admin queue before publishing.", needsReview: [updated.review] }, { status: 409 });
   if (!updated) return NextResponse.json({error:"Prediction state changed; reload before retrying"},{status:409});
   // A newly published pick may belong in Genius or Banker: fill them now rather

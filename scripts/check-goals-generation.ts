@@ -380,8 +380,8 @@ async function publicationAndProbe() {
   const earlyPublication = code("src/lib/generation/earlyPublication.ts");
   check(
     // bankerPass.ts: the gated Banker-pass publication (and archive below its floor), 30 Nov 2026.
-    "applyReviewAction is restricted to bulk review and the gated Goals, Banker-pass and favoured-pass publications",
-    reviewCallers.length === 4 && reviewCallers.every((f) => /bulk\/route\.ts$|goalsPipeline\.ts$|bankerPass\.ts$|favouredResultPass\.ts$/.test(f)),
+    "applyReviewAction is restricted to bulk review, the full-match page and the gated Goals, Banker-pass and favoured-pass publications",
+    reviewCallers.length === 5 && reviewCallers.every((f) => /bulk\/route\.ts$|fullMatches\.ts$|goalsPipeline\.ts$|bankerPass\.ts$|favouredResultPass\.ts$/.test(f)),
     reviewCallers,
   );
   check("early FREE publisher is off by default and uses price-verified atomic publication",

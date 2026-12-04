@@ -26,6 +26,7 @@
  * 75+ pick is plausible); one attempt per fixture; the usual API headroom.
  * BANKER_PASS_MODE=off disables it.
  */
+import { countsAsFreeSingle, FREE_SINGLES_PER_MATCH, isFreeSingleCapError } from "@/lib/freeSingleCap";
 import { lagosDateKey } from "@/lib/lagosDate";
 import { BANKER_MAX_PICKS } from "@/lib/geniusCuration";
 import { leaguePriorityRank } from "@/lib/leagues";
@@ -66,6 +67,7 @@ export type BankerTarget = {
   homeTeamApiId: number; awayTeamApiId: number; kickoff: Date; round: string | null; marketSignal: number;
 };
 export type BankerSkipReason =
+  | "MATCH_FULL"
   | "OUTSIDE_WINDOW" | "NOT_YET_GENERATED" | "HAS_REGULAR_ASSESSMENT" | "HAS_BANKER_PICK"
   | "ALREADY_ATTEMPTED" | "BACKING_OFF" | "NO_MARKET_SIGNAL" | "MARKET_BELOW_SIGNAL" | "NO_COMPETITION" | "KICKOFF_DAY_FULL";
 export type BankerPlan = {
@@ -124,6 +126,8 @@ export function planBankerTargets(input: {
     // Only fixtures the early lane alone assessed: a regular row already had fresh evidence.
     if (ordinary.some((r) => !r.earlyLane)) { skip("HAS_REGULAR_ASSESSMENT"); continue; }
     if (rows.some((r) => r.categories.includes("BANKER") || r.provenance === BANKER_GENERATED)) { skip("HAS_BANKER_PICK"); continue; }
+    // The match already shows its two free picks (src/lib/freeSingleCap.ts): no model call to make a third.
+    if (rows.filter((r) => r.status === "PUBLISHED" && countsAsFreeSingle(r)).length >= FREE_SINGLES_PER_MATCH) { skip("MATCH_FULL"); continue; }
     if (attempted.has(l.fixtureApiId)) { skip("ALREADY_ATTEMPTED"); continue; }
     if (input.backingOff?.has(l.fixtureApiId)) { skip("BACKING_OFF"); continue; }
     if (l.leagueApiId == null || !l.leagueName) { skip("NO_COMPETITION"); continue; }
@@ -162,7 +166,7 @@ export function readBankerAttempt(prompt: string, createdAt: Date): BankerAttemp
 
 export type BankerPublishBlock =
   | "NOT_BANKER_PASS" | "NOT_PENDING_REVIEW" | "REWRITTEN" | "COMBO" | "NOT_BANKER_ONLY" | "BELOW_FLOOR"
-  | "NO_MATCH_CONTEXT" | "PRICE_CHECK_FAILED" | "TOO_CLOSE_TO_KICKOFF" | "ANOTHER_BANKER_ON_FIXTURE" | "PAID_ONLY" | "BANKER_DAY_FULL" | "NO_VERIFIED_PRICE";
+  | "NO_MATCH_CONTEXT" | "PRICE_CHECK_FAILED" | "TOO_CLOSE_TO_KICKOFF" | "ANOTHER_BANKER_ON_FIXTURE" | "PAID_ONLY" | "BANKER_DAY_FULL" | "NO_VERIFIED_PRICE" | "MATCH_FULL";
 
 /** Banker's daily size (geniusCuration.ts BANKER_MAX_PICKS); the pass never publishes past it. */
 export const BANKER_DAY_MAX = BANKER_MAX_PICKS;
@@ -292,6 +296,8 @@ export async function settleBankerDraft(predictionId: string, actorId: string, n
     }
   } catch (error) {
     if (error instanceof KickoffPassedError) return { outcome: "held", blocks: ["TOO_CLOSE_TO_KICKOFF"] };
+    // Two free picks already on the match: held (never archived) for an administrator.
+    if (isFreeSingleCapError(error)) return { outcome: "held", blocks: ["MATCH_FULL"] };
     throw error;
   }
   return { outcome: "held", blocks: verdict.blocks };
