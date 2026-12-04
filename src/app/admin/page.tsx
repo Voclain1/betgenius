@@ -25,7 +25,7 @@ export default async function AdminHome() {
         <div>
           <div className="text-xs text-gray-400">Review queue</div>
           <div className="text-2xl font-bold">{queue.ready.length + queue.attention.length} <span className="text-base font-normal text-gray-400">waiting</span></div>
-          <div className="mt-1 text-sm text-gray-300">{queue.ready.length} ready to publish · {queue.attention.length} need attention</div>
+          <div className="mt-1 text-sm text-gray-300">{queue.ready.length} ready to publish · {queue.attention.length} need attention{queue.waitingOnFullMatches ? ` · ${queue.waitingOnFullMatches} on full matches` : ""}</div>
           {updates.awaitingDecision > 0 && <div className="mt-1 text-sm text-amber-300">{updates.awaitingDecision} published pick{updates.awaitingDecision === 1 ? "" : "s"} need a keep-or-withdraw decision</div>}
         </div>
         <span className="text-sm text-gray-300">Open review queue →</span>

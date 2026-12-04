@@ -48,5 +48,6 @@ jobs:
       - run: npx tsx scripts/check-pricing-manual-postgres.ts
       - run: npx tsx scripts/check-paid-publication-postgres.ts
       - run: npx tsx scripts/check-duplicate-publication-postgres.ts
+      - run: npx tsx scripts/check-full-matches-postgres.ts
       - run: npx tsx scripts/check-reliability-postgres.ts
       - run: npx tsx scripts/check-current-reliability-postgres.ts

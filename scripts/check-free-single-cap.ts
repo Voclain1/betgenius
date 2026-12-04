@@ -12,6 +12,7 @@ import {
   assertFreeSingleRoom, countsAsFreeSingle, FREE_SINGLES_PER_MATCH, FreeSingleCapError, isFreeSingleCapError, publishedFreeSinglesOnMatch,
 } from "../src/lib/freeSingleCap";
 import { planFavouredTargets } from "../src/lib/favouredResultPass";
+import { fullMatchIndex, sameMatch } from "../src/lib/fullMatches";
 
 let n = 0;
 const ok = (c: unknown, m: string) => { assert.ok(c, m); n++; };
@@ -70,9 +71,25 @@ const me = { id: "me", fixtureApiId: 77, homeTeamApiId: 1, awayTeamApiId: 2, kic
     eq(planFavouredTargets({ ledger, rows: [row(["FEATURED"]), row(["SAME_GAME_DOUBLE"])], attempts: [], now, limit: 1 }).targets.length, 1, "...nor does a combo leg");
   }
 
+  // ── full-match page ───────────────────────────────────────────────────────
+  {
+    const k = new Date("2026-12-05T15:00:00Z");
+    const id = (x: string, fx: number | null, cats: string[], extra: Record<string, unknown> = {}) => ({ id: x, fixtureApiId: fx, homeTeamApiId: 1, awayTeamApiId: 2, kickoff: k, marketType: "BTTS", provenance: "STANDARD_CURATED", categories: cats.map((category) => ({ category })), ...extra });
+    ok(sameMatch(id("a", 9, []), id("b", null, [])), "same teams and exact kickoff is the same match, with or without a provider id");
+    ok(!sameMatch(id("a", 9, []), id("b", 10, [], { homeTeamApiId: 3 })), "a different match is not");
+    const published = [id("p1", 9, ["FEATURED"]), id("p2", 9, ["GOALS"]), id("p3", 9, ["SAME_GAME_DOUBLE"], { marketType: "SAME_GAME_DOUBLE" })];
+    const idx = fullMatchIndex([id("w", 9, ["FEATURED"]), id("c", 9, ["SAME_GAME_DOUBLE"], { marketType: "SAME_GAME_DOUBLE" }), id("v", 9, ["VIP"], { provenance: "VIP_GENERATED" })], published);
+    eq([...idx.keys()], ["w"], "only a waiting free pick is on a full match; a combo or paid pick waiting there is ordinary review");
+    eq(idx.get("w")!.map((p) => p.id), ["p1", "p2"], "...shown beside the two free picks on the site (not the combo)");
+    eq(fullMatchIndex([id("w", 9, ["FEATURED"])], published.slice(0, 1)).size, 0, "one published pick: not full, the pick stays in the review queue");
+  }
+
   // ── wiring ────────────────────────────────────────────────────────────────
   const preds = src("src/lib/predictions.ts");
-  ok(/await assertPublicationFixture\(locked, tx\);\s*\/\/[^\n]*\n\s*if \(action === "PUBLISH"\) await assertFreeSingleRoom\(tx, locked\);\s*if \(action === "PUBLISH" && guard\)/.test(preds), "review action (bulk, Goals, Banker, favoured): cap before any duplicate override");
+  ok(/await assertPublicationFixture\(locked, tx\);\s*if \(action === "PUBLISH" && opts\.replacing\) await archiveReplacedPick\(tx, locked, opts\.replacing, actorId\);\s*\/\/[^\n]*\n\s*if \(action === "PUBLISH"\) await assertFreeSingleRoom\(tx, locked\);\s*if \(action === "PUBLISH" && guard\)/.test(preds),
+    "review action (bulk, Goals, Banker, favoured): a replacement archives first, then the cap, before any duplicate override");
+  ok(/const full = await waitingOnFullMatches\(rows\);\s*const open = rows\.filter\(\(r\) => !full\.has\(r\.id\)\);/.test(src("src/lib/reviewQueue.ts")), "the review queue leaves out picks waiting on full matches");
+  ok(/\{ replacing: replaceId \}/.test(src("src/lib/fullMatches.ts")) && /review\.relation !== "DISTINCT_MARKET"\) throw new DuplicateReviewRequired/.test(src("src/lib/fullMatches.ts")), "Replace is one transaction and never leaves a repeat or contradiction beside it");
   ok(/await assertPublicationFixture\(locked, tx\);\s*await assertFreeSingleRoom\(tx, locked\);\s*\/\/ One public FEATURED single/.test(preds), "early automatic publisher: capped");
   ok(/await assertPublicationFixture\(before, tx\);\s*\/\/[^\n]*\n\s*await assertFreeSingleRoom\(tx, before\);/.test(preds), "paid publisher: capped (a no-op for paid-only picks)");
   const single = src("src/app/api/admin/predictions/[id]/route.ts");

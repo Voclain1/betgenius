@@ -1,7 +1,7 @@
 import { publicationStatusProblem } from "./predictionOperations";
-import { assertFreeSingleRoom } from "@/lib/freeSingleCap";
+import { assertFreeSingleRoom, countsAsFreeSingle } from "@/lib/freeSingleCap";
 import { Prisma } from "@prisma/client";
-import { lockFixtureForPublication } from "@/lib/duplicatePublication";
+import { fixtureLockKeys, lockFixtureForPublication } from "@/lib/duplicatePublication";
 import { matchKey } from "@/lib/slug";
 import { earlyQuotedSelection } from "@/lib/generation/earlyOddsPolicy";
 import { inEarlyGenerationWindow } from "@/lib/generation/earlyFixturePolicy";
@@ -175,6 +175,20 @@ export async function assertPublicationFixture(row: { kickoff: Date | null; fixt
   if (row.marketType && row.marketType !== "OTHER" && !isValidSelection(row.marketType as MarketType, row.selection)) throw new Error("INVALID_PUBLICATION_SELECTION");
 }
 
+/** Inside a publish transaction: archive the published pick a replacement takes the place of. */
+async function archiveReplacedPick(tx: any, locked: { id: string; fixtureApiId: number | null; homeTeamApiId: number | null; awayTeamApiId: number | null; kickoff: Date | null }, replacing: string, actorId: string) {
+  await lockFixtureForPublication(tx, locked);
+  const target = await tx.prediction.findUnique({ where: { id: replacing }, include: { categories: true } });
+  const keys = fixtureLockKeys(locked);
+  if (!target || target.id === locked.id || target.status !== "PUBLISHED" || !countsAsFreeSingle(target)
+    || !fixtureLockKeys(target).some((k) => keys.includes(k)) || (target.kickoff && target.kickoff <= new Date()))
+    throw new Error("REPLACEMENT_TARGET_CHANGED");
+  const archived = await tx.prediction.update({ where: { id: target.id }, data: { status: "ARCHIVED" }, include: { categories: true } });
+  await recordPredictionEvents(tx, target, archived, "ARCHIVE");
+  await tx.jobRun.create({ data: { job: "full-match-replacement", summary: "Administrator replaced a published pick on a full match",
+    detail: { actorId, archived: target.id, published: locked.id } } });
+}
+
 export async function applyReviewAction(
   row: Parameters<typeof recordPredictionEvents>[1] & { approvedById: string | null; updatedAt?: Date },
   action: ReviewAction,
@@ -185,6 +199,12 @@ export async function applyReviewAction(
    * the actual transition. Throwing aborts the publish with nothing written.
    */
   guard?: (tx: Pick<typeof prisma, "prediction" | "jobRun" | "$executeRaw">, locked: any) => Promise<void>,
+  /**
+   * replacing: a PUBLISHED free pick on the same match that this publish takes
+   * the place of (the full-match page). It is archived in this same
+   * transaction, before the two-picks cap is checked, so the swap is atomic.
+   */
+  opts: { replacing?: string } = {},
 ) {
   // Every review path goes through here or the single-row route, which makes
   // the same check. The kickoff is re-read, never trusted from the caller.
@@ -197,6 +217,7 @@ export async function applyReviewAction(
       const locked = await tx.prediction.findUniqueOrThrow({where:{id:row.id},include:{categories:true}});
       if (action === "PUBLISH" && locked.status === "PUBLISHED") return locked;
       await assertPublicationFixture(locked, tx);
+      if (action === "PUBLISH" && opts.replacing) await archiveReplacedPick(tx, locked, opts.replacing, actorId);
       // At most FREE_SINGLES_PER_MATCH free picks on a match, whoever publishes.
       if (action === "PUBLISH") await assertFreeSingleRoom(tx, locked);
       if (action === "PUBLISH" && guard) await guard(tx, locked);

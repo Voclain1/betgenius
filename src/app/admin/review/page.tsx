@@ -6,7 +6,7 @@ import type { DuplicateReview } from "@/lib/duplicatePublication";
 import type { QueueItem } from "@/lib/reviewQueue";
 import { RewriteRequest } from "@/components/RewriteRequest";
 
-type Queue = { ready: QueueItem[]; attention: QueueItem[]; updatesAwaitingDecision: number };
+type Queue = { ready: QueueItem[]; attention: QueueItem[]; updatesAwaitingDecision: number; waitingOnFullMatches: number };
 type BulkResult = { failed: { id: string; error?: string }[]; needsReview: DuplicateReview[]; reviews: DuplicateReview[]; clean: string[]; missing: string[]; updated: number; overridden: number };
 
 const when = (iso: string | null) =>
@@ -165,6 +165,13 @@ export default function ReviewQueuePage() {
         <Link href="/admin/updates" className="card flex items-center justify-between gap-3 hover:bg-white/5">
           <span className="text-sm font-semibold text-amber-300">{q.updatesAwaitingDecision} published pick{q.updatesAwaitingDecision === 1 ? "" : "s"} need a keep-or-withdraw decision</span>
           <span className="text-sm text-gray-300">Decide →</span>
+        </Link>
+      )}
+
+      {q && q.waitingOnFullMatches > 0 && (
+        <Link href="/admin/full-matches" className="card flex items-center justify-between gap-3 hover:bg-white/5">
+          <span className="text-sm text-gray-300">{q.waitingOnFullMatches} new pick{q.waitingOnFullMatches === 1 ? "" : "s"} for matches that already show two, kept out of this queue</span>
+          <span className="text-sm text-gray-300">Open →</span>
         </Link>
       )}
 
