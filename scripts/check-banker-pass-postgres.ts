@@ -36,7 +36,7 @@ async function main() {
     { market: "Match Winner", selections: [s("Home", 1 / (home * 1.04)), s("Draw", 1 / (((1 - home) * 0.6) * 1.04)), s("Away", 1 / (((1 - home) * 0.4) * 1.04))] },
   ] });
   let seq = 0;
-  const fixture = async (o: { home: number; lane: "early" | "regular"; marketHome: number | null }) => {
+  const fixture = async (o: { home: number; lane: "early" | "regular"; marketHome: number | null; earlyPublished?: boolean }) => {
     const i = ++seq, homeId = 970000 + i * 2, fixtureApiId = 980000 + i;
     const key = matchKey({ homeTeamApiId: homeId, awayTeamApiId: homeId + 1, kickoff })!;
     await prisma.generationAttempt.create({ data: { matchKey: key, fixtureApiId, leagueApiId: 88, leagueName: "Eredivisie", homeTeam: `BP${i}H`, awayTeam: `BP${i}A`, kickoff, status: "SUCCEEDED", predictionIds: [] } });
@@ -44,11 +44,11 @@ async function main() {
     const job = await prisma.aIJob.create({ data: { userId: admin.id, model: "test", rawOutput: "{}", contextComplete: false,
       prompt: JSON.stringify({ intent: o.lane === "early" ? "EARLY_FREE" : undefined, fixtureApiId }) } });
     made.jobs.push(job.id);
-    const p = await prisma.prediction.create({ data: { authorId: admin.id, category: "FEATURED", status: "PUBLISHED", homeTeam: `BP${i}H`, awayTeam: `BP${i}A`,
+    const p = await prisma.prediction.create({ data: { authorId: admin.id, category: "FEATURED", status: o.earlyPublished ? "PUBLISHED" : "PENDING_REVIEW", homeTeam: `BP${i}H`, awayTeam: `BP${i}A`,
       homeTeamApiId: homeId, awayTeamApiId: homeId + 1, kickoff, leagueApiId: 88, leagueName: "Eredivisie", fixtureApiId,
       marketType: "DOUBLE_CHANCE", selection: { value: "HOME_OR_DRAW" }, manualSettlementOnly: false, market: "Double Chance", pick: "Home or Draw",
       odds: 1.2, confidence: 66, reasoning: "Early analysis from cached evidence.", matchPreview: "Preview.", contextComplete: false, aiJobId: job.id,
-      provenance: "STANDARD_CURATED", publishedAt: new Date(+now - H), categories: { create: [{ category: "FEATURED", manual: false }] } } });
+      provenance: "STANDARD_CURATED", publishedAt: o.earlyPublished ? new Date(+now - H) : null, categories: { create: [{ category: "FEATURED", manual: false }] } } });
     made.preds.push(p.id);
     if (o.marketHome != null) {
       await prisma.fixtureOddsCache.create({ data: { matchKey: key, fixtureApiId, fetchedAt: new Date(+now - 10 * 60_000), bookmakerCount: 9, oddsJson: odds(o.marketHome) } as never });
@@ -75,11 +75,13 @@ async function main() {
     const weak = await fixture({ home: 2, lane: "early", marketHome: 0.5 });
     const unpriced = await fixture({ home: 3, lane: "early", marketHome: null });
     const regular = await fixture({ home: 4, lane: "regular", marketHome: 0.85 });
+    const covered = await fixture({ home: 5, lane: "early", marketHome: 0.86, earlyPublished: true });
     const plan = await selectBankerTargets(now, 4);
     const ids = plan.targets.map((t) => t.fixtureApiId);
     ok(ids.includes(strong.fixtureApiId), "early-only fixture with a strong cached market is a target (lane read from the job intent)");
     ok(!ids.includes(weak.fixtureApiId) && !ids.includes(unpriced.fixtureApiId), "balanced or unpriced markets are not worth a model call");
     ok(!ids.includes(regular.fixtureApiId), "a regular-assessed fixture is left to normal curation");
+    ok(!ids.includes(covered.fixtureApiId) && (plan.skipped.MATCH_COVERED ?? 0) >= 1, "the early pick already on the site: no model call for a second assessment");
 
     // ── settling drafts through the real review transitions ────────────────
     const pub = await bankerDraft(strong, 79);
@@ -88,7 +90,7 @@ async function main() {
     ok(r1.outcome === "published" && pubRow.status === "PUBLISHED", `a fresh 79 at a verified price is published (${r1.blocks.join(",")})`);
     ok(pubRow.categories.map((c) => c.category).join() === "BANKER", "...to Banker only");
     const earlyRow = await prisma.prediction.findFirstOrThrow({ where: { fixtureApiId: strong.fixtureApiId, provenance: "STANDARD_CURATED" } });
-    ok(earlyRow.status === "PUBLISHED" && earlyRow.confidence === 66, "the early pick is untouched");
+    ok(earlyRow.status === "PENDING_REVIEW" && earlyRow.confidence === 66, "the early pick is untouched");
     ok((await selectBankerTargets(now, 4)).targets.every((t) => t.fixtureApiId !== strong.fixtureApiId), "a fixture with a Banker pick is not targeted again");
 
     const low = await bankerDraft(weak, 72);

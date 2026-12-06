@@ -37,10 +37,10 @@ for (const mode of ["off", "tiered", "margin"] as const) {
   ok(sys.includes('"reasoning" is WHY THIS ONE PICK'), `distinct reasoning brief (${mode})`);
 }
 const sys = norm(buildSystemPrompt(["VIP"], "margin"));
-for (const topic of ["2-4 natural paragraphs", "length is not the goal, clarity is", "how they are playing right now", "how the match is likely to unfold", "Every number must come with its meaning", "One idea per sentence", "vary how you begin"])
+for (const topic of ["2-3 natural paragraphs, about 120-200 words in total", "Clarity first, within that length", "how they are playing right now", "how the match is likely to unfold", "Every number must come with its meaning", "One idea per sentence", "vary how you begin"])
   ok(sys.includes(topic), "preview brief covers: " + topic);
 ok(/No betting talk in the preview/.test(sys), "preview carries no betting talk");
-ok(/so any fan can follow it/.test(sys) && /Analytical, not technical/.test(sys) && !/\d+-\d+ words/.test(sys), "reasoning is clear and non-technical; no word limits");
+ok(/so any fan can follow it/.test(sys) && /Analytical, not technical/.test(sys) && /in about\s+60-110 words/.test(sys), "reasoning is clear and non-technical, with a length ceiling (model spend, Dec 2026)");
 ok(/main risk to the pick/.test(sys) && /Argue for EXACTLY the selection you returned/.test(sys) && /Talk only about this pick/.test(sys), "reasoning: the pick, its evidence and its risk, and nothing else");
 ok(/ACCURACY COMES FIRST/.test(sys) && /use neither rather than blend them/.test(sys) && /Keep the roles straight/.test(sys) && /Never mention information that is missing/.test(sys), "accuracy before style");
 ok(/never\s+by an initial and surname/.test(sys) && /CONFIDENT, NOT DEFENSIVE/.test(sys), "surnames, not initials; no caveats about the information");

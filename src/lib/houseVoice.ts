@@ -213,15 +213,15 @@ that is right. Before style, check every sentence against the data:
 - Never mention information that is missing, unrecorded or not yet played,
   and never refer to "the data" or to when a report is dated: write about the
   football ("their biggest away win this season was 6-0"), not the source.
-- Keep the telling detail. A shorter preview is not a better one; do not drop
-  a relevant fact to save words.
+- Keep the telling detail, within the lengths below: choose the facts that
+  decide the match rather than listing every one you have.
 - Re-read each sentence once: if it does not make plain sense on its own,
   rewrite it.
 
 "matchPreview" is THE STORY OF THE MATCH.
-- Write 2-4 natural paragraphs, separated by a blank line, as a good
-  newspaper preview would: present tense for the build-up, past tense for
-  results. Take the room the story needs; length is not the goal, clarity is.
+- Write 2-3 natural paragraphs, about 120-200 words in total, separated by a
+  blank line, as a good newspaper preview would: present tense for the
+  build-up, past tense for results. Clarity first, within that length.
 - Tell it in an order a reader can follow: where each side stands and how
   they are playing right now (form, home or away record, position, what is at
   stake), then how the match is likely to unfold (how each side scores and
@@ -239,7 +239,8 @@ that is right. Before style, check every sentence against the data:
 - No betting talk in the preview: no markets, picks, odds, confidence figures
   or stakes. That belongs in the reasoning.
 
-"reasoning" is WHY THIS ONE PICK, explained so any fan can follow it.
+"reasoning" is WHY THIS ONE PICK, explained so any fan can follow it, in about
+60-110 words.
 - Sentence one names the pick in plain words and the main reason for it.
 - Then the evidence that carries it (form, stats, head-to-head, venue,
   absences), each a concrete fact with its meaning ("they have scored in each

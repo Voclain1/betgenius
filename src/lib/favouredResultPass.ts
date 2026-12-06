@@ -97,7 +97,7 @@ export type FavouredTarget = {
   matchKey: string; fixtureApiId: number; leagueApiId: number; leagueName: string; homeTeam: string; awayTeam: string;
   homeTeamApiId: number; awayTeamApiId: number; kickoff: Date; round: string | null; sides: Side[];
 };
-export type FavouredSkipReason = "OUTSIDE_WINDOW" | "NOT_FAVOURED" | "HAS_RESULT_PICK" | "MATCH_FULL" | "BACKING_OFF" | "NO_COMPETITION" | "NO_TEAM_IDS";
+export type FavouredSkipReason = "OUTSIDE_WINDOW" | "NOT_FAVOURED" | "HAS_RESULT_PICK" | "MATCH_FULL" | "MATCH_COVERED" | "BACKING_OFF" | "NO_COMPETITION" | "NO_TEAM_IDS";
 export type FavouredPlan = { targets: FavouredTarget[]; considered: number; skipped: Partial<Record<FavouredSkipReason, number>>; spentToday: number; stoodDown: string | null };
 
 const LIVE = new Set(["DRAFT", "PENDING_REVIEW", "APPROVED", "PUBLISHED"]);
@@ -137,6 +137,10 @@ export function planFavouredTargets(input: {
     if (onFixture.some((r) => r.fromPass || isFavouredMarket(allowed, r))) { skip("HAS_RESULT_PICK"); continue; }
     // The match already shows its two free picks (src/lib/freeSingleCap.ts): no model call to make a third.
     if (onFixture.filter((r) => r.status === "PUBLISHED" && countsAsFreeSingle({ ...r, categories: r.categories ?? [] })).length >= FREE_SINGLES_PER_MATCH) { skip("MATCH_FULL"); continue; }
+    // Model spend (Dec 2026): this extra lane only works on matches nothing else
+    // has covered. Any free pick on the match, published or waiting for review,
+    // means the match already has its pick; no model call for a second.
+    if (onFixture.some((r) => countsAsFreeSingle({ ...r, categories: r.categories ?? [] }))) { skip("MATCH_COVERED"); continue; }
     if (input.backingOff?.has(l.fixtureApiId)) { skip("BACKING_OFF"); continue; }
     eligible.push({ matchKey: l.matchKey, fixtureApiId: l.fixtureApiId, leagueApiId: l.leagueApiId, leagueName: l.leagueName, homeTeam: l.homeTeam, awayTeam: l.awayTeam,
       homeTeamApiId: homeId, awayTeamApiId: awayId, kickoff: l.kickoff, round: l.round, sides });
