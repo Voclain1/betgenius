@@ -67,8 +67,8 @@ const me = { id: "me", fixtureApiId: 77, homeTeamApiId: 1, awayTeamApiId: 2, kic
     const ledger = [{ matchKey: "541-100001-x", fixtureApiId: 5, leagueApiId: 140, leagueName: "La Liga", homeTeam: "Real Madrid", awayTeam: "X", kickoff: new Date(now.getTime() + 30 * 3_600_000), round: null }];
     const row = (cats: string[], status = "PUBLISHED") => ({ fixtureApiId: 5, homeTeamApiId: 541, awayTeamApiId: 100_001, kickoff: ledger[0].kickoff, status, provenance: "STANDARD_CURATED", marketType: "BTTS", selection: { value: "YES" }, fromPass: false, categories: cats });
     eq(planFavouredTargets({ ledger, rows: [row(["FEATURED"]), row(["GOALS"])], attempts: [], now, limit: 1 }).skipped, { MATCH_FULL: 1 }, "favoured pass: two free picks already published, no model call");
-    eq(planFavouredTargets({ ledger, rows: [row(["FEATURED"]), row(["FEATURED"], "PENDING_REVIEW")], attempts: [], now, limit: 1 }).targets.length, 1, "...a pick still in review does not fill a slot");
-    eq(planFavouredTargets({ ledger, rows: [row(["FEATURED"]), row(["SAME_GAME_DOUBLE"])], attempts: [], now, limit: 1 }).targets.length, 1, "...nor does a combo leg");
+    eq(planFavouredTargets({ ledger, rows: [row(["FEATURED"]), row(["FEATURED"], "PENDING_REVIEW")], attempts: [], now, limit: 1 }).skipped, { MATCH_COVERED: 1 }, "...a pick still in review does not fill a slot, but the match is covered");
+    eq(planFavouredTargets({ ledger, rows: [row(["SAME_GAME_DOUBLE"])], attempts: [], now, limit: 1 }).targets.length, 1, "...a combo leg alone does not cover the match");
   }
 
   // ── full-match page ───────────────────────────────────────────────────────

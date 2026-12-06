@@ -68,6 +68,7 @@ export type BankerTarget = {
 };
 export type BankerSkipReason =
   | "MATCH_FULL"
+  | "MATCH_COVERED" // a free pick is already on the site for this match (model spend, Dec 2026)
   | "OUTSIDE_WINDOW" | "NOT_YET_GENERATED" | "HAS_REGULAR_ASSESSMENT" | "HAS_BANKER_PICK"
   | "ALREADY_ATTEMPTED" | "BACKING_OFF" | "NO_MARKET_SIGNAL" | "MARKET_BELOW_SIGNAL" | "NO_COMPETITION" | "KICKOFF_DAY_FULL";
 export type BankerPlan = {
@@ -128,6 +129,10 @@ export function planBankerTargets(input: {
     if (rows.some((r) => r.categories.includes("BANKER") || r.provenance === BANKER_GENERATED)) { skip("HAS_BANKER_PICK"); continue; }
     // The match already shows its two free picks (src/lib/freeSingleCap.ts): no model call to make a third.
     if (rows.filter((r) => r.status === "PUBLISHED" && countsAsFreeSingle(r)).length >= FREE_SINGLES_PER_MATCH) { skip("MATCH_FULL"); continue; }
+    // Model spend (Dec 2026): a second assessment is only worth a call while the
+    // match shows nothing on the site. Once the early pick (or any free pick) is
+    // published, the match is covered. Its own unpublished early pick does not count.
+    if (rows.some((r) => r.status === "PUBLISHED" && countsAsFreeSingle(r))) { skip("MATCH_COVERED"); continue; }
     if (attempted.has(l.fixtureApiId)) { skip("ALREADY_ATTEMPTED"); continue; }
     if (input.backingOff?.has(l.fixtureApiId)) { skip("BACKING_OFF"); continue; }
     if (l.leagueApiId == null || !l.leagueName) { skip("NO_COMPETITION"); continue; }
