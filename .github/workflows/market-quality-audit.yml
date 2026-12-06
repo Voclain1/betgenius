@@ -26,6 +26,7 @@ on:
       - scripts/diagnose-big-matches.ts
       - scripts/diagnose-picks-per-match.ts
       - scripts/check-full-matches-live.ts
+      - scripts/diagnose-ai-spend.ts
       - .github/workflows/market-quality-audit.yml
 
 permissions:
@@ -55,6 +56,11 @@ jobs:
           echo "::add-mask::$RO"
           echo "DATABASE_URL=$RO" >> "$GITHUB_ENV"
           echo "DATABASE_URL_UNPOOLED=$RO" >> "$GITHUB_ENV"
+      - name: Model spend by day, model and pass
+        env:
+          REQUIRE_READ_ONLY: "1"
+          API_FOOTBALL_KEY: ""
+        run: npx tsx scripts/diagnose-ai-spend.ts 5 30
       - name: Full matches page (live, read-only)
         env:
           REQUIRE_READ_ONLY: "1"
