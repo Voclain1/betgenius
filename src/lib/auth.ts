@@ -220,7 +220,7 @@ export const authOptions: NextAuthOptions = {
       if ((account?.provider === "google" || account?.provider === GOOGLE_ONE_TAP_PROVIDER) && user.email) {
         const existing = await prisma.user.findUnique({
           where: { email: user.email.toLowerCase() },
-          select: { passwordHash: true },
+          select: { id: true, role: true, passwordHash: true },
         });
         // A password-based account already owns this email and has never
         // linked Google — block rather than let the adapter/NextAuth core
@@ -228,6 +228,19 @@ export const authOptions: NextAuthOptions = {
         // passwordHash: null, so a repeat Google sign-in still passes here.)
         if (existing?.passwordHash) {
           return "/login?error=account-exists";
+        }
+        // The Google BUTTON (a redirect flow). Password and One Tap sign-ins
+        // are recorded in their own authorize() where the request is in hand;
+        // NextAuth hands this callback no request, so there is no address or
+        // user agent to record here. The reverse proxy's access log has the
+        // address for the same minute.
+        if (account?.provider === "google" && existing && PRIVILEGED.has(existing.role)) {
+          void recordAudit({
+            action: "ADMIN_LOGIN",
+            actorId: existing.id,
+            actorEmail: user.email.toLowerCase(),
+            detail: { role: existing.role, method: "google-button" },
+          });
         }
       }
       return true;
