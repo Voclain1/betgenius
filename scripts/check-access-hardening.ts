@@ -11,6 +11,8 @@ export {};
 import { isLoginLocked, recordLoginFailure, recordLoginSuccess, resetLoginThrottle, LOGIN_LIMITS, LOGIN_WINDOW_MS } from "../src/lib/loginThrottle";
 import { currentRole } from "../src/lib/sessionRole";
 import { clientIp } from "../src/lib/audit";
+import { signupAllowed, resetRequestAllowed, resetCompleteAllowed } from "../src/lib/authThrottle";
+import { resetRateLimits } from "../src/lib/rateLimit";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => { if (!ok) failures++; console.log(`${ok ? "PASS" : "FAIL"}  ${label}`); };
@@ -57,6 +59,22 @@ async function main() {
   check("forwarded header (plain object)", clientIp({ "x-forwarded-for": "6.6.6.6" }) === "6.6.6.6");
   check("x-real-ip fallback", clientIp({ "x-real-ip": "7.7.7.7" }) === "7.7.7.7");
   check("no header is null", clientIp({}) === null && clientIp(undefined) === null);
+
+  // ── signup and reset budgets ──
+  resetRateLimits();
+  const six = Array.from({ length: 6 }, () => signupAllowed("8.8.8.8").ok);
+  check("5 signups from one address pass, the 6th is refused", six.slice(0, 5).every(Boolean) && !six[5]);
+  check("another address is unaffected", signupAllowed("8.8.4.4").ok);
+  check("signup with no address is never pooled and refused", signupAllowed(null).ok && signupAllowed(null).ok && signupAllowed(null).ok && signupAllowed(null).ok && signupAllowed(null).ok && signupAllowed(null).ok);
+  resetRateLimits();
+  const mails = Array.from({ length: 4 }, (_, i) => resetRequestAllowed(`9.9.9.${i}`, "Victim@x.com").ok);
+  check("a 4th reset email to one inbox is refused, even from fresh addresses", mails.slice(0, 3).every(Boolean) && !mails[3]);
+  resetRateLimits();
+  const ips = Array.from({ length: 6 }, (_, i) => resetRequestAllowed("1.2.3.4", `p${i}@x.com`).ok);
+  check("one address asking for 6 different inboxes is cut off at 5", ips.slice(0, 5).every(Boolean) && !ips[5]);
+  resetRateLimits();
+  const done = Array.from({ length: 11 }, () => resetCompleteAllowed("5.6.7.8").ok);
+  check("reset completion allows 10 then refuses", done.slice(0, 10).every(Boolean) && !done[10]);
 
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
   console.log("\nall checks passed");

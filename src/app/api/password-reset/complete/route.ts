@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { clientIp } from "@/lib/audit";
+import { resetCompleteAllowed } from "@/lib/authThrottle";
 import { readTokenClaim, verifyResetToken } from "@/lib/passwordReset";
 
 // Same floor as registration, so a password cannot be weakened by resetting it.
@@ -19,6 +21,13 @@ const Body = z.object({
  * longer verifies, and neither does any other link issued before it.
  */
 export async function POST(req: Request) {
+  const limit = resetCompleteAllowed(clientIp(req.headers));
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please wait a few minutes and try again." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(

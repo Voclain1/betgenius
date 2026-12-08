@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createResetToken } from "@/lib/passwordReset";
+import { clientIp } from "@/lib/audit";
+import { resetRequestAllowed } from "@/lib/authThrottle";
 import { passwordResetEmail, sendEmail } from "@/lib/email";
 
 const Body = z.object({ email: z.string().email() });
@@ -25,6 +27,9 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ ok: true });
 
   const email = parsed.data.email.trim().toLowerCase();
+  // Over budget gets the SAME 200 as everything else, and no email: a 429 here
+  // would tell a caller which addresses they have already tried.
+  if (!resetRequestAllowed(clientIp(req.headers), email).ok) return NextResponse.json({ ok: true });
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
 
   if (user?.passwordHash) {
