@@ -5,7 +5,14 @@ const prisma = new PrismaClient();
 
 async function main() {
   const email = process.env.SEED_ADMIN_EMAIL || "admin@betgenius.local";
-  const password = process.env.SEED_ADMIN_PASSWORD || "ChangeMe123!";
+  // No default password, ever. This repository is public, so any default is
+  // known to everyone: the previous "ChangeMe123!" was used to take over the
+  // production super admin. Also note this script RESETS the password of an
+  // existing account with that email, so never run it against production.
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!password || password.length < 12 || /^changeme/i.test(password)) {
+    throw new Error("Set SEED_ADMIN_PASSWORD to a unique password of at least 12 characters. There is no default.");
+  }
   const passwordHash = await bcrypt.hash(password, 10);
 
   const admin = await prisma.user.upsert({

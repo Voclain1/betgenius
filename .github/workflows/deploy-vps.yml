@@ -83,6 +83,7 @@ jobs:
         env:
           PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NEXTAUTH_SECRET_OVERRIDE: ${{ secrets.NEXTAUTH_SECRET }}
           OPS_ENV_FILE: ${{ secrets.OPS_ENV_FILE }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
@@ -117,6 +118,15 @@ jobs:
           if [ -n "$ANTHROPIC_API_KEY" ]; then
             grep -v '^ANTHROPIC_API_KEY=' out/app.env > out/app.env.tmp && mv out/app.env.tmp out/app.env
             echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" >> out/app.env
+          fi
+          # The session-signing secret likewise has its own secret, so it can be
+          # rotated from a phone without pasting the whole PROD_ENV_FILE back in.
+          # When set, it wins over any NEXTAUTH_SECRET line in PROD_ENV_FILE.
+          # Rotating it signs every user out once, which is the point.
+          if [ -n "$NEXTAUTH_SECRET_OVERRIDE" ]; then
+            [ "${#NEXTAUTH_SECRET_OVERRIDE}" -ge 32 ] || { echo "::error::Secret NEXTAUTH_SECRET must be at least 32 characters"; exit 1; }
+            grep -v '^NEXTAUTH_SECRET=' out/app.env > out/app.env.tmp && mv out/app.env.tmp out/app.env
+            echo "NEXTAUTH_SECRET=$NEXTAUTH_SECRET_OVERRIDE" >> out/app.env
           fi
           # When the Variable is set it wins over any line in PROD_ENV_FILE.
           if [ -n "$PAID_SPARE_QUOTA_WIDENING_VAR" ]; then
