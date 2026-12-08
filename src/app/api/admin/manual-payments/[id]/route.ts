@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
+import { recordAudit } from "@/lib/audit";
 import { hasValidMutationOrigin } from "@/lib/requestSecurity";
 import { approveManualPayment, rejectManualPayment } from "@/lib/payments/manual";
 
@@ -24,5 +25,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       ? await approveManualPayment(params.id, session!.user.id)
       : await rejectManualPayment(params.id, session!.user.id, parsed.data.reason ?? "");
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 409 });
+  await recordAudit({
+    action: parsed.data.action === "approve" ? "MANUAL_PAYMENT_APPROVE" : "MANUAL_PAYMENT_REJECT",
+    actorId: session!.user.id,
+    actorEmail: session!.user.email,
+    targetType: "ManualPayment",
+    targetId: params.id,
+    detail: parsed.data.action === "reject" ? { reason: parsed.data.reason ?? "" } : undefined,
+    req,
+  });
   return NextResponse.json(result);
 }

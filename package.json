@@ -50,6 +50,7 @@
     "check:sitemap-scoping": "tsx --tsconfig scripts/tsconfig.render.json scripts/check-sitemap-scoping.tsx",
     "check:mutation-origin": "tsx scripts/check-mutation-origin.ts",
     "check:auth-cookies": "tsx scripts/check-auth-cookies.ts",
+    "check:access-hardening": "tsx scripts/check-access-hardening.ts",
     "check:signup-upsell": "tsx scripts/check-signup-upsell.ts",
     "check:one-tap": "tsx scripts/check-google-one-tap.ts",
     "check:dashboard-logout": "tsx --tsconfig scripts/tsconfig.render.json scripts/check-dashboard-logout.tsx",

@@ -4,6 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
+import { hasValidMutationOrigin } from "@/lib/requestSecurity";
+import type { NextRequest } from "next/server";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -22,10 +25,11 @@ const Body = z.object({
   dueAt: z.string().datetime().optional(),
 });
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!isAdmin(session?.user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const parsed = Body.safeParse(await req.json());
+  if (!hasValidMutationOrigin(req)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+  const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const t = await prisma.adminTask.create({
     data: {
@@ -35,6 +39,15 @@ export async function POST(req: Request) {
       dueAt: parsed.data.dueAt ? new Date(parsed.data.dueAt) : undefined,
       createdById: session!.user.id,
     },
+  });
+  await recordAudit({
+    action: "TASK_CREATE",
+    actorId: session!.user.id,
+    actorEmail: session!.user.email,
+    targetType: "AdminTask",
+    targetId: t.id,
+    detail: { title: parsed.data.title.slice(0, 120), assignedToId: parsed.data.assignedToId ?? null },
+    req,
   });
   return NextResponse.json({ task: t });
 }

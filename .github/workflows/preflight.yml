@@ -62,6 +62,9 @@ jobs:
       - name: Search, competition and match SEO regressions
         run: npx tsx scripts/check-seo.ts
 
+      - name: Access hardening (login throttle, session role from the database)
+        run: npx tsx scripts/check-access-hardening.ts
+
       - name: Historical evidence classification and admin review guarantees
         run: npx tsx scripts/check-historical-evidence.ts
       - name: Market selection, price verification, homepage ranking and goals outlook (prediction quality)

@@ -1107,6 +1107,30 @@ model MatchInsightCache {
   @@index([teamApiId, expiresAt])
 }
 
+/// Append-only record of who did what in the admin area, and of sign-in
+/// events on privileged accounts. Deliberately NOT related to User: deleting a
+/// user must never delete the evidence of what they did.
+model AuditLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  actorId    String?
+  actorEmail String?
+  /// ADMIN_LOGIN, ADMIN_LOGIN_FAILED, LOGIN_LOCKED, ROLE_NOMINATE, ROLE_APPROVE,
+  /// ROLE_REVOKE, TASK_CREATE, TASK_UPDATE, BANNER_CREATE, BANNER_UPDATE,
+  /// BANNER_DELETE, MANUAL_PAYMENT_APPROVE, MANUAL_PAYMENT_REJECT.
+  action     String
+  targetType String?
+  targetId   String?
+  /// Small, non-secret facts: old and new role, banner link, and so on.
+  detail     Json?
+  ip         String?
+  userAgent  String?
+
+  @@index([at])
+  @@index([actorId, at])
+  @@index([action, at])
+}
+
 model AdminTask {
   id           String    @id @default(cuid())
   title        String
