@@ -7,6 +7,11 @@ import { prisma } from "@/lib/prisma";
 import type { Role, SubscriptionStatus, SubscriptionTier } from "@/lib/enums";
 import { SESSION_COOKIE_NAME, useSecureAuthCookies } from "@/lib/authCookies";
 import { verifyGoogleIdToken } from "@/lib/googleIdToken";
+import { clientIp, recordAudit } from "@/lib/audit";
+import { isLoginLocked, recordLoginFailure, recordLoginSuccess } from "@/lib/loginThrottle";
+import { currentRole } from "@/lib/sessionRole";
+
+const PRIVILEGED = new Set(["ADMIN_PENDING", "ADMIN", "SUPER_ADMIN"]);
 
 /**
  * The One Tap provider's id. Named here and imported by the client so the
@@ -85,12 +90,30 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
-        const user = await prisma.user.findUnique({ where: { email: credentials.email.toLowerCase() } });
-        if (!user?.passwordHash) return null;
-        const ok = await bcrypt.compare(credentials.password, user.passwordHash);
-        if (!ok) return null;
+        const email = credentials.email.toLowerCase();
+        const ip = clientIp(req?.headers as Record<string, unknown> | undefined);
+
+        // Before the database and before bcrypt: a locked sign-in costs the
+        // server nothing and is indistinguishable from a wrong password.
+        if (isLoginLocked(email, ip)) return null;
+
+        const user = await prisma.user.findUnique({ where: { email } });
+        const ok = user?.passwordHash ? await bcrypt.compare(credentials.password, user.passwordHash) : false;
+        if (!user || !ok) {
+          const locked = recordLoginFailure(email, ip);
+          if (locked) void recordAudit({ action: "LOGIN_LOCKED", actorEmail: email, req: req as any, detail: { windowMinutes: 15 } });
+          // Failed attempts on a privileged account are worth knowing about.
+          if (user && PRIVILEGED.has(user.role)) {
+            void recordAudit({ action: "ADMIN_LOGIN_FAILED", actorId: user.id, actorEmail: user.email, req: req as any });
+          }
+          return null;
+        }
+        recordLoginSuccess(email, ip);
+        if (PRIVILEGED.has(user.role)) {
+          void recordAudit({ action: "ADMIN_LOGIN", actorId: user.id, actorEmail: user.email, req: req as any, detail: { role: user.role } });
+        }
         return { id: user.id, email: user.email, name: user.name, role: user.role as Role } as any;
       },
     }),
@@ -129,7 +152,7 @@ export const authOptions: NextAuthOptions = {
       id: GOOGLE_ONE_TAP_PROVIDER,
       name: "Google One Tap",
       credentials: { credential: { label: "Google credential", type: "text" } },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         // Verified before ANYTHING is read from it — signature, audience,
         // issuer, expiry, verified email. See lib/googleIdToken.ts.
         const verified = await verifyGoogleIdToken(credentials?.credential);
@@ -170,6 +193,9 @@ export const authOptions: NextAuthOptions = {
           create: { userId: user.id, type: "oauth", provider: "google", providerAccountId: sub },
         });
 
+        if (PRIVILEGED.has(user.role)) {
+          void recordAudit({ action: "ADMIN_LOGIN", actorId: user.id, actorEmail: user.email, req: req as any, detail: { role: user.role, method: "google-one-tap" } });
+        }
         return { id: user.id, email: user.email, name: user.name, role: user.role as Role } as any;
       },
     }),
@@ -226,6 +252,16 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.uid = (user as any).id;
         token.role = (user as any).role;
+      }
+      // The role on the token is a 30-day-old snapshot and is never trusted:
+      // re-read it from the database on every session read, so revoking an
+      // admin takes effect on their next request and a forged token cannot
+      // grant a role the account does not hold. See src/lib/sessionRole.ts.
+      if (token.uid) {
+        token.role = await currentRole(token.uid as string, async (id) => {
+          const row = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+          return row?.role;
+        });
       }
       // The adapter is the authority on whether OAuth created an account.
       // Carry that fact to the first authenticated page so GA4 records a

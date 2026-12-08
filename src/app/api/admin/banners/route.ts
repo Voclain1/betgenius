@@ -3,6 +3,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
+import { recordAudit } from "@/lib/audit";
+import { hasValidMutationOrigin } from "@/lib/requestSecurity";
+import type { NextRequest } from "next/server";
 import { BANNER_MAX_BYTES, isSafeLinkUrl, sniffImageType } from "@/lib/houseBanners";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +40,10 @@ const date = (v: FormDataEntryValue | null) => {
 };
 
 /** A new banner, from the admin form (multipart: title, linkUrl, image, mobileImage?, sponsored, startsAt?, endsAt?). */
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!isAdmin(session?.user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!hasValidMutationOrigin(req)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "Send the form as an upload." }, { status: 400 });
 
@@ -72,6 +76,15 @@ export async function POST(req: Request) {
       endsAt,
     },
     select: { id: true },
+  });
+  await recordAudit({
+    action: "BANNER_CREATE",
+    actorId: session!.user.id,
+    actorEmail: session!.user.email,
+    targetType: "HouseBanner",
+    targetId: banner.id,
+    detail: { title, linkUrl, sponsored: form.get("sponsored") !== "false", startsAt, endsAt },
+    req,
   });
   return NextResponse.json({ ok: true, id: banner.id });
 }
