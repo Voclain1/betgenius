@@ -47,5 +47,38 @@ async function main() {
   for (const [d, a] of [...byDay].sort()) out("day", { day: d, ...fmt(a, 1), byProvider: a.byProvider });
   for (const [m, a] of [...byModel].sort((x, y) => y[1].recent.usd - x[1].recent.usd)) out("model", { model: m, recent: fmt(a.recent, recent), baseline: fmt(a.base, base) });
   for (const [p, a] of [...byPass].sort((x, y) => y[1].recent.usd - x[1].recent.usd)) out("pass", { pass: p, recent: fmt(a.recent, recent), baseline: fmt(a.base, base) });
+
+  // What each paid call produced (last 7 days, calls older than 12h so their
+  // picks have had time to be decided): published, or paid for and never shown.
+  const fateFrom = new Date(now - 7 * D), fateTo = new Date(now - 12 * 3_600_000);
+  const fateJobs = await prisma.aIJob.findMany({
+    where: { createdAt: { gte: fateFrom, lte: fateTo }, status: { not: "FAILED" } },
+    select: { id: true, prompt: true, model: true, promptTokens: true, outputTokens: true },
+  });
+  const preds = await prisma.prediction.findMany({
+    where: { aiJobId: { in: fateJobs.map((j) => j.id) } },
+    select: { aiJobId: true, status: true, publishedAt: true },
+  });
+  const byJob = new Map<string, typeof preds>();
+  for (const p of preds) (byJob.get(p.aiJobId!) ?? byJob.set(p.aiJobId!, []).get(p.aiJobId!)!).push(p);
+  type Fate = { calls: number; usd: number; published: number; publishedUsd: number; archivedUnseen: number; archivedUnseenUsd: number; waiting: number; waitingUsd: number; noPick: number; noPickUsd: number };
+  const fates = new Map<string, Fate>();
+  for (const j of fateJobs) {
+    const usd = estimateCostUsd(j.model, j.promptTokens ?? 0, j.outputTokens ?? 0);
+    const f = fates.get(passOf(j.prompt)) ?? { calls: 0, usd: 0, published: 0, publishedUsd: 0, archivedUnseen: 0, archivedUnseenUsd: 0, waiting: 0, waitingUsd: 0, noPick: 0, noPickUsd: 0 };
+    f.calls++; f.usd += usd;
+    const ps = byJob.get(j.id) ?? [];
+    if (!ps.length) { f.noPick++; f.noPickUsd += usd; }
+    else if (ps.some((p) => p.publishedAt || p.status === "PUBLISHED")) { f.published++; f.publishedUsd += usd; }
+    else if (ps.every((p) => p.status === "ARCHIVED" || p.status === "REJECTED")) { f.archivedUnseen++; f.archivedUnseenUsd += usd; }
+    else { f.waiting++; f.waitingUsd += usd; }
+    fates.set(passOf(j.prompt), f);
+  }
+  const tot = { calls: 0, usd: 0, published: 0, publishedUsd: 0, archivedUnseen: 0, archivedUnseenUsd: 0, waiting: 0, waitingUsd: 0, noPick: 0, noPickUsd: 0 } as Fate;
+  for (const [p, f] of [...fates].sort((x, y) => y[1].usd - x[1].usd)) {
+    for (const k of Object.keys(tot) as (keyof Fate)[]) tot[k] += f[k];
+    out("fate", { pass: p, ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, k.endsWith("Usd") || k === "usd" ? r2(v) : v])) });
+  }
+  out("fateTotal", Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, k.endsWith("Usd") || k === "usd" ? r2(v) : v])));
 }
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());

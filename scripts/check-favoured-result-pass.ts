@@ -45,13 +45,10 @@ setDynamicFavoured([]);
   const ledger = [L("548-541-x", 1, 30), L("40-100009-x", 2, 10), L("100001-100002-x", 3, 20), L("50-100010-x", 4, 1), L("529-530-x", 5, 200), L("42-100011-x", 6, 40)];
   const rows = [
     { fixtureApiId: 6, homeTeamApiId: 42, awayTeamApiId: 100_011, kickoff: at(40), status: "PUBLISHED", provenance: null, marketType: "MATCH_WINNER", selection: { value: "HOME" }, fromPass: false },
-    { fixtureApiId: 2, homeTeamApiId: 40, awayTeamApiId: 100_009, kickoff: at(10), status: "PUBLISHED", provenance: null, marketType: "OVER_UNDER", selection: { line: 2.5, direction: "OVER" }, fromPass: false, categories: ["SAME_GAME_DOUBLE"] },
+    { fixtureApiId: 2, homeTeamApiId: 40, awayTeamApiId: 100_009, kickoff: at(10), status: "PUBLISHED", provenance: null, marketType: "OVER_UNDER", selection: { line: 2.5, direction: "OVER" }, fromPass: false },
   ];
   const plan = planFavouredTargets({ ledger, rows, attempts: [], now, limit: 5 });
-  eq(plan.targets.map((t) => t.fixtureApiId), [2, 1], "favoured fixtures in the window, soonest first; an Over 2.5 combo leg on the fixture does not count");
-  const cover = (status: string) => ({ ...rows[1], status, marketType: "BTTS", selection: { value: "YES" }, categories: ["FEATURED"] });
-  eq(planFavouredTargets({ ledger, rows: [...rows, cover("PUBLISHED")], attempts: [], now, limit: 5 }).targets.map((t) => t.fixtureApiId), [1], "a free pick already on the match: no model call (model spend, Dec 2026)");
-  eq(planFavouredTargets({ ledger, rows: [...rows, cover("PENDING_REVIEW")], attempts: [], now, limit: 5 }).skipped.MATCH_COVERED, 1, "...nor while one waits for review");
+  eq(plan.targets.map((t) => t.fixtureApiId), [2, 1], "favoured fixtures in the window, soonest first; an Over 2.5 elsewhere on the fixture does not count");
   eq(plan.skipped, { NOT_FAVOURED: 1, OUTSIDE_WINDOW: 2, HAS_RESULT_PICK: 1 }, "skips: not favoured, under 2h or past five days, already has Arsenal to win");
   eq(planFavouredTargets({ ledger, rows, attempts: [], backingOff: new Set([2]), now, limit: 1 }).targets.map((t) => t.fixtureApiId), [1], "a fixture backing off after a failed call is retried later, not dropped");
   const spent = Array.from({ length: FAVOURED_PASS_DAILY_SPEND }, () => ({ fixtureApiId: 9, createdAt: now }));

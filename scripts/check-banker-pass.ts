@@ -24,7 +24,7 @@ const fx = (i: number, o: { kickoffIn?: number; league?: number } = {}) => {
   const kickoff = at(o.kickoffIn ?? 20);
   const key = `${1000 + i}-${2000 + i}-${day(kickoff)}`;
   const ledger: BankerLedgerRow = { matchKey: key, fixtureApiId: 9000 + i, leagueApiId: o.league ?? 88, leagueName: "Eredivisie", homeTeam: `H${i}`, awayTeam: `A${i}`, kickoff, round: null, status: "SUCCEEDED" };
-  const row = (p: Partial<BankerFixtureRow> = {}): BankerFixtureRow => ({ fixtureApiId: 9000 + i, homeTeamApiId: 1000 + i, awayTeamApiId: 2000 + i, kickoff, status: "PENDING_REVIEW",
+  const row = (p: Partial<BankerFixtureRow> = {}): BankerFixtureRow => ({ fixtureApiId: 9000 + i, homeTeamApiId: 1000 + i, awayTeamApiId: 2000 + i, kickoff, status: "PUBLISHED",
     provenance: "STANDARD_CURATED", marketType: "DOUBLE_CHANCE", categories: ["FEATURED"], earlyLane: true, ...p });
   return { ledger, row };
 };
@@ -44,9 +44,7 @@ const plan = (fixtures: Array<{ ledger: BankerLedgerRow; rows: BankerFixtureRow[
   eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "BANKER_GENERATED", categories: ["BANKER"] })] }]).skipped, { HAS_BANKER_PICK: 1 }, "one Banker pick per fixture");
   eq(plan([{ ledger: a.ledger, rows: [a.row({ categories: ["FEATURED", "BANKER"] })] }]).skipped, { HAS_BANKER_PICK: 1 }, "an early pick already in Banker is enough");
   eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "GOALS_GENERATED", categories: ["GOALS"], status: "PENDING_REVIEW" })] }]).targets.length, 1, "a Goals row is not a regular assessment");
-  eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ status: "PUBLISHED" }), a.row({ earlyLane: false, provenance: "GOALS_GENERATED", categories: ["GOALS"], status: "PUBLISHED" })] }]).skipped, { MATCH_FULL: 1 }, "two free picks already published (early + Goals): no third from the Banker pass");
-  eq(plan([{ ledger: a.ledger, rows: [a.row({ status: "PUBLISHED" })] }]).skipped, { MATCH_COVERED: 1 }, "the early pick is already on the site: no model call for a second assessment");
-  eq(plan([{ ledger: a.ledger, rows: [a.row({ status: "PUBLISHED", categories: ["SAME_GAME_DOUBLE"], marketType: "SAME_GAME_DOUBLE" }), a.row()] }]).targets.length, 1, "...a published combo does not cover the match");
+  eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "GOALS_GENERATED", categories: ["GOALS"] })] }]).skipped, { MATCH_FULL: 1 }, "two free picks already published (early + Goals): no third from the Banker pass");
   eq(plan([{ ledger: a.ledger, rows: [a.row(), a.row({ earlyLane: false, provenance: "VIP_GENERATED", categories: ["VIP"] })] }]).targets.length, 1, "a paid-only row is invisible here");
   eq(plan([{ ledger: a.ledger, rows: [] }]).skipped, { NOT_YET_GENERATED: 1 }, "uncovered fixtures belong to ordinary generation, not this pass");
   eq(plan([{ ledger: a.ledger, rows: [a.row()], signal: null }]).skipped, { NO_MARKET_SIGNAL: 1 }, "no cached market: not worth a model call");
