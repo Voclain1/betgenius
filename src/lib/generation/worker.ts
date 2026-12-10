@@ -28,6 +28,7 @@ import { lagosDateKey } from "@/lib/lagosDate";
 
 import { prisma } from "@/lib/prisma";
 import { generateAndPersistPrediction } from "@/lib/ai/generate";
+import { batchLookahead, isBatchPending, syncModelBatches } from "@/lib/ai/modelBatch";
 import { EARLY_FREE_GENERATION_INTENT } from "@/lib/ai/generationRisk";
 import { findKickoffMismatches, formatKickoffMismatches, type KickoffMismatch } from "@/lib/generation/kickoffAssert";
 import { getUsageSnapshot } from "@/lib/football/usage";
@@ -134,7 +135,9 @@ export type RunReport = {
   discoveryCalls: number;
   quotaRemaining: number;
   elapsedMs: number;
-  results: Array<{ fixture: string; kickoff: string; ok: boolean; predictions?: number; error?: string; terminal?: boolean }>;
+  results: Array<{ fixture: string; kickoff: string; ok: boolean; predictions?: number; error?: string; terminal?: boolean; deferred?: boolean }>;
+  /** Fixtures whose model call is queued for a half-price batch (src/lib/ai/modelBatch.ts): collected on a later run, not failures. */
+  deferred?: number;
   /**
    * Rows written with a kickoff that disagrees with the candidate they came
    * from. Expected to be empty on every run — a non-empty array means the
@@ -173,7 +176,16 @@ async function acquireLock(now: Date): Promise<string | null> {
       WHERE "AppLock"."expiresAt" <= ${now}
     RETURNING "holder"
   `;
-  return rows[0]?.holder === holder ? holder : null;
+  if (rows[0]?.holder !== holder) return null;
+  // Collect finished batch answers before the run plans, so this run uses them.
+  await syncModelBatches();
+  return holder;
+}
+
+/** A call queued for a half-price batch: not a failure, no back-off; a later run collects it. */
+function markDeferred(report: RunReport, fixture: string, kickoff: string): void {
+  report.deferred = (report.deferred ?? 0) + 1;
+  report.results.push({ fixture, kickoff, ok: false, deferred: true, error: "queued for a batch; collected on a later run" });
 }
 
 /**
@@ -184,6 +196,8 @@ async function acquireLock(now: Date): Promise<string | null> {
  * must not remove the new holder's claim on the way out.
  */
 async function releaseLock(holder: string): Promise<void> {
+  // Send what this run queued now rather than at the next run.
+  await syncModelBatches();
   await prisma.$executeRaw`DELETE FROM "AppLock" WHERE "key" = ${LOCK_KEY} AND "holder" = ${holder}`.catch(() => {});
 }
 
@@ -297,7 +311,7 @@ export async function runGeneration(opts: {
       }
     }
 
-    const candidates = await selectQueuedCandidates({ now: opts.now, limit: opts.limit, leagueApiIds: opts.leagueApiIds, matchKeys: opts.matchKeys, excludeLeagueApiIds, cacheOnly: opts.intent === EARLY_FREE_GENERATION_INTENT });
+    const candidates = await selectQueuedCandidates({ now: opts.now, limit: opts.limit + batchLookahead(), leagueApiIds: opts.leagueApiIds, matchKeys: opts.matchKeys, excludeLeagueApiIds, cacheOnly: opts.intent === EARLY_FREE_GENERATION_INTENT });
 
     const report: RunReport = {
       ok: true, claimed: candidates.length, succeeded: 0, failed: 0, abandoned: 0, predictionsCreated: 0,
@@ -325,6 +339,8 @@ export async function runGeneration(opts: {
     if (opts.adaptiveCombo) report.comboPlan = { dailyRemainingBefore: comboBudget, days: {} };
 
     for (const c of candidates) {
+      // Fixtures waiting on a batch answer do not use the run's limit.
+      if (report.succeeded + report.failed + report.abandoned >= opts.limit) break;
       // Combo or single, decided per fixture from its own kickoff day.
       let intent = opts.intent;
       let comboCategories: string[] | undefined;
@@ -372,7 +388,7 @@ export async function runGeneration(opts: {
 
       const label = `${c.homeTeam} vs ${c.awayTeam}`;
       try {
-        const { predictions, combo, sources } = await generateAndPersistPrediction({
+        const { predictions, combo, sources } = await generateAndPersistPrediction({ batchable: true,
           home: c.homeTeam,
           away: c.awayTeam,
           league: c.leagueName,
@@ -423,6 +439,7 @@ export async function runGeneration(opts: {
         await recordAttempt(c, { ok: true, predictionIds });
         report.results.push({ fixture: label, kickoff: c.kickoff.toISOString(), ok: true, predictions: predictionIds.length });
       } catch (err: any) {
+        if (isBatchPending(err)) { markDeferred(report, label, c.kickoff.toISOString()); continue; }
         const message = err?.message ?? String(err);
         const outage = isProviderOutage(err);
         const evidenceUnavailable = isFootballEvidenceUnavailable(err);
@@ -498,7 +515,8 @@ export async function runGoalsGeneration(opts: { authorId: string; limit?: numbe
       return { ...base, ok: false, reason: `api-football daily budget nearly exhausted (${usage.remaining} left)`, elapsedMs: Date.now() - startedAt, goals };
     }
 
-    const plan = await selectGoalsTargets(now, Math.min(opts.limit ?? GOALS_RUN_LIMIT, GOALS_RUN_LIMIT));
+    const runLimit = Math.min(opts.limit ?? GOALS_RUN_LIMIT, GOALS_RUN_LIMIT);
+    const plan = await selectGoalsTargets(now, runLimit + batchLookahead());
     Object.assign(goals, {
       stoodDown: plan.stoodDown,
       considered: plan.considered,
@@ -510,13 +528,14 @@ export async function runGoalsGeneration(opts: { authorId: string; limit?: numbe
     base.claimed = plan.targets.length;
 
     for (const t of plan.targets) {
+      if (base.succeeded + base.failed >= runLimit) break; // waiting fixtures do not use the limit
       if (Date.now() - startedAt >= SOFT_DEADLINE_MS) {
         base.reason = "soft deadline reached — remaining fixtures deferred to the next run";
         break;
       }
       const label = `${t.homeTeam} vs ${t.awayTeam}`;
       try {
-        const { predictions, sources, goalsRejections } = await generateAndPersistPrediction({
+        const { predictions, sources, goalsRejections } = await generateAndPersistPrediction({ batchable: true,
           home: t.homeTeam,
           away: t.awayTeam,
           league: t.leagueName,
@@ -558,6 +577,7 @@ export async function runGoalsGeneration(opts: { authorId: string; limit?: numbe
         }
         base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: true, predictions: predictions.length });
       } catch (err: any) {
+        if (isBatchPending(err)) { markDeferred(base, label, t.kickoff.toISOString()); continue; }
         const message = err?.message ?? String(err);
         await backOffGoalsFixture(t.fixtureApiId, now);
         base.failed++;
@@ -606,14 +626,15 @@ export async function runBankerPass(opts: { authorId: string; now?: Date }): Pro
     if (usage.remaining < MIN_QUOTA_HEADROOM) {
       return { ...base, ok: false, reason: `api-football daily budget nearly exhausted (${usage.remaining} left)`, elapsedMs: Date.now() - startedAt, bankerPass };
     }
-    const plan = await selectBankerTargets(now, BANKER_PASS_RUN_LIMIT);
+    const plan = await selectBankerTargets(now, BANKER_PASS_RUN_LIMIT + batchLookahead());
     Object.assign(bankerPass, { stoodDown: plan.stoodDown, considered: plan.considered, skipped: plan.skipped, spentTodayBefore: plan.spentToday,
       targets: plan.targets.map((t) => ({ fixture: `${t.homeTeam} vs ${t.awayTeam}`, kickoff: t.kickoff.toISOString(), league: t.leagueName, marketSignal: Math.round(t.marketSignal * 10) / 10 })) });
     base.claimed = plan.targets.length;
     for (const t of plan.targets) {
+      if (base.succeeded + base.failed >= BANKER_PASS_RUN_LIMIT) break; // waiting fixtures do not use the limit
       const label = `${t.homeTeam} vs ${t.awayTeam}`;
       try {
-        const { predictions, sources } = await generateAndPersistPrediction({
+        const { predictions, sources } = await generateAndPersistPrediction({ batchable: true,
           home: t.homeTeam, away: t.awayTeam, league: t.leagueName, leagueApiId: t.leagueApiId,
           kickoff: t.kickoff.toISOString(), round: t.round,
           // The Banker route (legacy calibration, BANKER prompt tier); persisted to BANKER only.
@@ -633,6 +654,7 @@ export async function runBankerPass(opts: { authorId: string; now?: Date }): Pro
         }
         base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: true, predictions: predictions.length });
       } catch (err: any) {
+        if (isBatchPending(err)) { markDeferred(base, label, t.kickoff.toISOString()); continue; }
         await backOffBankerFixture(t.fixtureApiId, now);
         base.failed++;
         base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: false, error: err?.message ?? String(err) });
@@ -702,9 +724,12 @@ export async function runComboPass(opts: { authorId: string; now?: Date }): Prom
       comboPass.combo = combo ? { fixture: combo.fixture, pick: combo.pick, ceiling: combo.ceiling } : null;
       base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: true, predictions: predictions.length });
     } catch (err: any) {
-      await backOffComboFixture(t.fixtureApiId, now);
-      base.failed++;
-      base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: false, error: err?.message ?? String(err) });
+      if (isBatchPending(err)) markDeferred(base, label, t.kickoff.toISOString());
+      else {
+        await backOffComboFixture(t.fixtureApiId, now);
+        base.failed++;
+        base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: false, error: err?.message ?? String(err) });
+      }
     }
     base.quotaRemaining = (await getUsageSnapshot()).remaining;
     return { ...base, elapsedMs: Date.now() - startedAt, comboPass };
@@ -839,10 +864,13 @@ export async function runEuropeanClubGeneration(opts: { authorId: string; now?: 
       base.results.push({ fixture: label, kickoff: target.kickoff, ok: true, predictions: europeanClubs.judgement.kept ? 1 : 0 });
       if (!europeanClubs.judgement.kept) europeanClubs.stoodDown = "generated, but no draft was Market-Confirmed; all drafts archived";
     } catch (err: any) {
-      const message = err?.message ?? String(err);
-      await backOffLaneFixture(target.fixtureApiId, now);
-      base.failed++;
-      base.results.push({ fixture: label, kickoff: target.kickoff, ok: false, error: message });
+      if (isBatchPending(err)) markDeferred(base, label, target.kickoff);
+      else {
+        const message = err?.message ?? String(err);
+        await backOffLaneFixture(target.fixtureApiId, now);
+        base.failed++;
+        base.results.push({ fixture: label, kickoff: target.kickoff, ok: false, error: message });
+      }
     }
 
     base.quotaRemaining = (await getUsageSnapshot()).remaining;
@@ -896,7 +924,8 @@ async function runVipPremiumGenerationInner(opts: { authorId: string; limit?: nu
       return { ...base, ok: false, reason: `api-football daily budget nearly exhausted (${usage.remaining} left)`, elapsedMs: Date.now() - startedAt, vipPremium };
     }
 
-    const selection = await selectVipPremiumTargets(now, Math.min(opts.limit ?? VIP_PREMIUM_RUN_LIMIT, VIP_PREMIUM_RUN_LIMIT), { warmOdds: true });
+    const runLimit = Math.min(opts.limit ?? VIP_PREMIUM_RUN_LIMIT, VIP_PREMIUM_RUN_LIMIT);
+    const selection = await selectVipPremiumTargets(now, runLimit + batchLookahead(), { warmOdds: true });
     Object.assign(vipPremium, {
       ...selection,
       targets: selection.targets.map((t) => ({
@@ -913,6 +942,7 @@ async function runVipPremiumGenerationInner(opts: { authorId: string; limit?: nu
     base.apiCallsSpent += selection.oddsCalls;
 
     for (const t of selection.targets) {
+      if (base.succeeded + base.failed >= runLimit) break; // waiting fixtures do not use the limit
       if (Date.now() - startedAt >= startCutoffMsForCategories(["FEATURED"], SOFT_DEADLINE_MS, VIP_PREMIUM_INTENT)) {
         base.reason = "soft deadline reached — remaining fixtures deferred to the next run";
         break;
@@ -930,7 +960,7 @@ async function runVipPremiumGenerationInner(opts: { authorId: string; limit?: nu
         if (extra && (!config || !selection.experiment?.quotas[lagosDateKey(t.kickoff)])) continue;
         if (extra && !await reserveExtraAttempt(t, config!, selection.experiment?.eligibleFixtures ?? [])) continue;
         const avoidPicks = await existingPicksOnFixture(t);
-        const generate = () => generateAndPersistPrediction({
+        const generate = () => generateAndPersistPrediction({ batchable: true,
           home: t.homeTeam,
           away: t.awayTeam,
           league: t.leagueName ?? "",
@@ -968,6 +998,7 @@ async function runVipPremiumGenerationInner(opts: { authorId: string; limit?: nu
         }
         base.results.push({ fixture: label, kickoff: t.kickoff.toISOString(), ok: true, predictions: predictions.length });
       } catch (err: any) {
+        if (isBatchPending(err)) { markDeferred(base, label, t.kickoff.toISOString()); continue; }
         const message = err?.message ?? String(err);
         await backOffVipPremiumFixture(t.fixtureApiId, now);
         base.failed++;

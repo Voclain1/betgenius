@@ -85,6 +85,8 @@ jobs:
         run: npx tsx scripts/check-favoured-result-pass.ts
       - name: Free picks per match (at most two; combos and paid tiers exempt)
         run: npx tsx scripts/check-free-single-cap.ts
+      - name: Model spend (half-price batch for scheduled passes, cached system prompt, instant fallbacks)
+        run: npx tsx scripts/check-model-batch.ts
       - name: Prediction updates workspace (evidence diff, decision rules, quota order, admin-only guards)
         run: npx tsx scripts/check-prediction-updates.ts
       - name: Early evidence freshness, queue, odds-yield and API telemetry checks

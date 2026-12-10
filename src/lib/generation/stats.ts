@@ -44,6 +44,8 @@ export const MODEL_PRICES: Array<{ match: string; input: number; output: number;
   // Anthropic list price; used by scripts/compare-models.ts and, if adopted,
   // by the panel. Prompts over 100K tokens price higher, which this app never sends.
   { match: "anthropic:claude-haiku-5-5", input: 0.1, output: 0.5 },
+  // Message Batches: every token at half price (src/lib/ai/modelBatch.ts).
+  { match: "anthropic:claude-haiku-5-5:batch", input: 0.05, output: 0.25, note: "batch rate" },
 ];
 
 /** Used when no price is known, so an unrecognised model reports zero rather than crashing the panel. */

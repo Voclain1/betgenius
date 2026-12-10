@@ -9,6 +9,7 @@ import { experimentScope } from "@/lib/vipQuotaExperiment";
  */
 import Anthropic from "@anthropic-ai/sdk";
 import type { AIProvider, CompletionRequest, CompletionResult } from "@/lib/ai/providers/types";
+import { completeThroughBatch } from "@/lib/ai/modelBatch";
 
 export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
 
@@ -44,13 +45,21 @@ async function completeAnthropic(req: CompletionRequest, e: AnthropicEffort | un
   if (experiment && model !== experiment.config.model) throw new Error("quota experiment: model changed");
   const client = new Anthropic({ timeout: 90_000, maxRetries: experiment ? 0 : maxRetries });
 
-  const res = await client.messages.create({
+  // The system prompt (~5,800 tokens) is the same for every call of a kind, so
+  // it is cached: a repeat within five minutes reads it at a tenth of the
+  // price. The quota experiment keeps the plain request it was measured with.
+  const params: Anthropic.Messages.MessageCreateParamsNonStreaming = {
     model,
     max_tokens: 16000,
-    system: req.system,
+    system: experiment ? req.system : [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: req.user }],
     ...(e ? { output_config: { effort: e } } : {}),
-  });
+  };
+  // Scheduled passes may answer through a half-price batch (src/lib/ai/modelBatch.ts);
+  // everything else, and every experiment call, is instant.
+  const { message: res, batched } = experiment
+    ? { message: await client.messages.create(params), batched: false }
+    : await completeThroughBatch(params, req.label, () => client.messages.create(params));
 
   if (experiment) await experiment.afterModel(`anthropic:${model}`, {
     promptTokens: res.usage.input_tokens ?? null,
@@ -70,14 +79,20 @@ async function completeAnthropic(req: CompletionRequest, e: AnthropicEffort | un
     .join("")
     .trim();
 
+  // promptTokens is the BILLED-EQUIVALENT input: cache writes cost 1.25x and
+  // cache reads 0.1x of a normal input token, so the spend panel stays right.
+  const cacheWrite = res.usage.cache_creation_input_tokens ?? 0;
+  const cacheRead = res.usage.cache_read_input_tokens ?? 0;
+  const promptTokens = res.usage.input_tokens == null ? null : res.usage.input_tokens + Math.round(cacheWrite * 1.25 + cacheRead * 0.1);
   return {
     text,
     usage: {
-      promptTokens: res.usage.input_tokens ?? null,
+      promptTokens,
       // Thinking is billed as output and already included in output_tokens.
       outputTokens: res.usage.output_tokens ?? null,
-      totalTokens: (res.usage.input_tokens ?? 0) + (res.usage.output_tokens ?? 0) || null,
+      totalTokens: (promptTokens ?? 0) + (res.usage.output_tokens ?? 0) || null,
     },
-    model: `anthropic:${model}`,
+    // ":batch" marks an answer billed at the batch rate (half price; see stats.ts).
+    model: `anthropic:${model}${batched ? ":batch" : ""}`,
   };
 }

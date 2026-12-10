@@ -1455,3 +1455,32 @@ model PaidQuotaAttempt {
   @@index([spendDay])
   @@index([kickoffDay])
 }
+
+// Scheduled model calls sent through the Message Batches API at half price
+// (src/lib/ai/modelBatch.ts). One row per logical call: a pass queues it, the
+// next run of the pass collects the answer and carries on through the same
+// checks as an instant call. Rows past their use are kept briefly for the
+// spend audit and then pruned.
+model ModelBatchRequest {
+  id          String    @id @default(cuid())
+  /// Logical call: pass intent | fixture | kickoff | categories # call number.
+  key         String    @unique
+  /// QUEUED -> SUBMITTING -> SUBMITTED -> COLLECTING -> SUCCEEDED | FAILED; then CONSUMED or ABANDONED.
+  status      String    @default("QUEUED")
+  /// Message request params (model, max_tokens, system, messages, output_config).
+  params      Json
+  label       String
+  kickoff     DateTime?
+  batchId     String?
+  claim       String?
+  /// The model's Message (content, stop_reason, usage) once the batch ended.
+  result      Json?
+  error       String?
+  createdAt   DateTime  @default(now())
+  submittedAt DateTime?
+  completedAt DateTime?
+  consumedAt  DateTime?
+
+  @@index([status])
+  @@index([batchId])
+}
