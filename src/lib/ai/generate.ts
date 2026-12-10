@@ -30,6 +30,7 @@ import { FAVOURED_RESULT_INTENT, isFavouredMarket } from "@/lib/favouredResultPa
 import type { DirectedMarket } from "@/lib/directedMarkets";
 import { findSelection, toBookmakerSelection } from "@/lib/odds";
 import { VIP_ROUTE_PROVENANCE, BANKER_INTENT_PROVENANCE, STANDARD_CURATED_PROVENANCE } from "@/lib/geniusCuration";
+import { batchEligible, batchKeyFor, isBatchPending, withModelBatch } from "@/lib/ai/modelBatch";
 import { GOALS_INTENT, GOALS_GENERATED_PROVENANCE, GOALS_PERSISTED_CATEGORIES, pickGoalsDraft, type GoalsDraftRejection } from "@/lib/goalsGeneration";
 
 /**
@@ -61,6 +62,12 @@ export class CertaintyLanguageError extends Error {
 }
 
 export type GenerateFixtureInput = {
+  /**
+   * A scheduled pass's call that may go through a half-price batch
+   * (src/lib/ai/modelBatch.ts). Never set by admin, manual or rewrite paths.
+   * Not persisted.
+   */
+  batchable?: boolean;
   /** Internal immutable attribution; never a qualification bypass. */
   quotaExperiment?: string;
   /** Dedicated early FREE row cannot auto-publish if generation-time price checks flagged it. */
@@ -156,16 +163,25 @@ export type GenerateFixtureInput = {
  * "gemini:gemini-2.5-flash" or "groq:openai/gpt-oss-120b") — see
  * src/lib/ai/analysis.ts for the fallback chain.
  */
-export async function generateAndPersistPrediction(rawInput: GenerateFixtureInput) {
+export async function generateAndPersistPrediction(withFlag: GenerateFixtureInput) {
+  const { batchable, ...rawInput } = withFlag;
+  // A scheduled pass's match at least BATCH_MIN_LEAD_MS away: its model calls
+  // may be answered by a half-price batch on a later run of the pass.
+  const kickoff = new Date(rawInput.kickoff);
+  const batched = batchable === true && !rawInput.manual && !rawInput.quotaExperiment && batchEligible(kickoff);
   // Every failure, from every path, lands in the failed-generation log the
   // admin sees (src/lib/generationFailures.ts); a later success for the same
   // match closes it.
   try {
-    const result = await generateUnlogged(rawInput);
+    const result = batched
+      ? await withModelBatch(batchKeyFor({ ...rawInput, kickoff }), kickoff, () => generateUnlogged(rawInput))
+      : await generateUnlogged(rawInput);
     const first = result.predictions[0];
     if (first) await resolveGenerationFailures(rawInput, { home: first.homeTeamApiId ?? null, away: first.awayTeamApiId ?? null });
     return result;
   } catch (err) {
+    // Queued for a batch: not a failure, the pass collects it on a later run.
+    if (isBatchPending(err)) throw err;
     await recordGenerationFailure(rawInput, err);
     throw err;
   }

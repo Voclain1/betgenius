@@ -80,6 +80,8 @@ export function paidRouteProviderChain(primary = process.env.PAID_ROUTE_PRIMARY_
  * copy that runs.
  */
 export function shouldFailOver(err: unknown): boolean {
+  // A call queued for a half-price batch is not a failure: never ask another model.
+  if ((err as { name?: unknown } | null)?.name === "BatchPendingError") return false;
   if (isModelUnavailable(err) || isQuotaExhausted(err)) return true;
   const e = err as { name?: unknown; message?: unknown; cause?: unknown; status?: unknown };
   // Anthropic: 529 overloaded and other 5xx arrive as a numeric status.
