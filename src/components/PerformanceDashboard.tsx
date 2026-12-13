@@ -22,9 +22,9 @@ const date = (d: Date | null) =>
     : "Unavailable";
 const EXCLUSION_LABELS: Record<string, string> = {
   MISSING_FIXTURE: "no matching fixture on file",
-  MISSING_TIMESTAMPS: "missing publication or settlement time",
+  MISSING_TIMESTAMPS: "missing publication or result time",
   PUBLISHED_AFTER_KICKOFF: "published after kickoff",
-  SETTLED_OUT_OF_RANGE: "settlement time out of range",
+  SETTLED_OUT_OF_RANGE: "result time out of range",
   MISSING_FINAL_SCORE: "no final score on file",
   INVALID_SELECTION: "choice could not be read",
   QUARTER_LINE: "quarter-goal line",
