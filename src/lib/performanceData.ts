@@ -50,7 +50,10 @@ export async function loadPerformance(
       ],
     },
     select: PERFORMANCE_SELECT,
-    orderBy: [{ kickoff: "asc" }, { id: "asc" }],
+    // Latest first, so the cap keeps the most recent predictions. The
+    // previous ascending order silently dropped the newest records
+    // whenever a period held more than PERFORMANCE_CAP rows.
+    orderBy: [{ kickoff: "desc" }, { id: "desc" }],
     take: PERFORMANCE_CAP + 1,
   });
   return {

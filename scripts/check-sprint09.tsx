@@ -135,13 +135,15 @@ eq(performanceSummary(rows.slice(0, 19), now).roi, null);
 s = performanceSummary([...rows, rows[0]], now);
 eq(s.published, 20);
 eq(s.net, 4);
+// Distinct selections in one market are separate picks, not duplicates:
+// the BTTS Yes pick verifies; the BTTS No pick disagrees with the score.
 s = performanceSummary(
-  [base, { ...base, id: "duplicate", selection: { value: "NO" } }],
+  [base, { ...base, id: "distinct", selection: { value: "NO" } }],
   now,
 );
-eq(s.duplicates, 2);
-eq(s.verified, 0);
-eq(s.eligible, 0);
+eq(s.duplicates, 0);
+eq(s.verified, 1);
+eq(s.eligible, 1);
 eq(duplicateIds([base, { ...base, id: "d" }]).size, 2);
 eq(
   performanceSummary([{ ...base, outcome: "PENDING" }], now).recordedSettled,
@@ -216,14 +218,17 @@ eq(
 );
 eq(settlementVerified({ ...base, fixtureApiId: 0 }, now), false);
 eq(historyPrice({ ...base, fixtureApiId: -1 }), null);
-eq(settlementVerified({ ...base, marketConfirmation: null }, now), false);
+// Result verification does not require an odds snapshot; returns do.
+eq(settlementVerified({ ...base, marketConfirmation: null }, now), true);
 eq(
   performanceSummary([{ ...base, marketConfirmation: null }], now)
     .recordedSettled,
   1,
 );
-eq(performanceSummary([{ ...base, marketConfirmation: null }], now).decided, 0);
-eq(settlementVerified({ ...base, rewriteCount: 1 }, now), false);
+eq(performanceSummary([{ ...base, marketConfirmation: null }], now).decided, 1);
+eq(performanceSummary([{ ...base, marketConfirmation: null }], now).eligible, 0);
+eq(settlementVerified({ ...base, rewriteCount: 1 }, now), true);
+eq(performanceSummary([{ ...base, rewriteCount: 1 }], now).eligible, 0);
 for (const line of [2.25, 2.75, Infinity]) {
   const quarter = {
     ...base,
