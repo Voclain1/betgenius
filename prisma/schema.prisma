@@ -1275,10 +1275,18 @@ model PaymentAttempt {
   /// the webhook, the callback and a reconcile all converge on one row rather
   /// than logging the same attempt three times.
   reference       String    @unique
-  /// Who took the money: PAYSTACK, FLUTTERWAVE, BANK (direct transfer to our
-  /// account, approved by an admin) or USDT (likewise). Every row before this
-  /// column existed is Paystack, hence the default.
+  /// Who took the money: PAYSTACK, FLUTTERWAVE, KORAPAY, BACHS, BANK (direct
+  /// transfer to our account, approved by an admin) or USDT (likewise). Every
+  /// row before this column existed is Paystack, hence the default.
   provider        String    @default("PAYSTACK")
+  /// Provider-side identifiers (Bachs checkout session / charge). Unique so
+  /// one provider payment can never be attached to two local intents; null
+  /// for providers that do not expose them and for historical rows.
+  providerCheckoutId String? @unique
+  providerPaymentId  String? @unique
+  /// sandbox | live for providers with separated environments (Bachs).
+  /// A sandbox payment must never grant against a live intent or vice versa.
+  providerEnvironment String?
   userId          String?
   tier            String?
   /// Paystack's channel: card, bank, bank_transfer, ussd, qr, mobile_money.
@@ -1332,6 +1340,32 @@ model PaymentAttempt {
   @@index([occurredAt])
   @@index([category])
   @@index([userId])
+  @@index([provider, status, occurredAt])
+}
+
+/// One row per signed provider webhook delivery we accepted for processing
+/// (Bachs). The unique event id is the deduplication ledger: at-least-once
+/// redelivery of a PROCESSED event is a no-op, while a FAILED one may be
+/// reprocessed when the provider retries. No raw payload is stored — it can
+/// carry payer details; only ids, type and outcome are kept.
+model PaymentEvent {
+  id                  String    @id @default(cuid())
+  provider            String
+  environment         String
+  eventId             String
+  type                String
+  reference           String?
+  providerCheckoutId  String?
+  providerPaymentId   String?
+  /// RECEIVED | PROCESSED | IGNORED | FAILED
+  status              String    @default("RECEIVED")
+  error               String?
+  receivedAt          DateTime  @default(now())
+  processedAt         DateTime?
+
+  @@unique([provider, environment, eventId])
+  @@index([reference])
+  @@index([providerPaymentId])
 }
 
 // ---------------------------------------------------------------------------

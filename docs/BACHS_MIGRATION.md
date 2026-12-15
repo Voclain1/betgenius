@@ -1,33 +1,131 @@
-# Bachs payment migration — draft, not release-ready
+# Bachs payment setup — implemented, not activated
 
-## Confirmed baseline (master audit, 2026-12-13)
-- VIP NGN 14,900; Premium NGN 29,900; 30-day access, no automatic renewal. USD 11 / 21 are reference figures and existing manual USDT price points, not automatically an approved new card price.
-- `src/lib/payments/methods.ts` controls checkout visibility; Paystack is currently enabled by secret presence.
-- `src/lib/payments/grant.ts` provides a shared transactional exactly-once non-Paystack entitlement grant. Preserve this behavior and all existing historical rows, receipts and pending references.
-- Direct verified business-bank transfer remains independent.
-- Production uses VPS private environment configuration. No secrets in the repository.
+Status: engineering complete in draft PR #259. **Nothing is merged, deployed
+or activated.** Bachs checkout defaults OFF and cannot turn on by secret
+presence alone. Sandbox qualification and merchant approval are still owner
+gates (see Runbook). Do not misrepresent the nature of paid football
+analysis subscriptions to the provider; corridors depend on actual approval.
 
-## Provider contract
-- Official API: https://docs.bachs.io/api-reference/overview
-- Checkout creation: https://docs.bachs.io/api-reference/payments/create-checkout-session
-- Checkout retrieval: https://docs.bachs.io/api-reference/checkout-sessions/get-checkout-session
+## Baseline (unchanged)
+- VIP NGN 14,900; Premium NGN 29,900; 30-day access, no automatic renewal.
+  USD 11 / 21 are reference figures and manual USDT price points, NOT an
+  approved Bachs card price. Bachs checkouts quote the NGN base amount;
+  adaptive pricing may collect another currency, but the session's base
+  amount/currency must match the NGN quote exactly or nothing is granted.
+- `src/lib/payments/grant.ts` remains the shared exactly-once ledger grant.
+- Direct verified bank transfer, USDT, Korapay and Flutterwave are unchanged.
+
+## Provider contract (official docs, verified 2026-12-16)
+- Checkout guide: https://docs.bachs.io/guides/checkout/checkout-sessions
+- Create session: https://docs.bachs.io/api-reference/payments/create-checkout-session
+- Session object: https://docs.bachs.io/api-reference/checkout-sessions/object
 - Webhooks: https://docs.bachs.io/guides/webhooks/overview
-- Use one-time hosted checkout (existing 30-day access); no automatic renewal without explicit product approval. NGN base quote retained. Verify supported foreign-currency conversion and crypto behavior in sandbox, including authoritative base amount vs collected currency and fees.
-- Bachs payment corridors depend on actual merchant approval; do not misrepresent the nature of paid football analysis subscriptions.
-- Verify raw-body V2 signature, replay window and rotating signatures; legacy signature supported. A valid signature and checkout redirect are not proof of payment.
+- Digital products: https://docs.bachs.io/build/use-cases/digital-products
+- One-time hosted checkout via raw `pricing` {amount decimal string,
+  currency NGN}; exactly one pricing source. `reference` unique per account
+  for good. `Idempotency-Key` replays for 24h. Success redirect appends
+  `?checkout_id=` and grants nothing by itself.
+- `checkout.completed` + `collection.succeeded`, either first, at-least-once;
+  check `payment_status` (free checkouts fire completed with
+  `no_payment_required`). Signed HMAC-SHA256 over `{timestamp}.{raw_body}`,
+  V2 header with repeated `v1=` during rotation; 5xx/408/429 retry.
+- Sandbox `https://sandbox-api.bachs.io` (`sk_sandbox_…`), live
+  `https://api.bachs.io` (`sk_live_…`), keys environment-scoped. Corridors
+  (USD_CARD, NGN_CARD, NGN_BANK_TRANSFER, NGN_OPAY, MOMO_*, CRYPTO) only
+  appear when the merchant account is enabled for them; restricting can
+  only narrow. We do not restrict, so enabled corridors show as approved.
+- Refund amounts are in the settlement currency; `refund.paid` is final.
+  Dispute lost returns the disputed amount to the customer.
 
-## Remaining engineering in this same draft PR
-1. Inspect every provider-aware schema, API, checkout surface, analytics, admin, email, reconciliation and deploy configuration. Use additive storage for provider checkout ID and immutable amount/currency/account/tier, provider payment ID uniqueness, environment separation, and event processing. Reserve local intent before external request; deterministic provider idempotency and recovery after ambiguous timeouts.
-2. Implement server-only Bachs client with scoped keys, sandbox/live host isolation, hosted URL validation, bounded requests, server price, customer and reference binding. Do not accept browser amounts or grant from a redirect.
-3. Verify provider session and payment server-side against original immutable intent, confirm collected/settled base amount semantics with sandbox evidence; reject underpayment, mismatched reference, user, session, currency, status and duplicates. Reuse atomic ledger grant; ensure callback/webhook/reconcile races grant once, stale events never overwrite success.
-4. Add authenticated initialization/verification and signed webhook; persist event handling safely and retry transient failure; reconcile pending sessions and handle refunds/disputes with an explicit policy. Preserve existing payment records and receipts, provider labels, funnel reporting and admin filters.
-5. Add explicit independently reversible Bachs checkout enablement and Paystack new-checkout disablement; preserve Paystack verification, existing callbacks/webhooks and outstanding references even after new checkouts switch. Keep direct bank transfer visible if approved and configured. Other gateways unchanged unless owner requests otherwise.
-6. Use separate sandbox/live keys and signing secrets through private VPS environment; update deploy preservation and checks. No live defaults, no accidental activation, no secret logging.
-7. Add unit, PostgreSQL concurrency, browser, old-reference and regression tests; integrate them into existing CI. Test sandbox local/international card, transfer, crypto and mobile money where available; test failed, expired, underpaid, duplicate, delayed, forged and replayed notifications.
-8. Require explicit merchant approval and enabled methods, verified settlement, live smoke authorization and rollback runbook before cutover.
+## What is implemented
+1. **Intent-first storage (additive schema).** `PaymentAttempt` gains
+   `providerCheckoutId`/`providerPaymentId` (unique, nullable) and
+   `providerEnvironment`; new `PaymentEvent` table is the webhook dedupe
+   ledger (unique provider+environment+eventId, no raw payload stored).
+   The pending intent (reference `bc_<TIER>_p2_<32hex>`, user, tier,
+   amount, NGN, environment) is reserved before any external request.
+   Schema process is `prisma db push`: additive and backward-compatible,
+   old code ignores the new columns/table. **Not applied to production.**
+   CI schema-sync will fail until the additive push is run — that is the
+   intended guard, and the push must precede/with the code deploy.
+2. **Server-only client** (`src/lib/payments/bachs.ts`): scoped env keys,
+   sandbox/live host isolation with key-prefix validation, 10s bounded
+   timeouts, one idempotent retry with the same key+body, hosted-URL
+   allowlist (https `*.bachs.io`), server-side price, customer + metadata
+   binding. Browser amounts are never accepted.
+3. **Verification.** Return page, webhook and reconcile all re-fetch the
+   session from Bachs and check status, payment_status, reference, session
+   id, base amount/currency exactness, customer email, metadata user/tier,
+   one-time (non-recurring) mode and provider-payment uniqueness against
+   the immutable intent. Underpayment, mismatch and duplicates are refused
+   and recorded. Grant is exactly once; refunded/reversed rows are never
+   resurrected by stale events; stale unpaid states never overwrite success.
+4. **Webhook** `/api/payments/bachs/webhook`: raw-body V2/legacy signature
+   with 300s replay window, persisted event handling (processed duplicates
+   are no-ops, failed deliveries reprocess on retry), 503 for transient
+   verification failure so Bachs retries, 400 for forged deliveries.
+   `collection.underpaid` flags the intent and grants nothing.
+5. **Refund/dispute policy.** Full `refund.paid` (comparable currency) or
+   `dispute.lost`: revoke the 30 days that payment bought (period shortened
+   by one paid period, later extensions preserved). Partial refund or
+   uncomparable settlement currency: retain access, flag `REFUND_REVIEW`
+   for admin. Dispute open: flag only. Dispute won: clear flag.
+6. **Flags, independently reversible, default OFF.**
+   `BACHS_CHECKOUT_ENABLED=on` plus scoped key+webhook secret for
+   `BACHS_ENVIRONMENT` (sandbox unless explicitly `live`) shows Bachs.
+   `PAYSTACK_NEW_CHECKOUT_DISABLED=on` stops new Paystack checkouts only;
+   Paystack verification, webhook and outstanding references keep working.
+   Both flags are preserved across deploys by
+   `deploy/ops/merge-rollout-env.py` and never promoted by an incoming
+   secret. Pricing copy names Bachs only when enabled.
+7. **Tests.** `scripts/check-bachs-signature.ts` (13 assertions, now in
+   preflight), `scripts/check-bachs.ts` (flags/isolation, verification,
+   refund policy, mocked idempotent client), `check-payments.ts` in
+   preflight, `scripts/check-bachs-db.ts` PostgreSQL concurrency
+   (exactly-once race, provider-id and event uniqueness) in the
+   integration tier. `scripts/reconcile-bachs.ts` dry-run/`--apply <ref>`.
 
-## First committed work
-Isolated signature verifier and regression assertions; not imported by any production route. Run `npx tsx scripts/check-bachs-signature.ts`. Execution and CI not yet verified. No schema or production settings changed.
+## Runbook — owner steps (no keys or OTP in chat, ever)
+1. **Merchant approval.** Confirm with Bachs that paid football analysis
+   subscriptions are an approved category; confirm enabled corridors
+   (local/international card, bank transfer, OPay, mobile money, crypto),
+   currencies, adaptive-pricing behaviour and the settlement account.
+2. **Sandbox keys.** In the Bachs dashboard (sandbox), Developer Portal →
+   API keys: create a scoped key (payments write/read; webhooks read if
+   managing endpoints by API). Put it in the VPS private env as
+   `BACHS_SANDBOX_SECRET_KEY`. Never commit it.
+3. **Sandbox webhook.** Developer Portal → Webhooks → Add destination:
+   `https://<staging-or-production-domain>/api/payments/bachs/webhook`,
+   subscribe `checkout.completed`, `collection.succeeded`,
+   `checkout.expired`, `collection.failed`, `collection.underpaid`,
+   `refund.created`, `refund.paid`, `refund.failed`, `dispute.created`,
+   `dispute.updated`, `dispute.won`, `dispute.lost`. Copy the signing
+   secret into `BACHS_SANDBOX_WEBHOOK_SECRET`.
+4. **Schema.** Run the additive `prisma db push` (db-push workflow) before
+   deploying this code; verify schema-sync green afterwards.
+5. **Sandbox qualification.** Deploy with `BACHS_ENVIRONMENT=sandbox`,
+   `BACHS_CHECKOUT_ENABLED=on` on the VPS (flags are preserved across
+   deploys; set them on the host, not in the incoming secret). Buy VIP and
+   Premium with test cards; verify: grant once, return-page and webhook
+   race, closed-tab webhook grant, declined card grants nothing, expired
+   checkout, underpaid transfer/crypto if enabled, refund revocation,
+   duplicate event delivery. Record evidence without secrets. Confirm the
+   collected-vs-base amount semantics for any non-NGN collection before
+   relying on it — the code checks the NGN base total exactly.
+6. **Live keys + webhook.** Repeat steps 2–3 in production mode:
+   `BACHS_LIVE_SECRET_KEY`, `BACHS_LIVE_WEBHOOK_SECRET`, production webhook
+   endpoint with the same events. Sandbox and live share nothing.
+7. **Cutover.** Set `BACHS_ENVIRONMENT=live`, `BACHS_CHECKOUT_ENABLED=on`;
+   run one authorised live smoke purchase and refund it. Only then, if
+   desired, set `PAYSTACK_NEW_CHECKOUT_DISABLED=on`. Watch
+   `/admin/payments` and webhook deliveries.
+8. **Rollback.** Set `BACHS_CHECKOUT_ENABLED=off` (Bachs disappears;
+   in-flight Bachs webhooks still verify and grant) and/or
+   `PAYSTACK_NEW_CHECKOUT_DISABLED=off` (Paystack checkouts return).
+   No data rollback is needed: new columns/table are additive and ignored
+   by older code.
 
-## Merchant-access blocker
-Browser Use insufficient credits; account not authenticated. Bachs offers a read-only OAuth MCP at https://mcp.bachs.io/mcp (https://docs.bachs.io/build/ai/mcp). This can verify account capabilities and compliance but cannot configure keys/webhooks; never send keys or OTP in chat. Dashboard access and secure deployment environment are still needed.
+## Remaining gates
+Merchant approval + enabled corridors; sandbox qualification evidence;
+additive schema push; live keys/webhook in VPS env; live smoke
+authorisation; merge and deploy approval. Until then Bachs stays off.

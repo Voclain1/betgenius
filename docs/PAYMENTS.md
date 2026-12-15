@@ -7,15 +7,27 @@ work the same whichever was used.
 
 | Method | Switched on by (Vercel env) | Confirmed by |
 | --- | --- | --- |
-| Paystack | `PAYSTACK_SECRET_KEY` | Paystack, automatically (unchanged: `src/lib/paystack/`) |
+| Bachs | `BACHS_CHECKOUT_ENABLED=on` + scoped key/webhook secret for `BACHS_ENVIRONMENT` | Bachs, automatically (see `docs/BACHS_MIGRATION.md`) |
+| Paystack | `PAYSTACK_SECRET_KEY` (unless `PAYSTACK_NEW_CHECKOUT_DISABLED=on`) | Paystack, automatically (unchanged: `src/lib/paystack/`) |
 | Korapay | `KORAPAY_SECRET_KEY` | Korapay, automatically |
 | Flutterwave | `FLUTTERWAVE_SECRET_KEY` **and** `FLUTTERWAVE_SECRET_HASH` | Flutterwave, automatically |
 | Bank transfer | `BANK_TRANSFER_BANK_NAME`, `BANK_TRANSFER_ACCOUNT_NUMBER`, `BANK_TRANSFER_ACCOUNT_NAME` | An admin, by hand |
 | USDT | `USDT_WALLET_ADDRESS` (`USDT_NETWORK`, default `TRC20`) | An admin, by hand |
 
 A method appears only when all of its settings exist, so adding or removing one
-is a Vercel change plus a redeploy, no code. With only Paystack on, the pricing
-page goes straight to Paystack as it always has.
+is an environment change plus a redeploy, no code. Bachs is the exception: it
+also needs its explicit enable flag, so secret presence alone never turns it
+on. With one method on, the pricing page goes straight to it.
+
+## Bachs
+
+Full setup, cutover and rollback runbook: `docs/BACHS_MIGRATION.md`. In short:
+hosted one-time checkout quoting the NGN price, intent reserved locally before
+the external request, access granted only after server-side session
+verification against that intent, signed webhooks deduplicated in
+`PaymentEvent`, full refunds and lost disputes revoke the period bought.
+`PAYSTACK_NEW_CHECKOUT_DISABLED=on` stops new Paystack checkouts without
+touching Paystack verification, webhooks or outstanding references.
 
 ## Korapay
 

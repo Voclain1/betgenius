@@ -75,10 +75,11 @@ const OUR_REFERENCE = /^bg_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
 // a bank / USDT transfer an admin approved. Both are BetGenius checkouts.
 const FLUTTERWAVE_REFERENCE = /^fw_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
 const KORAPAY_REFERENCE = /^kp_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
+const BACHS_REFERENCE = /^bc_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
 const MANUAL_REFERENCE = /^manual_BG-[A-Z0-9]{6}$/;
 
 export function attemptOrigin(reference: string, userId: string | null): AttemptOrigin {
-  if (OUR_REFERENCE.test(reference) || FLUTTERWAVE_REFERENCE.test(reference) || KORAPAY_REFERENCE.test(reference) || MANUAL_REFERENCE.test(reference)) return "CHECKOUT";
+  if (OUR_REFERENCE.test(reference) || FLUTTERWAVE_REFERENCE.test(reference) || KORAPAY_REFERENCE.test(reference) || BACHS_REFERENCE.test(reference) || MANUAL_REFERENCE.test(reference)) return "CHECKOUT";
   if (userId) return "LEGACY";
   return "EXTERNAL";
 }

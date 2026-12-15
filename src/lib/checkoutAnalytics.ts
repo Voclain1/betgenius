@@ -18,6 +18,8 @@ export function paymentProviderName(
     ? "Flutterwave"
     : provider === "korapay"
       ? "Korapay"
+      : provider === "bachs"
+        ? "Bachs"
       : provider === "paystack"
         ? "Paystack"
         : "Your payment provider";

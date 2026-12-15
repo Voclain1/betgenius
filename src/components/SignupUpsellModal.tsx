@@ -105,7 +105,7 @@ export function SignupUpsellModal({
         body: JSON.stringify({ tier: selected }),
       });
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error?.formErrors?.[0] || "Failed to initialize");
+      if (!res.ok) throw new Error((typeof j.error === "string" ? j.error : j.error?.formErrors?.[0]) || "Failed to initialize");
       // Leaving for Paystack counts as having dealt with the offer. Without
       // this, abandoning the checkout and pressing Back reopens the modal on a
       // page they have already answered.

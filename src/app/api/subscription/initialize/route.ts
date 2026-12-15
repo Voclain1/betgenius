@@ -7,6 +7,7 @@ import { koboFor } from "@/lib/pricing";
 import { newCheckoutReference } from "@/lib/paystack/checkoutReference";
 import { recordCheckoutStart } from "@/lib/paystack/recordCheckoutStart";
 import { z } from "zod";
+import { paystackNewCheckoutDisabled } from "@/lib/payments/methods";
 
 /**
  * TEMPORARY: ONE-TIME PAYMENTS, NOT RECURRING SUBSCRIPTIONS.
@@ -44,6 +45,11 @@ const Body = z.object({
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  // Cutover switch: stops NEW Paystack checkouts only. Verification, the
+  // webhook and outstanding references keep working (separate routes).
+  if (paystackNewCheckoutDisabled()) {
+    return NextResponse.json({ error: "Paystack checkout is not available right now. Choose a plan on the pricing page." }, { status: 400 });
+  }
   const parsed = Body.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
