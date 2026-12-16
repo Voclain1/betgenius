@@ -5,6 +5,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
 import { shouldShowSignupUpsell, signupUpsellKey } from "@/lib/signupUpsell";
+import { CurrencySwitcher, useDisplayCurrency } from "@/components/CurrencySwitcher";
 
 /**
  * The post-signup plan offer.
@@ -47,6 +48,7 @@ export function SignupUpsellModal({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<PaidTier | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { currency, setCurrency, localEstimate } = useDisplayCurrency();
 
   useEffect(() => {
     let dismissed = false;
@@ -150,6 +152,10 @@ export function SignupUpsellModal({
           </button>
         </div>
 
+        <div className="mt-3">
+          <CurrencySwitcher currency={currency} setCurrency={setCurrency} compact />
+        </div>
+
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {PLAN_TIERS.map((t) => {
             const price = PLAN_PRICING[t.id];
@@ -160,10 +166,14 @@ export function SignupUpsellModal({
                   {t.name}
                 </div>
                 <div className="mt-1 text-2xl font-bold text-gray-100">
-                  {formatNgn(price.ngn)}
+                  {localEstimate(price.ngn) ?? formatNgn(price.ngn)}
                   <span className="text-sm font-normal text-gray-400">/30 days</span>
                 </div>
-                <div className="mt-0.5 text-xs text-gray-400">≈ {formatUsd(price.usd)} — billed in naira</div>
+                <div className="mt-0.5 text-xs text-gray-400">
+                  {localEstimate(price.ngn)
+                    ? `${formatNgn(price.ngn)} equivalent · final ${currency} amount at Bachs checkout`
+                    : `≈ ${formatUsd(price.usd)} — billed in naira`}
+                </div>
                 {/* Same promise the pricing page makes. While recurring billing
                     is unavailable, nothing may imply a card is charged again. */}
                 <div className="mt-1 text-xs text-gray-300">30-day access — renew when it ends.</div>

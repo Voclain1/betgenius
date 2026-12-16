@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
 import { trackEvent } from "@/lib/clientAnalytics";
-import { DISPLAY_CURRENCIES, detectDisplayCurrency, formatDisplay, type DisplayCurrency } from "@/lib/localCurrency";
+import { CurrencySwitcher, useDisplayCurrency } from "@/components/CurrencySwitcher";
 
 // Prices AND plan copy come from lib/pricing — the same table the checkout
 // charges from, so the page, the post-signup modal and the invoice cannot
@@ -44,22 +44,7 @@ export default function Pricing() {
   const [methods, setMethods] = useState<Method[]>([]);
   const [usdtNetwork, setUsdtNetwork] = useState("TRC20");
   const [choosing, setChoosing] = useState<PaidTier | null>(null);
-  // Display-only local currency: auto-detected, manually switchable.
-  // The charge stays the naira price; Bachs shows the final converted
-  // amount at checkout, so estimates are labelled approximate.
-  const [currency, setCurrency] = useState<DisplayCurrency>("NGN");
-  const [rates, setRates] = useState<Record<string, number>>({});
-  useEffect(() => {
-    const saved = window.localStorage.getItem("display-currency");
-    setCurrency(saved && DISPLAY_CURRENCIES.some((c) => c.code === saved)
-      ? (saved as DisplayCurrency)
-      : detectDisplayCurrency());
-    fetch("/api/fx").then((r) => (r.ok ? r.json() : null))
-      .then((j: { rates?: Record<string, number> } | null) => { if (j?.rates) setRates(j.rates); })
-      .catch(() => {});
-  }, []);
-  const localEstimate = (ngn: number): string | null =>
-    currency !== "NGN" && rates[currency] ? `≈ ${formatDisplay(ngn, currency, rates[currency])}` : null;
+  const { currency, setCurrency, localEstimate } = useDisplayCurrency();
   // Bachs is the main processor: it gets the prominent panel, every other
   // enabled method sits in a closed disclosure below it. If Bachs is ever
   // switched off, the first remaining method takes the prominent slot so
@@ -168,21 +153,8 @@ export default function Pricing() {
           <li>✓ Secure checkout</li>
           <li>✓ Unlocks on confirmation</li>
         </ul>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm text-gray-200">
-          <label htmlFor="display-currency" className="font-bold">🌍 Your currency</label>
-          <select
-            id="display-currency"
-            value={currency}
-            onChange={(e) => { setCurrency(e.target.value as DisplayCurrency); window.localStorage.setItem("display-currency", e.target.value); }}
-            className="rounded-full border-2 border-brand bg-brand-card px-4 py-2 text-sm font-bold text-gray-100 shadow-lg"
-          >
-            {DISPLAY_CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>{c.label}</option>
-            ))}
-          </select>
-          {currency !== "NGN" && (
-            <span className="w-full text-xs font-semibold text-brand">Pay in {currency} with mobile money at Bachs checkout — no card needed</span>
-          )}
+        <div className="mt-5">
+          <CurrencySwitcher currency={currency} setCurrency={setCurrency} />
         </div>
       </header>
 
