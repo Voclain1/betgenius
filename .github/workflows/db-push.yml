@@ -84,8 +84,13 @@ jobs:
             echo "Nothing to push: the database already matches the schema."
           fi
 
-      - name: Push (additive only; refuses data loss)
-        run: npx prisma db push --skip-generate
+            # --accept-data-loss is safe here ONLY because the Plan step above has
+            # already refused any non-additive plan (DROP / type change / rename),
+            # and callers can bind the exact reviewed plan via expected_plan_sha256.
+            # Prisma otherwise blocks adding a unique constraint on a brand-new
+            # nullable column, where existing rows are NULL and nothing can be lost.
+      - name: Push (additive only; plan gate above refuses data loss)
+        run: npx prisma db push --skip-generate --accept-data-loss
 
       - name: Verify
         run: npm run check:schema
