@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
 import { trackEvent } from "@/lib/clientAnalytics";
+import { DISPLAY_CURRENCIES, detectDisplayCurrency, formatDisplay, type DisplayCurrency } from "@/lib/localCurrency";
 
 // Prices AND plan copy come from lib/pricing — the same table the checkout
 // charges from, so the page, the post-signup modal and the invoice cannot
@@ -43,6 +44,25 @@ export default function Pricing() {
   const [methods, setMethods] = useState<Method[]>([]);
   const [usdtNetwork, setUsdtNetwork] = useState("TRC20");
   const [choosing, setChoosing] = useState<PaidTier | null>(null);
+  // Display-only local currency: auto-detected, manually switchable.
+  // The charge stays the naira price; Bachs shows the final converted
+  // amount at checkout, so estimates are labelled approximate.
+  const [currency, setCurrency] = useState<DisplayCurrency>("NGN");
+  const [rates, setRates] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setCurrency(detectDisplayCurrency());
+    fetch("/api/fx").then((r) => (r.ok ? r.json() : null))
+      .then((j: { rates?: Record<string, number> } | null) => { if (j?.rates) setRates(j.rates); })
+      .catch(() => {});
+  }, []);
+  const localEstimate = (ngn: number): string | null =>
+    currency !== "NGN" && rates[currency] ? `≈ ${formatDisplay(ngn, currency, rates[currency])}` : null;
+  // Bachs is the main processor: it gets the prominent panel, every other
+  // enabled method sits in a closed disclosure below it. If Bachs is ever
+  // switched off, the first remaining method takes the prominent slot so
+  // the page never dead-ends.
+  const primaryMethod: Method | null = methods.includes("BACHS") ? "BACHS" : methods[0] ?? null;
+  const alternativeMethods = methods.filter((m) => m !== primaryMethod);
 
   // The chooser renders below both plan cards; on a phone that is off screen
   // from the VIP button, so bring it into view when it opens.
@@ -127,95 +147,198 @@ export default function Pricing() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">BetGenius VIP and Premium pricing</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-300">Choose a plan for access to additional prediction categories and analysis tools. Each payment buys a single 30-day access period — there is no automatic renewal, so you renew yourself when the period ends. Prices are charged in naira; the dollar figure is what you pay if you choose USDT.</p>
-      </div>
+    <div className="space-y-8">
+      {/* Masthead on the deep brand-green surface the homepage hero and
+          footer use, so pricing reads as part of the same house. */}
+      <header className="brand-surface overflow-hidden rounded-3xl px-6 py-10 text-center shadow-xl sm:px-10">
+        <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">BetGenius Access</p>
+        <h1 className="mx-auto mt-3 max-w-2xl text-3xl font-extrabold leading-tight text-gray-100 sm:text-4xl">
+          Sharper picks. Deeper analysis. One simple price.
+        </h1>
+        <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-gray-300">
+          Choose VIP or Premium for 30 days of additional prediction categories and analysis tools.
+          One payment, one access period — no automatic renewal, nothing charged again behind your back.
+        </p>
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-gray-200">
+          <li>✓ 30-day access</li>
+          <li>✓ No automatic renewal</li>
+          <li>✓ Secure checkout</li>
+          <li>✓ Unlocks on confirmation</li>
+        </ul>
+        <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-300">
+          <label htmlFor="display-currency" className="font-semibold">Prices in</label>
+          <select
+            id="display-currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+            className="rounded-full border border-brand-border bg-brand-card px-3 py-1.5 font-semibold text-gray-100"
+          >
+            {DISPLAY_CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+      </header>
+
       {cancelled && (
         <div className="card border border-amber-500/30 text-sm text-amber-200">
           Checkout was cancelled, so your plan has not changed. Pick a plan below to try again.
         </div>
       )}
       {err && <div className="card text-red-400">{err}</div>}
-      <div className="grid gap-4 md:grid-cols-2">
+
+      {/* Plan cards: Premium is the anchor — elevated, ringed, badged —
+          VIP stays clean beside it. Prices come from lib/pricing only. */}
+      <div className="grid items-stretch gap-5 md:grid-cols-2">
         {tiers.map((t) => {
           const price = PLAN_PRICING[t.id];
+          const featured = t.id === "PREMIUM";
           return (
-            <div key={t.id} id={`plan-${t.id.toLowerCase()}`} className={`scroll-mt-24 card border-2 ${t.color}`}>
-              <div className={`flex items-center gap-2 text-xl font-semibold ${t.accent}`}>
-                <span aria-hidden="true">{t.glyph}</span>
+            <div
+              key={t.id}
+              id={`plan-${t.id.toLowerCase()}`}
+              className={`relative flex scroll-mt-24 flex-col rounded-3xl border-2 bg-brand-card p-6 sm:p-8 ${t.color} ${featured ? "shadow-2xl ring-1 ring-premium/40 md:-translate-y-2" : "shadow-lg"}`}
+            >
+              {featured && (
+                <span className="absolute -top-3 right-6 rounded-full bg-premium px-3 py-1 text-xs font-bold text-white shadow">
+                  Most complete
+                </span>
+              )}
+              <div className={`flex items-center gap-2 text-sm font-bold uppercase tracking-[0.2em] ${t.accent}`}>
+                <span aria-hidden="true" className="text-lg">{t.glyph}</span>
                 {t.name}
               </div>
-              {/* Naira is the price. The dollar figure beside it is a
-                  reference for readers who don't think in naira — the charge
-                  is the naira one either way, which the line below says
-                  outright rather than leaving a visitor to assume they can
-                  pay in dollars. */}
-              <div className="mt-1 text-3xl font-bold">
-                {formatNgn(price.ngn)}
-                <span className="text-sm font-normal text-gray-400">/30 days</span>
+              <p className="mt-2 text-sm leading-6 text-gray-400">
+                {featured
+                  ? "Everything in VIP, plus Premium selections and the deepest match previews we publish."
+                  : "The VIP category, Bet Builder and StatsPad for punters who want more than the free card."}
+              </p>
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-5xl font-extrabold tracking-tight">{formatNgn(price.ngn)}</span>
+                <span className="text-sm text-gray-400">/ 30 days</span>
               </div>
-              <div className="mt-0.5 text-sm text-gray-400">{formatUsd(price.usd)} if you pay in USDT</div>
-              {/* Says what the payment actually buys. While recurring billing
-                  is unavailable this is a single period, so the page must not
-                  imply a card will be charged again. */}
-              <div className="mt-1 text-sm text-gray-300">30-day access — renew when your access period ends.</div>
-              <ul className="mt-3 space-y-1 text-sm text-gray-300">
-                {t.features.map((f) => <li key={f}>✓ {f}</li>)}
+              <div className="mt-1 text-sm text-gray-400">
+                {localEstimate(price.ngn)
+                  ? <>{localEstimate(price.ngn)} <span className="text-gray-500">· final amount at Bachs checkout</span></>
+                  : <>{formatUsd(price.usd)} if you pay in USDT · renew yourself when the period ends</>}
+              </div>
+              <ul className="mt-6 flex-1 space-y-3 text-sm text-gray-200">
+                {t.features.map((f) => (
+                  <li key={f} className="flex gap-3">
+                    <span aria-hidden="true" className={`font-bold ${t.accent}`}>✓</span>
+                    <span>{f}</span>
+                  </li>
+                ))}
               </ul>
               <button
                 disabled={busy === t.id}
                 onClick={() => choose(t.id)}
-                className="btn btn-primary mt-4 w-full disabled:opacity-50">
+                className={`btn mt-8 w-full justify-center py-3 text-base font-bold disabled:opacity-50 ${featured ? "bg-premium text-white hover:opacity-90" : "btn-primary"}`}
+              >
                 {busy === t.id ? "Redirecting…" : `Get ${t.name} — 30 days`}
               </button>
+              <p className="mt-3 text-center text-xs text-gray-500">
+                Secure checkout · No automatic renewal · Access stops on its own
+              </p>
             </div>
           );
         })}
       </div>
-      {choosing && (
-        <section id="pay-with" className="card space-y-5 border border-brand/40 shadow-lg scroll-mt-24" aria-live="polite">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold text-gray-100">
-              Choose your payment method
-            </h2>
+
+      {choosing && primaryMethod && (
+        <section id="pay-with" className="overflow-hidden rounded-3xl border border-brand/40 bg-brand-card shadow-2xl scroll-mt-24" aria-live="polite">
+          <div className="flex items-baseline justify-between gap-3 px-6 pt-6 sm:px-8">
+            <h2 className="text-lg font-bold text-gray-100">Complete your payment</h2>
             <button type="button" onClick={() => setChoosing(null)} className="text-sm text-gray-400 hover:text-gray-200">Cancel</button>
           </div>
-          <div className="rounded-xl border border-brand-border p-4">
-            <p className="text-sm text-gray-400">{choosing === "PREMIUM" ? "Premium" : "VIP"} · 30 days · No automatic renewal</p>
-            <p className="mt-1 text-3xl font-bold">{formatNgn(PLAN_PRICING[choosing].ngn)}</p>
+
+          {/* Order summary strip */}
+          <div className="mx-6 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-border px-5 py-4 sm:mx-8">
+            <p className="text-sm text-gray-300">
+              <span className="font-bold text-gray-100">{choosing === "PREMIUM" ? "Premium" : "VIP"}</span>
+              {" "}· 30 days · No automatic renewal
+            </p>
+            <p className="text-right">
+              <span className="block text-2xl font-extrabold">{formatNgn(PLAN_PRICING[choosing].ngn)}</span>
+              {localEstimate(PLAN_PRICING[choosing].ngn) && (
+                <span className="block text-xs text-gray-400">{localEstimate(PLAN_PRICING[choosing].ngn)} · final amount at checkout</span>
+              )}
+            </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {methods.map((m) => {
-              const copy = methodCopy(m, choosing, usdtNetwork);
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  disabled={busy === choosing}
-                  onClick={() => pay(choosing, m)}
-                  className="group rounded-xl border border-brand-border p-5 text-left transition hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
-                >
-                  <div className="mb-3 flex items-center justify-between gap-2"><span className="rounded-lg bg-brand/10 px-3 py-2 text-sm font-bold text-brand">{m === "BANK" ? "BANK" : m === "PAYSTACK" ? "PAY" : m === "BACHS" ? "BACHS" : m}</span><span aria-hidden="true" className="text-brand">→</span></div>
-                  <div className="font-semibold">{copy.title}</div>
-                  <div className="mt-2 text-sm leading-6 text-gray-400">{copy.detail}</div>
-                  <div className="mt-4 text-xs font-semibold text-brand">{m === "BANK" || m === "USDT" ? "Manual verification" : "Automatic verification"} · Continue →</div>
-                </button>
-              );
-            })}
+
+          {/* Primary processor panel */}
+          <div className="px-6 py-6 sm:px-8">
+            <div className="rounded-2xl border-2 border-brand/60 p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
+                    {primaryMethod === "BACHS" ? "Recommended" : "Pay online"}
+                  </p>
+                  <h3 className="mt-1 text-2xl font-extrabold">{methodCopy(primaryMethod, choosing, usdtNetwork).title}</h3>
+                </div>
+                <span className="text-sm font-semibold text-brand">Fastest unlock →</span>
+              </div>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-gray-300">
+                {primaryMethod === "BACHS"
+                  ? "Pay by card, bank transfer, OPay, mobile money or crypto on Bachs' secure checkout — including mobile money in Kenya, Ghana and other supported countries, shown in your local currency where available. Your plan unlocks as soon as payment is confirmed, even if you close the page."
+                  : methodCopy(primaryMethod, choosing, usdtNetwork).detail}
+              </p>
+              {primaryMethod === "BACHS" && (
+                <ul className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-gray-200">
+                  {["Card", "Bank transfer", "OPay", "Mobile money", "Crypto"].map((label) => (
+                    <li key={label} className="rounded-full border border-brand-border px-3 py-1">{label}</li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                disabled={busy === choosing}
+                onClick={() => pay(choosing, primaryMethod)}
+                className="btn btn-primary mt-6 w-full justify-center py-3.5 text-base font-bold disabled:opacity-50"
+              >
+                {busy === choosing ? "Opening secure checkout…" : `Pay ${formatNgn(PLAN_PRICING[choosing].ngn)} with ${methodCopy(primaryMethod, choosing, usdtNetwork).title}`}
+              </button>
+              <p className="mt-3 text-center text-xs text-gray-500">
+                BetGenius never sees your card or bank details.
+              </p>
+            </div>
+
+            {/* Alternatives: small closed disclosures, opened on click only. */}
+            {alternativeMethods.length > 0 && (
+              <div className="mt-6">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-gray-500">Other ways to pay</p>
+                <div className="mt-3 space-y-2">
+                  {alternativeMethods.map((m) => {
+                    const copy = methodCopy(m, choosing, usdtNetwork);
+                    return (
+                      <details key={m} className="group rounded-xl border border-brand-border">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-gray-200 [&::-webkit-details-marker]:hidden">
+                          <span>{copy.title}</span>
+                          <span aria-hidden="true" className="text-gray-500 transition group-open:rotate-180">▾</span>
+                        </summary>
+                        <div className="border-t border-brand-border px-4 py-4">
+                          <p className="text-sm leading-6 text-gray-400">{copy.detail}</p>
+                          <button
+                            type="button"
+                            disabled={busy === choosing}
+                            onClick={() => pay(choosing, m)}
+                            className="btn btn-ghost mt-4 w-full justify-center py-2.5 text-sm font-bold disabled:opacity-50"
+                          >
+                            {busy === choosing ? "Opening…" : `Continue with ${copy.title}`}
+                          </button>
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-          {busy === choosing && <p className="text-sm text-gray-400">Opening checkout…</p>}
         </section>
       )}
-      {/* What happens when they press the button. Deliberately does not list
-          payment methods: Paystack decides which it offers on the account, and
-          naming one that is then missing or declined breaks the promise. */}
-      <section className="card space-y-2 text-sm leading-6 text-gray-300">
-        <h2 className="text-lg font-semibold text-gray-100">How payment works</h2>
-        {/* Names no payment methods inside the gateways: each shows what it
-            offers on our account, and naming one that is missing there
-            breaks the promise. */}
+
+      <section className="card space-y-2 p-6 text-sm leading-6 text-gray-300 sm:p-8">
+        <h2 className="text-lg font-bold text-gray-100">How payment works</h2>
         {methods.some((m) => m !== "BANK" && m !== "USDT") && (
           <p>Online payments happen on {[methods.includes("BACHS") && "Bachs", methods.includes("PAYSTACK") && "Paystack", methods.includes("KORAPAY") && "Korapay", methods.includes("FLUTTERWAVE") && "Flutterwave"].filter(Boolean).join(" or ")}&apos;s secure checkout page, which shows the payment methods available to you; BetGenius never sees your card or bank details. Your plan unlocks as soon as the payment is confirmed, even if you have closed the page.</p>
         )}
@@ -223,9 +346,10 @@ export default function Pricing() {
           <p>You can also pay {methods.includes("BANK") ? "by direct transfer to the business account shown at checkout, without entering any card details" : ""}{methods.includes("BANK") && methods.includes("USDT") ? " or " : ""}{methods.includes("USDT") ? "in USDT" : ""}. These payments require manual confirmation before access is activated. Please verify the recipient account name in your banking app.</p>
         )}
         <p>If you cancel or leave checkout, nothing changes and you can start again from this page at any time.</p>
-        </section>
-      <section className="card space-y-3">
-        <h2 className="text-lg font-semibold">Before choosing a plan</h2>
+      </section>
+
+      <section className="card space-y-3 p-6 sm:p-8">
+        <h2 className="text-lg font-bold">Before choosing a plan</h2>
         <p className="text-sm leading-6 text-gray-300">VIP adds the VIP prediction category plus Bet Builder and StatsPad. Premium includes the VIP features, Premium-category selections, deeper match previews and priority support. Paid access provides analysis; it does not guarantee that any prediction will win.</p>
         <p className="text-sm leading-6 text-gray-300">Review the public <Link href="/track-record" className="text-brand hover:underline">prediction track record</Link> and <Link href="/methodology" className="text-brand hover:underline">methodology</Link> before paying. Access runs for 30 days from payment and then stops on its own — nothing is charged automatically and there is no plan to cancel. Access remains subject to the current subscription terms.</p>
         <p className="text-xs leading-5 text-gray-500">Only bet with money you can afford to lose. See our <Link href="/responsible-gambling" className="text-brand hover:underline">responsible gambling guidance</Link>.</p>
