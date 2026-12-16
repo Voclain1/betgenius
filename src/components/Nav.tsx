@@ -16,6 +16,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { TIP_GROUPS, isCurrentPath, onTipsPage, type NavLink } from "@/lib/predictionNav";
 import { lockScroll } from "@/lib/scrollLock";
 import { trackAccountShortcut } from "@/lib/engagement";
+import { TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
 
 /**
  * The Tips menu's groups, and which link is the current page, live in
@@ -336,18 +337,15 @@ export function Nav() {
           {/* The permanent way back to the app offer once the bottom banner
               has been dismissed. Web-only: inside the installed app it would
               be offering the app to someone already using it. */}
-          <Link
-            href="/app"
-            prefetch={false}
-            data-web-only
-            aria-label="Get the app"
-            title="Get the app"
-            className="btn btn-ghost h-9 w-9 justify-center p-0 max-[359px]:hidden"
+          <a
+            href={TELEGRAM_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Telegram"
+            className="btn h-9 w-9 justify-center bg-[#229ED9] p-0 text-white hover:opacity-90 max-[359px]:hidden"
           >
-            {/* Icon only: the label cost ~75px the bar does not have even at
-                its full 1280px. The drawer's entry keeps the words. */}
-            <Smartphone size={18} aria-hidden="true" />
-          </Link>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
+          </a>
           <ThemeToggle />
           <NotificationBell />
 
@@ -472,6 +470,16 @@ export function Nav() {
               <Smartphone size={16} aria-hidden="true" />
               Get the app
             </Link>
+            <a
+              href={TELEGRAM_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
+              Join us on Telegram
+            </a>
             <AuthActions isAdmin={isAdmin} user={user} onNavigate={() => setOpen(false)} className="mt-4 flex flex-col gap-2 border-t border-brand-border pt-4" />
           </div>
         </div>
