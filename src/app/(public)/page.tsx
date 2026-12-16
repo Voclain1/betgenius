@@ -45,7 +45,7 @@ import {
 import { takeFixture } from "@/lib/fixtureIdentity";
 import { AdHalfBanner, AdLeaderboard, AdNativeBand, AdNativeCard, AdRectangle } from "@/components/ads/AdPlacements";
 import { PremiumPanel } from "@/components/PremiumPanel";
-import { PromoBanner } from "@/components/PromoBanners";
+import { PromoBanner, TelegramBanner } from "@/components/PromoBanners";
 import { SectionHead } from "@/components/TeamProfile";
 import { LinkTile } from "@/components/LinkTile";
 import { HomeLink } from "@/components/HomeLink";
@@ -432,7 +432,7 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
         </PremiumPanel>
       )}
 
-      <div className="my-8"><PromoBanner placement="homepage" variant="hero" /></div>
+      <div className="my-8 space-y-4"><PromoBanner placement="homepage" variant="hero" /><TelegramBanner /></div>
 
       <section aria-labelledby="home-featured">
         {/* Keep the heading/actions separate from the swipe rail at every

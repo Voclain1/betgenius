@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PLAN_PRICING, formatNgn } from "@/lib/pricing";
+import { TELEGRAM_CHANNEL_HANDLE, TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
 
 /**
  * VIP/Premium promotion across the site — not just the header.
@@ -126,4 +127,31 @@ const PROMO_SCRIPT = `
  */
 export function PromoScript() {
   return <script dangerouslySetInnerHTML={{ __html: PROMO_SCRIPT }} />;
+}
+
+/** Join-the-channel banner. Server-rendered, zero client JS. */
+export function TelegramBanner() {
+  return (
+    <section aria-label="Join BetGenius on Telegram" className="overflow-hidden rounded-3xl border border-[#229ED9]/40 bg-brand-card px-5 py-6 shadow-xl sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#229ED9]">✈ Telegram channel</p>
+          <h2 className="mt-1 text-xl font-extrabold leading-tight text-gray-100 sm:text-2xl">
+            Today&apos;s picks, straight to your phone
+          </h2>
+          <p className="mt-1 max-w-xl text-sm leading-6 text-gray-300">
+            Join {TELEGRAM_CHANNEL_HANDLE} for daily tips, Bet of the Day and settled results. Free to join, leave any time.
+          </p>
+        </div>
+        <a
+          href={TELEGRAM_CHANNEL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn shrink-0 justify-center bg-[#229ED9] px-5 py-3 font-bold text-white hover:opacity-90"
+        >
+          ✈ Join on Telegram
+        </a>
+      </div>
+    </section>
+  );
 }

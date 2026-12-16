@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ChevronDown, CircleUser, Menu, Search, Smartphone, X } from "lucide-react";
+import { ChevronDown, CircleUser, Menu, Search, Send, Smartphone, X } from "lucide-react";
 // Imported for its side effect too: it starts listening for the browser's
 // one-time install offer on every public page, so /app can use it later.
 import "@/lib/installStore";
@@ -16,6 +16,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { TIP_GROUPS, isCurrentPath, onTipsPage, type NavLink } from "@/lib/predictionNav";
 import { lockScroll } from "@/lib/scrollLock";
 import { trackAccountShortcut } from "@/lib/engagement";
+import { TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
 
 /**
  * The Tips menu's groups, and which link is the current page, live in
@@ -348,6 +349,16 @@ export function Nav() {
                 its full 1280px. The drawer's entry keeps the words. */}
             <Smartphone size={18} aria-hidden="true" />
           </Link>
+          <a
+            href={TELEGRAM_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Join BetGenius on Telegram"
+            title="Join BetGenius on Telegram"
+            className="btn h-9 w-9 justify-center bg-[#229ED9] p-0 text-white hover:opacity-90 max-[359px]:hidden"
+          >
+            <Send size={17} aria-hidden="true" />
+          </a>
           <ThemeToggle />
           <NotificationBell />
 
@@ -472,6 +483,16 @@ export function Nav() {
               <Smartphone size={16} aria-hidden="true" />
               Get the app
             </Link>
+            <a
+              href={TELEGRAM_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90"
+            >
+              <Send size={16} aria-hidden="true" />
+              Join us on Telegram
+            </a>
             <AuthActions isAdmin={isAdmin} user={user} onNavigate={() => setOpen(false)} className="mt-4 flex flex-col gap-2 border-t border-brand-border pt-4" />
           </div>
         </div>

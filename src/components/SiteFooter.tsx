@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CookieSettingsLink } from "@/components/CookieConsent";
+import { TELEGRAM_CHANNEL_HANDLE, TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
 
 const groups = [
   { title: "Company", links: [["Get the app", "/app"], ["About", "/about"], ["Guides", "/guides"], ["Contact", "/contact"], ["Methodology", "/methodology"], ["Editorial Policy", "/editorial-policy"]] },
@@ -23,6 +24,10 @@ export function SiteFooter() {
                 surface, and hiding those in a betting app is not a
                 presentation decision to make quietly. */}
             <p data-web-only className="mt-3 max-w-xs text-sm leading-6 text-gray-400">Football predictions, match analysis and statistics designed to help readers assess the evidence—not promise an outcome.</p>
+            <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="btn mt-4 justify-center bg-[#229ED9] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">
+              ✈ Join {TELEGRAM_CHANNEL_HANDLE} on Telegram
+            </a>
+            <p className="mt-2 text-xs text-gray-500">Daily picks and results, straight to your phone.</p>
           </div>
           {groups.map((group) => (
             <nav key={group.title} aria-label={group.title}>

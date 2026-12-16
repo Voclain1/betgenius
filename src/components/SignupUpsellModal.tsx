@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
 import { shouldShowSignupUpsell, signupUpsellKey } from "@/lib/signupUpsell";
 import { CurrencySwitcher, useDisplayCurrency } from "@/components/CurrencySwitcher";
+import { TELEGRAM_CHANNEL_HANDLE, TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
 
 /**
  * The post-signup plan offer.
@@ -220,6 +221,12 @@ export function SignupUpsellModal({
             Maybe later
           </button>
         </div>
+        <p className="mt-3 text-center text-sm text-gray-300">
+          ✈ Daily picks on Telegram too:{" "}
+          <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-[#229ED9] hover:underline">
+            Join {TELEGRAM_CHANNEL_HANDLE}
+          </a>
+        </p>
         <p className="mt-2 text-xs text-gray-500">
           Paid access provides analysis; it does not guarantee that any prediction will win.
         </p>
