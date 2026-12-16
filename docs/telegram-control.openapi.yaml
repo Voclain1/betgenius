@@ -24,7 +24,7 @@ paths:
               properties:
                 action:
                   type: string
-                  enum: [send, sendPhoto, edit, delete, pin, unpin]
+                  enum: [send, sendPhoto, edit, delete, pin, unpin, setTitle, setDescription, setPhoto]
                 idempotencyKey:
                   type: string
                   format: uuid

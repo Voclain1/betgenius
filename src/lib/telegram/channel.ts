@@ -91,6 +91,37 @@ export class TelegramChannel {
     }
   }
 
+  setTitle(title: string) {
+    if (!title.trim() || title.length > 128) throw new Error("Title must contain 1-128 characters");
+    return this.call("setChatTitle", { title });
+  }
+
+  setDescription(description: string) {
+    if (description.length > 255) throw new Error("Description must be at most 255 characters");
+    return this.call("setChatDescription", { description });
+  }
+
+  async setPhoto(png: Buffer): Promise<TelegramResult> {
+    if (png.length === 0 || png.length > 10 * 1024 * 1024) throw new Error("Photo must be 1 byte to 10MB");
+    try {
+      const form = new FormData();
+      form.append("chat_id", this.channel);
+      form.append("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "betgenius-logo.png");
+      const response = await this.fetcher(
+        "https://api.telegram.org/bot" + this.token + "/setChatPhoto",
+        { method: "POST", body: form, signal: AbortSignal.timeout(30000), redirect: "error", cache: "no-store" },
+      );
+      const data = await response.json();
+      if (response.ok && data?.ok === true && "result" in data) return { status: "ok", result: data.result };
+      if (data?.ok === false && Number.isInteger(data.error_code) && data.error_code >= 400 && data.error_code < 500) {
+        return { status: "rejected", code: data.error_code };
+      }
+      return { status: "uncertain" };
+    } catch {
+      return { status: "uncertain" };
+    }
+  }
+
   editText(id: number, text: string) {
     if (!text.trim() || text.length > 4096) throw new Error("Message must contain 1–4096 characters");
     return this.call("editMessageText", { ...this.messageId(id), text });

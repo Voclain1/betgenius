@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PreviewBody = z.object({
-  action: z.enum(["send", "sendPhoto", "edit", "delete", "pin", "unpin"]),
+  action: z.enum(["send", "sendPhoto", "edit", "delete", "pin", "unpin", "setTitle", "setDescription", "setPhoto"]),
   idempotencyKey: z.string().uuid(),
   text: z.string().min(1).max(4096).optional(),
   messageId: z.number().int().positive().safe().optional(),
@@ -33,6 +33,18 @@ const PreviewBody = z.object({
   }
   if (value.action === "sendPhoto" && (!value.card || !value.text?.trim() || value.text.length > 1024)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "sendPhoto requires card and a caption of 1-1024 characters in text" });
+  }
+  if (value.action === "setTitle" && (!value.text?.trim() || value.text.length > 128)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "setTitle requires text of 1-128 characters" });
+  }
+  if (value.action === "setDescription" && (value.text === undefined || value.text.length > 255)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "setDescription requires text of at most 255 characters" });
+  }
+  if (["setTitle", "setDescription", "setPhoto"].includes(value.action) && value.messageId !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is not used for profile actions" });
+  }
+  if (value.action === "setPhoto" && value.text !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "text is not used for setPhoto" });
   }
   if (value.action !== "sendPhoto" && value.card !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "card is only used for sendPhoto" });
