@@ -342,9 +342,9 @@ export function Nav() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Telegram"
-            className="btn h-9 w-9 justify-center bg-[#229ED9] p-0 text-white hover:opacity-90 max-[359px]:hidden"
+            className="btn h-9 w-9 shrink-0 justify-center rounded-full bg-[#229ED9] p-0 text-white shadow-sm hover:bg-[#1b8ac2] max-[359px]:hidden"
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.04 15.31l-.38 4.02c.54 0 .78-.23 1.06-.5l2.55-2.3 5.28 3.87c.97.53 1.66.25 1.92-.9L22.9 3.9c.31-1.42-.51-1.98-1.46-1.63L2.4 9.6C1.02 10.14 1.04 10.98 2.16 11.33l4.87 1.52L18.35 5.7c.53-.32 1.02-.14.62.18L9.04 15.31Z"/></svg>
           </a>
           <ThemeToggle />
           <NotificationBell />
@@ -477,7 +477,7 @@ export function Nav() {
               onClick={() => setOpen(false)}
               className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.04 15.31l-.38 4.02c.54 0 .78-.23 1.06-.5l2.55-2.3 5.28 3.87c.97.53 1.66.25 1.92-.9L22.9 3.9c.31-1.42-.51-1.98-1.46-1.63L2.4 9.6C1.02 10.14 1.04 10.98 2.16 11.33l4.87 1.52L18.35 5.7c.53-.32 1.02-.14.62.18L9.04 15.31Z"/></svg>
               Join us on Telegram
             </a>
             <AuthActions isAdmin={isAdmin} user={user} onNavigate={() => setOpen(false)} className="mt-4 flex flex-col gap-2 border-t border-brand-border pt-4" />
