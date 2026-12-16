@@ -22,10 +22,25 @@ const PreviewBody = z.object({
   if (["delete", "pin", "unpin"].includes(value.action) && !value.messageId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is required" });
   }
+  if (value.action === "send" && value.messageId !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is not used for send" });
+  }
+  if (["delete", "pin", "unpin"].includes(value.action) && value.text !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "text is not used for this action" });
+  }
 });
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function hashPayload(payload: unknown) {
-  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  return createHash("sha256").update(canonicalJson(payload)).digest("hex");
 }
 
 function unavailable() {
