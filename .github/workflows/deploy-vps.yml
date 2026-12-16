@@ -84,6 +84,14 @@ jobs:
           PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           NEXTAUTH_SECRET_OVERRIDE: ${{ secrets.NEXTAUTH_SECRET }}
+          # Bachs credentials live in their own secrets, like the model key,
+          # so they can be set/rotated without re-entering PROD_ENV_FILE.
+          # Unset secrets leave any PROD_ENV_FILE line alone; presence alone
+          # never enables checkout (BACHS_CHECKOUT_ENABLED stays a VPS flag).
+          BACHS_SANDBOX_SECRET_KEY: ${{ secrets.BACHS_SANDBOX_SECRET_KEY }}
+          BACHS_SANDBOX_WEBHOOK_SECRET: ${{ secrets.BACHS_SANDBOX_WEBHOOK_SECRET }}
+          BACHS_LIVE_SECRET_KEY: ${{ secrets.BACHS_LIVE_SECRET_KEY }}
+          BACHS_LIVE_WEBHOOK_SECRET: ${{ secrets.BACHS_LIVE_WEBHOOK_SECRET }}
           OPS_ENV_FILE: ${{ secrets.OPS_ENV_FILE }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
@@ -128,6 +136,14 @@ jobs:
             grep -v '^NEXTAUTH_SECRET=' out/app.env > out/app.env.tmp && mv out/app.env.tmp out/app.env
             echo "NEXTAUTH_SECRET=$NEXTAUTH_SECRET_OVERRIDE" >> out/app.env
           fi
+          # Bachs secrets: each set secret wins over any same-named line in
+          # PROD_ENV_FILE. Values are never echoed; only names are handled.
+          for key in BACHS_SANDBOX_SECRET_KEY BACHS_SANDBOX_WEBHOOK_SECRET BACHS_LIVE_SECRET_KEY BACHS_LIVE_WEBHOOK_SECRET; do
+            if [ -n "${!key}" ]; then
+              grep -v "^$key=" out/app.env > out/app.env.tmp && mv out/app.env.tmp out/app.env
+              echo "$key=${!key}" >> out/app.env
+            fi
+          done
           # When the Variable is set it wins over any line in PROD_ENV_FILE.
           if [ -n "$PAID_SPARE_QUOTA_WIDENING_VAR" ]; then
             grep -v '^PAID_SPARE_QUOTA_WIDENING=' out/app.env > out/app.env.tmp && mv out/app.env.tmp out/app.env

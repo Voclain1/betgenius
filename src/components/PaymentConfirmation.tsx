@@ -61,7 +61,7 @@ export function PaymentConfirmation({
   reference?: string | null;
   tier?: PaidTier | null;
   value?: number | null;
-  /** "flutterwave" or "korapay" when the payer is back from there rather than Paystack. */
+  /** "bachs", "flutterwave" or "korapay" when the payer is back from there rather than Paystack. */
   provider?: string | null;
   /** Flutterwave's transaction id from the redirect; absent when they cancelled. */
   transactionId?: string | null;
@@ -105,7 +105,7 @@ export function PaymentConfirmation({
       } else if ((reference || transactionId) && !activated) {
         try {
           // Same contract from both verify routes: { activated, paymentStatus }.
-          const res = await fetch(flutterwave ? "/api/payments/flutterwave/verify" : provider === "korapay" ? "/api/payments/korapay/verify" : "/api/subscription/verify", {
+          const res = await fetch(flutterwave ? "/api/payments/flutterwave/verify" : provider === "korapay" ? "/api/payments/korapay/verify" : provider === "bachs" ? "/api/payments/bachs/verify" : "/api/subscription/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(flutterwave ? { transactionId } : { reference }),

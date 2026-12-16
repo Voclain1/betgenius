@@ -13,10 +13,12 @@ import { trackEvent } from "@/lib/clientAnalytics";
 // dashboard banner already use.
 const tiers = PLAN_TIERS;
 
-type Method = "PAYSTACK" | "KORAPAY" | "FLUTTERWAVE" | "BANK" | "USDT";
+type Method = "BACHS" | "PAYSTACK" | "KORAPAY" | "FLUTTERWAVE" | "BANK" | "USDT";
 
 function methodCopy(method: Method, tier: PaidTier, usdtNetwork: string): { title: string; detail: string } {
   switch (method) {
+    case "BACHS":
+      return { title: "Bachs", detail: "Pay on Bachs' secure checkout. Unlocks as soon as it's confirmed." };
     case "PAYSTACK":
       return { title: "Paystack", detail: "Pay on Paystack's secure checkout. Unlocks as soon as it's confirmed." };
     case "KORAPAY":
@@ -36,9 +38,9 @@ export default function Pricing() {
   const [err, setErr] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const router = useRouter();
-  // Which ways to pay are switched on (lib/payments/methods). Until it loads,
-  // Paystack alone — the behaviour before there was a choice.
-  const [methods, setMethods] = useState<Method[]>(["PAYSTACK"]);
+  // Which ways to pay are switched on (lib/payments/methods). Nothing is
+  // assumed until it loads, so a disabled provider is never offered.
+  const [methods, setMethods] = useState<Method[]>([]);
   const [usdtNetwork, setUsdtNetwork] = useState("TRC20");
   const [choosing, setChoosing] = useState<PaidTier | null>(null);
 
@@ -73,7 +75,8 @@ export default function Pricing() {
   const choose = (tier: PaidTier) => {
     if (!data?.user) return (window.location.href = `/login?callbackUrl=${encodeURIComponent(`/pricing#plan-${tier.toLowerCase()}`)}`);
     setErr(null);
-    if (methods.length <= 1) return void pay(tier, methods[0] ?? "PAYSTACK");
+    if (!methods.length) return setErr("Payment options are still loading. Try again in a moment.");
+    if (methods.length === 1) return void pay(tier, methods[0]);
     setChoosing(tier);
   };
 
@@ -194,7 +197,7 @@ export default function Pricing() {
                   onClick={() => pay(choosing, m)}
                   className="group rounded-xl border border-brand-border p-5 text-left transition hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
                 >
-                  <div className="mb-3 flex items-center justify-between gap-2"><span className="rounded-lg bg-brand/10 px-3 py-2 text-sm font-bold text-brand">{m === "BANK" ? "BANK" : m === "PAYSTACK" ? "PAY" : m}</span><span aria-hidden="true" className="text-brand">→</span></div>
+                  <div className="mb-3 flex items-center justify-between gap-2"><span className="rounded-lg bg-brand/10 px-3 py-2 text-sm font-bold text-brand">{m === "BANK" ? "BANK" : m === "PAYSTACK" ? "PAY" : m === "BACHS" ? "BACHS" : m}</span><span aria-hidden="true" className="text-brand">→</span></div>
                   <div className="font-semibold">{copy.title}</div>
                   <div className="mt-2 text-sm leading-6 text-gray-400">{copy.detail}</div>
                   <div className="mt-4 text-xs font-semibold text-brand">{m === "BANK" || m === "USDT" ? "Manual verification" : "Automatic verification"} · Continue →</div>
@@ -213,7 +216,9 @@ export default function Pricing() {
         {/* Names no payment methods inside the gateways: each shows what it
             offers on our account, and naming one that is missing there
             breaks the promise. */}
-        <p>Online payments happen on {["Paystack", methods.includes("KORAPAY") && "Korapay", methods.includes("FLUTTERWAVE") && "Flutterwave"].filter(Boolean).join(" or ")}&apos;s secure checkout page, which shows the payment methods available to you; BetGenius never sees your card or bank details. Your plan unlocks as soon as the payment is confirmed, even if you have closed the page.</p>
+        {methods.some((m) => m !== "BANK" && m !== "USDT") && (
+          <p>Online payments happen on {[methods.includes("BACHS") && "Bachs", methods.includes("PAYSTACK") && "Paystack", methods.includes("KORAPAY") && "Korapay", methods.includes("FLUTTERWAVE") && "Flutterwave"].filter(Boolean).join(" or ")}&apos;s secure checkout page, which shows the payment methods available to you; BetGenius never sees your card or bank details. Your plan unlocks as soon as the payment is confirmed, even if you have closed the page.</p>
+        )}
         {(methods.includes("BANK") || methods.includes("USDT")) && (
           <p>You can also pay {methods.includes("BANK") ? "by direct transfer to the business account shown at checkout, without entering any card details" : ""}{methods.includes("BANK") && methods.includes("USDT") ? " or " : ""}{methods.includes("USDT") ? "in USDT" : ""}. These payments require manual confirmation before access is activated. Please verify the recipient account name in your banking app.</p>
         )}

@@ -21,7 +21,7 @@ import { NORMAL_DB_HOST_VARS, NORMAL_DB_URL_VARS, NO_DATABASE_URL, REFERENCE_PRE
 import { DB_READONLY_STEPS, INTEGRATION_STEPS, PURE_STEPS } from "./lib/preflightSteps";
 
 /** Provider and payment secrets are removed so nothing can authenticate to an outside service. */
-const NO_SECRETS = { API_FOOTBALL_KEY: "", GEMINI_API_KEY: "", GROQ_API_KEY: "", PAYSTACK_SECRET_KEY: "", VAPID_PRIVATE_KEY: "" };
+const NO_SECRETS = { API_FOOTBALL_KEY: "", GEMINI_API_KEY: "", GROQ_API_KEY: "", PAYSTACK_SECRET_KEY: "", BACHS_SANDBOX_SECRET_KEY: "", BACHS_LIVE_SECRET_KEY: "", BACHS_SANDBOX_WEBHOOK_SECRET: "", BACHS_LIVE_WEBHOOK_SECRET: "", VAPID_PRIVATE_KEY: "" };
 
 const NETWORK_GUARD = `--import=${pathToFileURL(resolve("scripts/lib/preflight-network-guard.mjs")).href}`;
 

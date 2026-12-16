@@ -7,7 +7,11 @@ import { randomInt } from "node:crypto";
  * method can be added or withdrawn from Vercel without a code change, and a
  * half-configured one never appears:
  *
- *   PAYSTACK     PAYSTACK_SECRET_KEY
+ *   BACHS        BACHS_CHECKOUT_ENABLED=on AND the scoped key + webhook
+ *                secret for BACHS_ENVIRONMENT (sandbox unless explicitly
+ *                "live"). Secret presence alone never enables Bachs.
+ *   PAYSTACK     PAYSTACK_SECRET_KEY, unless PAYSTACK_NEW_CHECKOUT_DISABLED=on
+ *                (new checkouts only; verification/webhooks keep working)
  *   FLUTTERWAVE  FLUTTERWAVE_SECRET_KEY and FLUTTERWAVE_SECRET_HASH (the
  *                webhook secret — without it payments could not be confirmed
  *                when the payer closes the tab)
@@ -16,11 +20,39 @@ import { randomInt } from "node:crypto";
  *                BANK_TRANSFER_ACCOUNT_NAME
  *   USDT         USDT_WALLET_ADDRESS (USDT_NETWORK, default "TRC20")
  */
-export type PaymentMethod = "PAYSTACK" | "KORAPAY" | "FLUTTERWAVE" | "BANK" | "USDT";
+export type PaymentMethod = "BACHS" | "PAYSTACK" | "KORAPAY" | "FLUTTERWAVE" | "BANK" | "USDT";
+
+export type BachsEnvironment = "sandbox" | "live";
+
+/**
+ * Bachs configuration, resolved from the environment. Fails closed:
+ * the enable flag must be exactly "on", the environment defaults to
+ * sandbox (live only when explicitly selected), and the key prefix must
+ * match the environment, so a live key can never be sent to the sandbox
+ * host or a sandbox key to production.
+ */
+export function bachsConfig(env: Record<string, string | undefined> = process.env): {
+  environment: BachsEnvironment;
+  apiKey: string;
+  webhookSecret: string;
+  checkoutEnabled: boolean;
+} | null {
+  const environment: BachsEnvironment = env.BACHS_ENVIRONMENT === "live" ? "live" : "sandbox";
+  const apiKey = (environment === "live" ? env.BACHS_LIVE_SECRET_KEY : env.BACHS_SANDBOX_SECRET_KEY) ?? "";
+  const webhookSecret = (environment === "live" ? env.BACHS_LIVE_WEBHOOK_SECRET : env.BACHS_SANDBOX_WEBHOOK_SECRET) ?? "";
+  const prefix = environment === "live" ? "sk_live_" : "sk_sandbox_";
+  if (!apiKey.startsWith(prefix) || !webhookSecret) return null;
+  return { environment, apiKey, webhookSecret, checkoutEnabled: env.BACHS_CHECKOUT_ENABLED === "on" };
+}
+
+export function paystackNewCheckoutDisabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.PAYSTACK_NEW_CHECKOUT_DISABLED === "on";
+}
 
 export function enabledMethods(env: Record<string, string | undefined> = process.env): PaymentMethod[] {
   const methods: PaymentMethod[] = [];
-  if (env.PAYSTACK_SECRET_KEY) methods.push("PAYSTACK");
+  if (bachsConfig(env)?.checkoutEnabled) methods.push("BACHS");
+  if (env.PAYSTACK_SECRET_KEY && !paystackNewCheckoutDisabled(env)) methods.push("PAYSTACK");
   // Direct business-bank transfer is the second checkout choice when configured;
   // hide it until the actual registered account details are supplied and verified.
   if (env.BANK_TRANSFER_BUSINESS_VERIFIED === "on" && env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_ACCOUNT_NUMBER && env.BANK_TRANSFER_ACCOUNT_NAME) methods.push("BANK");

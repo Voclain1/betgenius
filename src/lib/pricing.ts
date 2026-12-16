@@ -46,7 +46,7 @@ export const PREVIOUS_PLAN_NGN: Record<PaidTier, number> = {
   PREMIUM: 50_000,
 };
 export const CHECKOUT_PRICE_VERSION = "p2";
-const VERSIONED_REFERENCE = /^(bg|fw|kp)_(VIP|PREMIUM)_(p2_)?[0-9a-f]{32}$/;
+const VERSIONED_REFERENCE = /^(bg|fw|kp|bc)_(VIP|PREMIUM)_(p2_)?[0-9a-f]{32}$/;
 
 export function koboForCheckoutReference(tier: PaidTier, reference: string | null | undefined): number {
   const match = VERSIONED_REFERENCE.exec(reference ?? "");

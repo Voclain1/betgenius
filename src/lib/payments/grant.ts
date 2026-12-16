@@ -27,7 +27,7 @@ import type { PaidTier } from "@/lib/pricing";
  */
 export type GrantInput = {
   reference: string;
-  provider: "FLUTTERWAVE" | "KORAPAY" | "BANK" | "USDT";
+  provider: "FLUTTERWAVE" | "KORAPAY" | "BACHS" | "BANK" | "USDT";
   userId: string;
   tier: PaidTier;
   /** In the currency's minor unit: kobo for NGN, cents for USDT. */
@@ -36,6 +36,10 @@ export type GrantInput = {
   channel: string | null;
   occurredAt: Date;
   source: string;
+  /** Provider-side ids, stored on the ledger row when the provider has them. */
+  providerCheckoutId?: string | null;
+  providerPaymentId?: string | null;
+  providerEnvironment?: string | null;
 };
 
 export type GrantResult = { outcome: "GRANTED"; periodEnd: Date } | { outcome: "ALREADY_GRANTED" };
@@ -61,8 +65,20 @@ export async function grantPayment(input: GrantInput, db = prisma, now: Date = n
             occurredAt: input.occurredAt,
             paidAt: input.occurredAt,
             source: input.source,
+            providerCheckoutId: input.providerCheckoutId ?? null,
+            providerPaymentId: input.providerPaymentId ?? null,
+            providerEnvironment: input.providerEnvironment ?? null,
           },
-          update: { status: "success", category: "SUCCESS", paidAt: input.occurredAt },
+          update: {
+            status: "success",
+            category: "SUCCESS",
+            paidAt: input.occurredAt,
+            // Never blank an id already recorded; a conflicting id trips the
+            // unique constraint and the caller re-checks instead of granting.
+            ...(input.providerCheckoutId ? { providerCheckoutId: input.providerCheckoutId } : {}),
+            ...(input.providerPaymentId ? { providerPaymentId: input.providerPaymentId } : {}),
+            ...(input.providerEnvironment ? { providerEnvironment: input.providerEnvironment } : {}),
+          },
         });
         const claimed = await tx.paymentAttempt.updateMany({
           where: { reference: input.reference, entitlementGrantedAt: null },

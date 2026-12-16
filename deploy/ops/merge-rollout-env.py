@@ -32,6 +32,11 @@ MODES = {
     # Enable only after the registered business-bank details have been validated.
     # Preserved on the VPS; never activated implicitly by an incoming secret.
     "BANK_TRANSFER_BUSINESS_VERIFIED": {"off", "on"},
+    # Bachs cutover switches: preserved on the VPS, default off, never
+    # promoted by an incoming secret. Enabling Bachs and disabling new
+    # Paystack checkouts are separate, independently reversible decisions.
+    "BACHS_CHECKOUT_ENABLED": {"off", "on"},
+    "PAYSTACK_NEW_CHECKOUT_DISABLED": {"off", "on"},
 }
 
 
