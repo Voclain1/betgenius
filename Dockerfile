@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Self-hosted production image (docs/VPS_MIGRATION.md). Built by
 # .github/workflows/deploy-vps.yml; Vercel does not use this file.
 #
