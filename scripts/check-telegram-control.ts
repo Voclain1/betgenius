@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { TelegramChannel } from "../src/lib/telegram/channel";
 import { telegramControlAuth } from "../src/lib/telegram/control";
-import { renderCardPng, renderCardSvg } from "../src/lib/telegram/card";
+import { renderCardPng, renderCardSvg, renderLogoPng } from "../src/lib/telegram/card";
 
 async function main() {
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -79,6 +79,11 @@ async function main() {
   assert.equal(photoForm!.get("protect_content"), "true");
   assert.equal(photoForm!.get("chat_id"), "-1001234567890");
   await assert.rejects(() => photoBot.sendPhoto(png, "x".repeat(1025)));
+
+  const logo = await renderLogoPng();
+  assert.equal(logo.subarray(1, 4).toString(), "PNG");
+  assert.throws(() => bot.setTitle(""));
+  assert.throws(() => bot.setDescription("x".repeat(256)));
 
   console.log("PASS Telegram transport and control-auth checks");
 }

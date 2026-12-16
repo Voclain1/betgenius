@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { telegramChannel, telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
-import { renderCardPng, type CardPayload } from "@/lib/telegram/card";
+import { renderCardPng, renderLogoPng, type CardPayload } from "@/lib/telegram/card";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,6 +91,9 @@ export async function POST(request: Request) {
       case "delete": outcome = await bot.delete(payload.messageId!); break;
       case "pin": outcome = await bot.pin(payload.messageId!); break;
       case "unpin": outcome = await bot.unpin(payload.messageId!); break;
+      case "setTitle": outcome = await bot.setTitle(payload.text ?? ""); break;
+      case "setDescription": outcome = await bot.setDescription(payload.text ?? ""); break;
+      case "setPhoto": outcome = await bot.setPhoto(await renderLogoPng()); break;
       default:
         await prisma.telegramCommand.update({ where: { id: command.id }, data: { status: "FAILED", executedAt: new Date() } });
         return NextResponse.json({ error: "Unsupported command" }, { status: 400 });

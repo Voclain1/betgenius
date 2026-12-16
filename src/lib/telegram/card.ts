@@ -51,3 +51,14 @@ ${rows}
 export async function renderCardPng(card: CardPayload): Promise<Buffer> {
   return sharp(Buffer.from(renderCardSvg(card))).png().toBuffer();
 }
+
+/** Channel profile photo: brand mark on brand green, 1080x1080. */
+export async function renderLogoPng(): Promise<Buffer> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect width="1080" height="1080" fill="#071a10"/>
+<circle cx="540" cy="470" r="300" fill="#00c853"/>
+<text x="540" y="585" text-anchor="middle" font-family="DejaVu Sans" font-size="300" font-weight="bold" fill="#071a10">B</text>
+<text x="540" y="920" text-anchor="middle" font-family="DejaVu Sans" font-size="92" font-weight="bold" fill="#f5f8f5">BetGenius</text>
+</svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
