@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { telegramChannel, telegramControlAuth } from "@/lib/telegram/control";
+import { telegramChannel, telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,10 @@ const ApprovalBody = z.object({
   confirm: z.literal(true),
 }).strict();
 
+function hashPayload(payload: unknown) {
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+
 export async function POST(request: Request) {
   if (!telegramControlAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   let raw: unknown;
@@ -19,11 +24,17 @@ export async function POST(request: Request) {
   const parsed = ApprovalBody.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
+  let config: ReturnType<typeof telegramControlConfig>;
+  try { config = telegramControlConfig(); } catch {
+    return NextResponse.json({ error: "Telegram control is unavailable" }, { status: 503 });
+  }
+
   const now = new Date();
   const claimed = await prisma.telegramCommand.updateMany({
     where: {
       id: parsed.data.commandId,
       payloadHash: parsed.data.payloadHash,
+      channelId: config.channel,
       status: "PREVIEW",
       expiresAt: { gt: now },
     },
@@ -32,7 +43,7 @@ export async function POST(request: Request) {
   if (claimed.count !== 1) {
     const current = await prisma.telegramCommand.findUnique({
       where: { id: parsed.data.commandId },
-      select: { status: true, expiresAt: true, payloadHash: true },
+      select: { status: true, expiresAt: true },
     });
     if (current?.status === "PREVIEW" && current.expiresAt <= now) {
       await prisma.telegramCommand.updateMany({
@@ -41,12 +52,20 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ error: "Preview expired; create a new preview" }, { status: 410 });
     }
-    return NextResponse.json({ error: "Command is missing, changed, expired or already processed" }, { status: 409 });
+    return NextResponse.json({ error: "Command is missing, expired, targets a different configured channel or was already processed" }, { status: 409 });
   }
 
   const command = await prisma.telegramCommand.findUnique({ where: { id: parsed.data.commandId } });
-  if (!command || command.payloadHash !== parsed.data.payloadHash) {
-    return NextResponse.json({ error: "Command integrity check failed" }, { status: 409 });
+  if (!command || command.payloadHash !== parsed.data.payloadHash
+      || hashPayload(command.payload) !== command.payloadHash
+      || command.channelId !== config.channel) {
+    if (command) {
+      await prisma.telegramCommand.update({
+        where: { id: command.id },
+        data: { status: "FAILED", executedAt: new Date(), result: { ok: false, reason: "integrity or destination check failed" } },
+      });
+    }
+    return NextResponse.json({ error: "Command integrity or destination check failed" }, { status: 409 });
   }
 
   const payload = command.payload as { action: string; text?: string; messageId?: number };
@@ -86,8 +105,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ commandId: command.id, status: "FAILED", errorCode: outcome.code }, { status: 502 });
   }
 
-  // A timeout or malformed response may mean Telegram accepted the write.
-  // UNKNOWN is terminal until an operator reconciles it; never auto-retry.
   await prisma.telegramCommand.update({
     where: { id: command.id },
     data: { status: "UNKNOWN", executedAt: new Date(), result: { ok: null, reason: "delivery outcome uncertain; do not retry automatically" } },
