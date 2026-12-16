@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PLAN_PRICING, formatNgn } from "@/lib/pricing";
 
 /**
  * VIP/Premium promotion across the site — not just the header.
@@ -7,14 +6,13 @@ import { PLAN_PRICING, formatNgn } from "@/lib/pricing";
  * Deliberately a SERVER component with zero client JavaScript: it mounts
  * in the shared public layout, and a client version (session + currency
  * hooks) pushed five pages over their first-load performance budgets in
- * CI. Prices are the naira table from lib/pricing; the pricing page and
- * signup modal speak the visitor's local currency, and this banner says
- * so. The phone sticky bar (StickyPromo) is the one client piece and is
+ * CI. No prices in banners/CTAs at all (Voclain, Dec 16, 2026): a banner
+ * cannot speak every visitor's currency, so amounts live only where
+ * they can — pricing page and signup modal. The phone sticky bar
+ * (StickyPromo) is the one client piece and is
  * lazy-loaded. Copy stays honest: analysis, never guaranteed outcomes.
  */
 export function PromoBanner({ variant = "inline" }: { placement?: string; variant?: "inline" | "hero" }) {
-  const vipPrice = formatNgn(PLAN_PRICING.VIP.ngn);
-  const premiumPrice = formatNgn(PLAN_PRICING.PREMIUM.ngn);
   return (
     <section
       aria-label="VIP and Premium plans"
@@ -25,16 +23,16 @@ export function PromoBanner({ variant = "inline" }: { placement?: string; varian
         Unlock the picks free accounts can&apos;t see
       </h2>
       <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>
-        VIP-only predictions, Bet Builder and StatsPad from {vipPrice} for 30 days. Premium adds deep
-        previews and priority support for {premiumPrice}. Pay by card, bank transfer, OPay or mobile
-        money — in your local currency where available. No auto-renewal.
+        VIP-only predictions, Bet Builder and StatsPad for 30 days. Premium adds deep previews and
+        priority support. Pay by card, bank transfer, OPay or mobile money — in your local currency
+        where available. No auto-renewal.
       </p>
       <div className={`mt-4 flex flex-wrap gap-3 ${variant === "hero" ? "justify-center" : ""}`}>
         <Link href="/pricing" className="btn justify-center bg-vip px-5 py-2.5 font-bold text-black hover:opacity-90">
-          Get VIP · {vipPrice}
+          Get VIP
         </Link>
         <Link href="/pricing" className="btn justify-center bg-premium px-5 py-2.5 font-bold text-white hover:opacity-90">
-          Get Premium · {premiumPrice}
+          Get Premium
         </Link>
       </div>
       <p className="mt-3 text-xs text-gray-500">Paid access provides analysis; it does not guarantee that any prediction will win. 18+.</p>
