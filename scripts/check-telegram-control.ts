@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { TelegramChannel } from "../src/lib/telegram/channel";
 import { telegramControlAuth } from "../src/lib/telegram/control";
+import { renderCardPng, renderCardSvg } from "../src/lib/telegram/card";
 
 async function main() {
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -58,6 +59,26 @@ async function main() {
   assert.equal(telegramControlAuth(new Request("https://example.test", { headers: { authorization: "Bearer " + "a".repeat(64) } })), false);
   if (oldEnabled === undefined) delete process.env.TELEGRAM_CONTROL_ENABLED; else process.env.TELEGRAM_CONTROL_ENABLED = oldEnabled;
   if (oldKey === undefined) delete process.env.TELEGRAM_CONTROL_API_KEY; else process.env.TELEGRAM_CONTROL_API_KEY = oldKey;
+
+  // Photo cards: distinct templates, escaped text, protected send.
+  const svg = renderCardSvg({ template: "genius", dateLabel: "Thu 17 Dec",
+    picks: [{ time: "18:00", match: "A < B & C", pick: "Home win" }] });
+  assert.equal(svg.includes("GENIUS TIPS"), true);
+  assert.equal(svg.includes("A &lt; B &amp; C"), true);
+  const png = await renderCardPng({ template: "banker", dateLabel: "Thu 17 Dec",
+    picks: [{ time: "20:00", match: "PSV vs Vitesse", pick: "Home win" }] });
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  let photoForm: FormData | null = null;
+  const photoBot = new TelegramChannel({ token: "123456:abcdefghijklmnopqrstuvwxyz_ABC-123", channel: "-1001234567890",
+    fetcher: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      photoForm = init?.body as FormData;
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 72 } }), { status: 200 });
+    }) as typeof fetch });
+  const photo = await photoBot.sendPhoto(png, "Caption");
+  assert.equal(photo.status, "ok");
+  assert.equal(photoForm!.get("protect_content"), "true");
+  assert.equal(photoForm!.get("chat_id"), "-1001234567890");
+  await assert.rejects(() => photoBot.sendPhoto(png, "x".repeat(1025)));
 
   console.log("PASS Telegram transport and control-auth checks");
 }

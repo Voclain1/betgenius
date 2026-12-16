@@ -64,6 +64,33 @@ export class TelegramChannel {
     return this.call("sendMessage", { text });
   }
 
+  async sendPhoto(png: Buffer, caption: string): Promise<TelegramResult> {
+    if (!caption.trim() || caption.length > 1024) throw new Error("Caption must contain 1-1024 characters");
+    if (png.length === 0 || png.length > 10 * 1024 * 1024) throw new Error("Photo must be 1 byte to 10MB");
+    try {
+      const form = new FormData();
+      form.append("chat_id", this.channel);
+      form.append("caption", caption);
+      // Protected content: members cannot forward or save the post.
+      form.append("protect_content", "true");
+      form.append("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "betgenius-card.png");
+      const response = await this.fetcher(
+        "https://api.telegram.org/bot" + this.token + "/sendPhoto",
+        { method: "POST", body: form, signal: AbortSignal.timeout(30000), redirect: "error", cache: "no-store" },
+      );
+      const data = await response.json();
+      if (response.ok && data?.ok === true && "result" in data) return { status: "ok", result: data.result };
+      if (data?.ok === false && Number.isInteger(data.error_code) && data.error_code >= 400 && data.error_code < 500) {
+        const retryAfter = data.parameters?.retry_after;
+        return { status: "rejected", code: data.error_code,
+          ...(Number.isInteger(retryAfter) && retryAfter > 0 ? { retryAfter } : {}) };
+      }
+      return { status: "uncertain" };
+    } catch {
+      return { status: "uncertain" };
+    }
+  }
+
   editText(id: number, text: string) {
     if (!text.trim() || text.length > 4096) throw new Error("Message must contain 1–4096 characters");
     return this.call("editMessageText", { ...this.messageId(id), text });

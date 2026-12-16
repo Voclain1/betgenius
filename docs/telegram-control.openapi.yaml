@@ -24,7 +24,7 @@ paths:
               properties:
                 action:
                   type: string
-                  enum: [send, edit, delete, pin, unpin]
+                  enum: [send, sendPhoto, edit, delete, pin, unpin]
                 idempotencyKey:
                   type: string
                   format: uuid
@@ -34,6 +34,30 @@ paths:
                 messageId:
                   type: integer
                   minimum: 1
+                card:
+                  type: object
+                  additionalProperties: false
+                  required: [template, dateLabel, picks]
+                  description: sendPhoto only. Server renders the branded card; text carries the caption (max 1024). Posts are protected content (no forwarding or saving).
+                  properties:
+                    template:
+                      type: string
+                      enum: [genius, goals, best, banker]
+                    dateLabel:
+                      type: string
+                      maxLength: 40
+                    picks:
+                      type: array
+                      minItems: 1
+                      maxItems: 8
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [time, match, pick]
+                        properties:
+                          time: { type: string, maxLength: 12 }
+                          match: { type: string, maxLength: 80 }
+                          pick: { type: string, maxLength: 60 }
       responses:
         "201":
           description: Preview created. Show the exact preview to the user and obtain approval.
