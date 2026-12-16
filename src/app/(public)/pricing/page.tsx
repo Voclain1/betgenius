@@ -50,7 +50,10 @@ export default function Pricing() {
   const [currency, setCurrency] = useState<DisplayCurrency>("NGN");
   const [rates, setRates] = useState<Record<string, number>>({});
   useEffect(() => {
-    setCurrency(detectDisplayCurrency());
+    const saved = window.localStorage.getItem("display-currency");
+    setCurrency(saved && DISPLAY_CURRENCIES.some((c) => c.code === saved)
+      ? (saved as DisplayCurrency)
+      : detectDisplayCurrency());
     fetch("/api/fx").then((r) => (r.ok ? r.json() : null))
       .then((j: { rates?: Record<string, number> } | null) => { if (j?.rates) setRates(j.rates); })
       .catch(() => {});
@@ -150,33 +153,36 @@ export default function Pricing() {
     <div className="space-y-8">
       {/* Masthead on the deep brand-green surface the homepage hero and
           footer use, so pricing reads as part of the same house. */}
-      <header className="brand-surface overflow-hidden rounded-3xl px-6 py-10 text-center shadow-xl sm:px-10">
+      <header className="brand-surface overflow-hidden rounded-3xl px-5 py-6 text-center shadow-xl sm:px-10 sm:py-8">
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">BetGenius Access</p>
-        <h1 className="mx-auto mt-3 max-w-2xl text-3xl font-extrabold leading-tight text-gray-100 sm:text-4xl">
+        <h1 className="mx-auto mt-3 max-w-2xl text-2xl font-extrabold leading-tight text-gray-100 sm:text-4xl">
           Sharper picks. Deeper analysis. One simple price.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-gray-300">
           Choose VIP or Premium for 30 days of additional prediction categories and analysis tools.
           One payment, one access period — no automatic renewal, nothing charged again behind your back.
         </p>
-        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-gray-200">
+        <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-gray-200">
           <li>✓ 30-day access</li>
           <li>✓ No automatic renewal</li>
           <li>✓ Secure checkout</li>
           <li>✓ Unlocks on confirmation</li>
         </ul>
-        <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-300">
-          <label htmlFor="display-currency" className="font-semibold">Prices in</label>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm text-gray-200">
+          <label htmlFor="display-currency" className="font-bold">🌍 Your currency</label>
           <select
             id="display-currency"
             value={currency}
-            onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
-            className="rounded-full border border-brand-border bg-brand-card px-3 py-1.5 font-semibold text-gray-100"
+            onChange={(e) => { setCurrency(e.target.value as DisplayCurrency); window.localStorage.setItem("display-currency", e.target.value); }}
+            className="rounded-full border-2 border-brand bg-brand-card px-4 py-2 text-sm font-bold text-gray-100 shadow-lg"
           >
             {DISPLAY_CURRENCIES.map((c) => (
               <option key={c.code} value={c.code}>{c.label}</option>
             ))}
           </select>
+          {currency !== "NGN" && (
+            <span className="w-full text-xs font-semibold text-brand">Pay in {currency} with mobile money at Bachs checkout — no card needed</span>
+          )}
         </div>
       </header>
 
@@ -197,7 +203,7 @@ export default function Pricing() {
             <div
               key={t.id}
               id={`plan-${t.id.toLowerCase()}`}
-              className={`relative flex scroll-mt-24 flex-col rounded-3xl border-2 bg-brand-card p-6 sm:p-8 ${t.color} ${featured ? "shadow-2xl ring-1 ring-premium/40 md:-translate-y-2" : "shadow-lg"}`}
+              className={`relative flex scroll-mt-24 flex-col rounded-3xl border-2 bg-brand-card p-5 sm:p-8 ${t.color} ${featured ? "shadow-2xl ring-1 ring-premium/40 md:-translate-y-2" : "shadow-lg"}`}
             >
               {featured && (
                 <span className="absolute -top-3 right-6 rounded-full bg-premium px-3 py-1 text-xs font-bold text-white shadow">
@@ -213,16 +219,18 @@ export default function Pricing() {
                   ? "Everything in VIP, plus Premium selections and the deepest match previews we publish."
                   : "The VIP category, Bet Builder and StatsPad for punters who want more than the free card."}
               </p>
-              <div className="mt-5 flex items-baseline gap-2">
-                <span className="text-5xl font-extrabold tracking-tight">{formatNgn(price.ngn)}</span>
+              <div className="mt-4 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+                  {localEstimate(price.ngn) ?? formatNgn(price.ngn)}
+                </span>
                 <span className="text-sm text-gray-400">/ 30 days</span>
               </div>
               <div className="mt-1 text-sm text-gray-400">
                 {localEstimate(price.ngn)
-                  ? <>{localEstimate(price.ngn)} <span className="text-gray-500">· final amount at Bachs checkout</span></>
+                  ? <>{formatNgn(price.ngn)} equivalent · final {currency} amount at Bachs checkout</>
                   : <>{formatUsd(price.usd)} if you pay in USDT · renew yourself when the period ends</>}
               </div>
-              <ul className="mt-6 flex-1 space-y-3 text-sm text-gray-200">
+              <ul className="mt-4 flex-1 space-y-2 text-sm text-gray-200 sm:mt-6 sm:space-y-3">
                 {t.features.map((f) => (
                   <li key={f} className="flex gap-3">
                     <span aria-hidden="true" className={`font-bold ${t.accent}`}>✓</span>
@@ -233,7 +241,7 @@ export default function Pricing() {
               <button
                 disabled={busy === t.id}
                 onClick={() => choose(t.id)}
-                className={`btn mt-8 w-full justify-center py-3 text-base font-bold disabled:opacity-50 ${featured ? "bg-premium text-white hover:opacity-90" : "btn-primary"}`}
+                className={`btn mt-5 w-full justify-center py-3 sm:mt-8 text-base font-bold disabled:opacity-50 ${featured ? "bg-premium text-white hover:opacity-90" : "btn-primary"}`}
               >
                 {busy === t.id ? "Redirecting…" : `Get ${t.name} — 30 days`}
               </button>
@@ -296,7 +304,7 @@ export default function Pricing() {
                 onClick={() => pay(choosing, primaryMethod)}
                 className="btn btn-primary mt-6 w-full justify-center py-3.5 text-base font-bold disabled:opacity-50"
               >
-                {busy === choosing ? "Opening secure checkout…" : `Pay ${formatNgn(PLAN_PRICING[choosing].ngn)} with ${methodCopy(primaryMethod, choosing, usdtNetwork).title}`}
+                {busy === choosing ? "Opening secure checkout…" : `Pay ${primaryMethod === "BACHS" ? (localEstimate(PLAN_PRICING[choosing].ngn) ?? formatNgn(PLAN_PRICING[choosing].ngn)) : formatNgn(PLAN_PRICING[choosing].ngn)} with ${methodCopy(primaryMethod, choosing, usdtNetwork).title}`}
               </button>
               <p className="mt-3 text-center text-xs text-gray-500">
                 BetGenius never sees your card or bank details.
