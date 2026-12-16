@@ -101,14 +101,25 @@ export function SignupUpsellModal({
     setBusy(selected);
     setError(null);
     try {
-      const res = await fetch("/api/subscription/initialize", {
+      // Bachs is the main processor (local-currency mobile money for
+      // Ghana/Kenya/Uganda etc.); Paystack initialize is only the fallback
+      // when Bachs checkout is switched off. Tier only either way — the
+      // server derives the amount.
+      let endpoint = "/api/subscription/initialize";
+      try {
+        const m = await fetch("/api/payments/methods").then((r) => (r.ok ? r.json() : null));
+        if (Array.isArray(m?.methods) && m.methods.includes("BACHS")) {
+          endpoint = "/api/payments/bachs/initialize";
+        }
+      } catch { /* fall back to Paystack initialize */ }
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tier: selected }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error((typeof j.error === "string" ? j.error : j.error?.formErrors?.[0]) || "Failed to initialize");
-      // Leaving for Paystack counts as having dealt with the offer. Without
+      // Leaving for checkout counts as having dealt with the offer. Without
       // this, abandoning the checkout and pressing Back reopens the modal on a
       // page they have already answered.
       try {
