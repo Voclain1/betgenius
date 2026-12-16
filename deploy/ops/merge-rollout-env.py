@@ -36,6 +36,10 @@ MODES = {
     # promoted by an incoming secret. Enabling Bachs and disabling new
     # Paystack checkouts are separate, independently reversible decisions.
     "BACHS_CHECKOUT_ENABLED": {"off", "on"},
+    # Bachs environment is a host cutover decision like the flags above:
+    # preserved from the VPS so a deploy can never silently drop live back
+    # to sandbox (or promote sandbox to live via the incoming secret).
+    "BACHS_ENVIRONMENT": {"sandbox", "live"},
     "PAYSTACK_NEW_CHECKOUT_DISABLED": {"off", "on"},
 }
 
@@ -62,7 +66,8 @@ def merge(previous: str, incoming: str) -> tuple[str, dict[str, str]]:
 
     # The VPS is the source of truth for flags that were explicitly activated.
     # A first-time installation (no previous app.env) fails safely OFF.
-    chosen = {key: previous_flags.get(key, "off") for key in MODES}
+    defaults = {"BACHS_ENVIRONMENT": "sandbox"}
+    chosen = {key: previous_flags.get(key, defaults.get(key, "off")) for key in MODES}
     kept_lines = [
         line for line in incoming.splitlines()
         if line.partition("=")[0] not in MODES
