@@ -1,0 +1,78 @@
+/**
+ * Narrow Telegram Bot API transport. The destination is supplied only by
+ * server configuration; callers cannot choose a chat ID per request.
+ */
+export type TelegramResult =
+  | { status: "ok"; result: unknown }
+  | { status: "rejected"; code: number; retryAfter?: number }
+  | { status: "uncertain" };
+
+type Fetcher = typeof fetch;
+
+export class TelegramChannel {
+  private readonly token: string;
+  private readonly channel: string;
+  private readonly fetcher: Fetcher;
+
+  constructor(config: { token: string; channel: string; fetcher?: Fetcher }) {
+    if (!/^\d+:[A-Za-z0-9_-]+$/.test(config.token)) throw new Error("Invalid Telegram token configuration");
+    if (!/^-100\d+$/.test(config.channel)) throw new Error("Configure a numeric Telegram channel ID");
+    this.token = config.token;
+    this.channel = config.channel;
+    this.fetcher = config.fetcher ?? fetch;
+  }
+
+  private async call(method: string, payload: Record<string, unknown> = {}): Promise<TelegramResult> {
+    try {
+      const response = await this.fetcher(
+        "https://api.telegram.org/bot" + this.token + "/" + method,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...payload, chat_id: this.channel }),
+          signal: AbortSignal.timeout(15000),
+          redirect: "error",
+          cache: "no-store",
+        },
+      );
+      const data = await response.json();
+      if (response.ok && data?.ok === true && "result" in data) {
+        return { status: "ok", result: data.result };
+      }
+      if (data?.ok === false && Number.isInteger(data.error_code)
+          && data.error_code >= 400 && data.error_code < 500) {
+        const retryAfter = data.parameters?.retry_after;
+        return {
+          status: "rejected", code: data.error_code,
+          ...(Number.isInteger(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
+        };
+      }
+      return { status: "uncertain" };
+    } catch {
+      // Never expose or log the token-bearing URL, response body or exception.
+      return { status: "uncertain" };
+    }
+  }
+
+  private messageId(id: number) {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid message ID");
+    return { message_id: id };
+  }
+
+  sendText(text: string) {
+    if (!text.trim() || text.length > 4096) throw new Error("Message must contain 1–4096 characters");
+    return this.call("sendMessage", { text });
+  }
+
+  editText(id: number, text: string) {
+    if (!text.trim() || text.length > 4096) throw new Error("Message must contain 1–4096 characters");
+    return this.call("editMessageText", { ...this.messageId(id), text });
+  }
+
+  pin(id: number) {
+    return this.call("pinChatMessage", { ...this.messageId(id), disable_notification: true });
+  }
+
+  unpin(id: number) { return this.call("unpinChatMessage", this.messageId(id)); }
+  delete(id: number) { return this.call("deleteMessage", this.messageId(id)); }
+}
