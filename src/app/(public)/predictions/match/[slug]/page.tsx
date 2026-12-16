@@ -1,4 +1,5 @@
 import { MatchEvidenceGuide } from "@/components/MatchEvidenceGuide";
+import { PromoBanner } from "@/components/PromoBanners";
 import { PublishedMarketComparison } from "@/components/PublishedMarketComparison";
 import { identityDigest } from "@/lib/predictionExplanation";
 import { lockedPredictionView, rowViewable } from "@/lib/lockedPrediction";
@@ -618,6 +619,7 @@ export default async function MatchPage({ params }: { params: { slug: string } }
       {/* Foot of the page, below the footer links. Same reasoning as the
           homepage: the Native Banner only ever goes where the surrounding
           content is chrome. */}
+      <PromoBanner placement="match-page" />
       <AdNativeBand />
     </div>
     </WithAdRail>
