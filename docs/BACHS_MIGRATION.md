@@ -92,15 +92,20 @@ analysis subscriptions to the provider; corridors depend on actual approval.
    currencies, adaptive-pricing behaviour and the settlement account.
 2. **Sandbox keys.** In the Bachs dashboard (sandbox), Developer Portal →
    API keys: create a scoped key (payments write/read; webhooks read if
-   managing endpoints by API). Put it in the VPS private env as
-   `BACHS_SANDBOX_SECRET_KEY`. Never commit it.
+   managing endpoints by API). Store it as the GitHub repository secret
+   `BACHS_SANDBOX_SECRET_KEY` (Settings → Secrets and variables → Actions);
+   the deploy workflow injects it into the VPS `app.env`, like
+   `ANTHROPIC_API_KEY`. Do not paste it into the VPS `app.env` directly —
+   deploys rewrite that file from `PROD_ENV_FILE` and only rollout flags
+   are preserved from the host. Never commit it.
 3. **Sandbox webhook.** Developer Portal → Webhooks → Add destination:
    `https://<staging-or-production-domain>/api/payments/bachs/webhook`,
    subscribe `checkout.completed`, `collection.succeeded`,
    `checkout.expired`, `collection.failed`, `collection.underpaid`,
    `refund.created`, `refund.paid`, `refund.failed`, `dispute.created`,
    `dispute.updated`, `dispute.won`, `dispute.lost`. Copy the signing
-   secret into `BACHS_SANDBOX_WEBHOOK_SECRET`.
+   secret into the GitHub repository secret
+   `BACHS_SANDBOX_WEBHOOK_SECRET` (same injection path as step 2).
 4. **Schema.** Run the additive `prisma db push` (db-push workflow) before
    deploying this code; verify schema-sync green afterwards.
 5. **Sandbox qualification.** Deploy with `BACHS_ENVIRONMENT=sandbox`,
@@ -127,5 +132,5 @@ analysis subscriptions to the provider; corridors depend on actual approval.
 
 ## Remaining gates
 Merchant approval + enabled corridors; sandbox qualification evidence;
-additive schema push; live keys/webhook in VPS env; live smoke
+additive schema push; live keys/webhook as GitHub secrets; live smoke
 authorisation; merge and deploy approval. Until then Bachs stays off.
