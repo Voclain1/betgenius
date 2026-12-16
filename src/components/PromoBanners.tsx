@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PLAN_PRICING, formatNgn } from "@/lib/pricing";
 
 /**
  * VIP/Premium promotion across the site — not just the header.
@@ -6,9 +7,9 @@ import Link from "next/link";
  * Deliberately a SERVER component with zero client JavaScript: it mounts
  * in the shared public layout, and a client version (session + currency
  * hooks) pushed five pages over their first-load performance budgets in
- * CI. No prices in banners/CTAs at all (Voclain, Dec 16, 2026): a banner
- * cannot speak every visitor's currency, so amounts live only where
- * they can — pricing page and signup modal. The phone sticky bar
+ * CI. Prices appear only as a SMALL line, filled in the visitor's
+ * local currency by the lazy LocalPriceEnhancer (naira until it runs);
+ * never large or prominent (Voclain, Dec 16, 2026). The sticky bar
  * (StickyPromo) is the one client piece and is
  * lazy-loaded. Copy stays honest: analysis, never guaranteed outcomes.
  */
@@ -35,7 +36,12 @@ export function PromoBanner({ variant = "inline" }: { placement?: string; varian
           Get Premium
         </Link>
       </div>
-      <p className="mt-3 text-xs text-gray-500">Paid access provides analysis; it does not guarantee that any prediction will win. 18+.</p>
+      <p className="mt-3 text-xs text-gray-400">
+        VIP <span data-local-price={PLAN_PRICING.VIP.ngn}>{formatNgn(PLAN_PRICING.VIP.ngn)}</span>
+        {" · "}Premium <span data-local-price={PLAN_PRICING.PREMIUM.ngn}>{formatNgn(PLAN_PRICING.PREMIUM.ngn)}</span>
+        {" / 30 days"}
+      </p>
+      <p className="mt-2 text-xs text-gray-500">Paid access provides analysis; it does not guarantee that any prediction will win. 18+.</p>
     </section>
   );
 }
