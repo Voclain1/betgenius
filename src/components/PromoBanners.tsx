@@ -84,6 +84,20 @@ const PROMO_SCRIPT = `
     var path=location.pathname;
     if(/^\\/(pricing|login|register|pay|forgot-password|reset-password)(\\/|$)/.test(path)) return;
     try{ if(Date.now()<Number(localStorage.getItem("promo-sticky-dismissed")||0)) return; }catch(e){}
+    // Appear only after the visitor has scrolled into the content and
+    // settled — never fight first-screen elements (or ad close buttons).
+    var shown=false;
+    var maybeShow=function(){
+      if(shown) return;
+      var scrolled=window.scrollY>Math.max(600,window.innerHeight*0.8);
+      if(!scrolled) return;
+      shown=true;
+      window.removeEventListener("scroll",maybeShow);
+      showBar();
+    };
+    window.addEventListener("scroll",maybeShow,{passive:true});
+    setTimeout(maybeShow,15000);
+    function showBar(){
     fetch("/api/auth/session").then(function(r){return r.ok?r.json():null;}).then(function(s){
       var tier=s&&s.user&&s.user.tier;
       if(tier==="PREMIUM") return;
@@ -100,6 +114,7 @@ const PROMO_SCRIPT = `
       document.body.appendChild(bar);
       applyPrices();
     }).catch(function(){});
+    }
   }catch(e){}
 })();
 `;
