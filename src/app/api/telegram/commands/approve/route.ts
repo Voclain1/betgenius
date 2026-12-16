@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Command integrity or destination check failed" }, { status: 409 });
   }
 
-  const payload = command.payload as { action: string; text?: string; messageId?: number; card?: CardPayload };
+  const payload = command.payload as unknown as { action: string; text?: string; messageId?: number; card?: CardPayload };
   let outcome: Awaited<ReturnType<ReturnType<typeof telegramChannel>["sendText"]>>;
   try {
     const bot = telegramChannel();
