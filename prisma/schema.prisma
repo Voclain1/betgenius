@@ -1518,3 +1518,26 @@ model ModelBatchRequest {
   @@index([status])
   @@index([batchId])
 }
+
+// Durable owner-approved Telegram channel commands. The payload is immutable
+// after preview; payloadHash is checked again at execution time.
+model TelegramCommand {
+  id                String   @id @default(cuid())
+  idempotencyKey    String   @unique
+  action            String
+  payload           Json
+  payloadHash       String
+  channelId         String
+  status            String   @default("PREVIEW")
+  approvedAt        DateTime?
+  executedAt        DateTime?
+  expiresAt         DateTime
+  telegramMessageId Int?
+  errorCode         Int?
+  result            Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([telegramMessageId])
+}

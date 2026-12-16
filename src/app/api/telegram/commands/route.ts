@@ -1,0 +1,98 @@
+import { createHash } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PreviewBody = z.object({
+  action: z.enum(["send", "edit", "delete", "pin", "unpin"]),
+  idempotencyKey: z.string().uuid(),
+  text: z.string().min(1).max(4096).optional(),
+  messageId: z.number().int().positive().safe().optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.action === "send" && !value.text?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "Text is required for send" });
+  }
+  if (value.action === "edit" && (!value.text?.trim() || !value.messageId)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "Edit requires text and messageId" });
+  }
+  if (["delete", "pin", "unpin"].includes(value.action) && !value.messageId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is required" });
+  }
+});
+
+function hashPayload(payload: unknown) {
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+
+function unavailable() {
+  return NextResponse.json({ error: "Telegram control is unavailable" }, { status: 503 });
+}
+
+export async function POST(request: Request) {
+  if (!telegramControlAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  let raw: unknown;
+  try { raw = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+  const parsed = PreviewBody.safeParse(raw);
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+  let config: ReturnType<typeof telegramControlConfig>;
+  try { config = telegramControlConfig(); } catch { return unavailable(); }
+
+  const { idempotencyKey, ...payload } = parsed.data;
+  const payloadHash = hashPayload(payload);
+  try {
+    const command = await prisma.telegramCommand.create({
+      data: {
+        idempotencyKey,
+        action: payload.action,
+        payload: payload as any,
+        payloadHash,
+        channelId: config.channel,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        status: "PREVIEW",
+      },
+      select: { id: true, action: true, payload: true, payloadHash: true, status: true, expiresAt: true },
+    });
+    return NextResponse.json({
+      commandId: command.id,
+      action: command.action,
+      preview: command.payload,
+      payloadHash: command.payloadHash,
+      status: command.status,
+      expiresAt: command.expiresAt.toISOString(),
+      requiresExplicitApproval: true,
+    }, { status: 201 });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      const existing = await prisma.telegramCommand.findUnique({
+        where: { idempotencyKey },
+        select: { id: true, payloadHash: true, status: true, expiresAt: true },
+      });
+      if (existing?.payloadHash === payloadHash) {
+        return NextResponse.json({ ...existing, duplicateRequest: true });
+      }
+      return NextResponse.json({ error: "Idempotency key was already used for a different command" }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Could not create Telegram preview" }, { status: 500 });
+  }
+}
+
+export async function GET(request: Request) {
+  if (!telegramControlAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const url = new URL(request.url);
+  const rawLimit = Number(url.searchParams.get("limit") ?? "20");
+  const take = Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 50)) : 20;
+  const commands = await prisma.telegramCommand.findMany({
+    orderBy: { createdAt: "desc" },
+    take,
+    select: {
+      id: true, action: true, status: true, createdAt: true, approvedAt: true,
+      executedAt: true, telegramMessageId: true, errorCode: true, result: true,
+    },
+  });
+  return NextResponse.json({ scope: "bot-managed commands only", commands });
+}

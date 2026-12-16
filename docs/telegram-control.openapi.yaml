@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: BetGenius Telegram Control
+  version: 1.0.0
+  description: Private owner-only Telegram controls. Preview every operation and require explicit confirmation before execution.
+servers:
+  - url: https://www.betgenius.ng
+security:
+  - bearerAuth: []
+paths:
+  /api/telegram/commands:
+    post:
+      operationId: previewTelegramCommand
+      summary: Create a preview for a Telegram channel operation
+      description: Creates a 15-minute immutable preview. This does not send anything to Telegram.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, idempotencyKey]
+              properties:
+                action:
+                  type: string
+                  enum: [send, edit, delete, pin, unpin]
+                idempotencyKey:
+                  type: string
+                  format: uuid
+                text:
+                  type: string
+                  maxLength: 4096
+                messageId:
+                  type: integer
+                  minimum: 1
+      responses:
+        "201":
+          description: Preview created. Show the exact preview to the user and obtain approval.
+        "400":
+          description: Invalid command.
+        "401":
+          description: Unauthorized.
+    get:
+      operationId: listTelegramCommandHistory
+      summary: List recent bot-managed Telegram operations
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Recent recorded commands. This is not full Telegram channel history.
+  /api/telegram/commands/approve:
+    post:
+      operationId: approveAndExecuteTelegramCommand
+      summary: Execute the exact previously previewed command
+      description: Call only after the user explicitly approves the exact preview. This executes a real Telegram action.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, payloadHash, confirm]
+              properties:
+                commandId:
+                  type: string
+                payloadHash:
+                  type: string
+                  pattern: "^[a-f0-9]{64}$"
+                confirm:
+                  type: boolean
+                  enum: [true]
+      responses:
+        "200":
+          description: Telegram confirmed the operation.
+        "202":
+          description: Delivery outcome uncertain. Never retry automatically.
+        "401":
+          description: Unauthorized.
+        "409":
+          description: Preview missing, expired, changed or already processed.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
