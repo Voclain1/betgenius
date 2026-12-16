@@ -54,3 +54,61 @@ export function SitewidePromo() {
     </div>
   );
 }
+
+const PROMO_SCRIPT = `
+(function(){
+  try{
+    var TZ={ "Africa/Lagos":"NGN","Africa/Nairobi":"KES","Africa/Accra":"GHS","Africa/Kampala":"UGX","Africa/Dar_es_Salaam":"TZS","Africa/Kigali":"RWF","Africa/Lusaka":"ZMW","Africa/Blantyre":"MWK","Africa/Douala":"XAF","Africa/Libreville":"XAF","Africa/Brazzaville":"XAF","Africa/Abidjan":"XOF","Africa/Dakar":"XOF","Africa/Bamako":"XOF" };
+    var cur=null;
+    try{ cur=localStorage.getItem("display-currency"); }catch(e){}
+    if(!cur){ try{ cur=TZ[Intl.DateTimeFormat().resolvedOptions().timeZone]||"NGN"; }catch(e){ cur="NGN"; } }
+    var fmt=function(ngn,rate){ return "\\u2248 "+new Intl.NumberFormat("en",{style:"currency",currency:cur,maximumFractionDigits:ngn*rate>=100?0:2}).format(ngn*rate); };
+    var priceText={ VIP:"\\u20A614,900", PREMIUM:"\\u20A629,900" };
+    var applyPrices=function(){
+      document.querySelectorAll("[data-local-price]").forEach(function(el){
+        var ngn=Number(el.getAttribute("data-local-price"));
+        if(ngn===14900) el.textContent=priceText.VIP;
+        if(ngn===29900) el.textContent=priceText.PREMIUM;
+      });
+      var sp=document.getElementById("promo-sticky-price");
+      if(sp) sp.textContent=(sp.getAttribute("data-tier")==="VIP"?priceText.PREMIUM:priceText.VIP)+" / 30 days \\u00B7 no auto-renewal";
+    };
+    if(cur!=="NGN"){
+      fetch("/api/fx").then(function(r){return r.ok?r.json():null;}).then(function(j){
+        var rate=j&&j.rates&&j.rates[cur]; if(!rate) return;
+        priceText.VIP=fmt(14900,rate); priceText.PREMIUM=fmt(29900,rate); applyPrices();
+      }).catch(function(){});
+    }
+    // Phone sticky bar: tier-aware, dismissible 7 days, off auth/pricing/pay.
+    if(window.innerWidth>=640) return;
+    var path=location.pathname;
+    if(/^\\/(pricing|login|register|pay|forgot-password|reset-password)(\\/|$)/.test(path)) return;
+    try{ if(Date.now()<Number(localStorage.getItem("promo-sticky-dismissed")||0)) return; }catch(e){}
+    fetch("/api/auth/session").then(function(r){return r.ok?r.json():null;}).then(function(s){
+      var tier=s&&s.user&&s.user.tier;
+      if(tier==="PREMIUM") return;
+      var vip=tier==="VIP";
+      var bar=document.createElement("div");
+      bar.className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-3 rounded-2xl border border-brand-border bg-brand-card/95 px-4 py-3 shadow-2xl backdrop-blur sm:hidden";
+      bar.innerHTML='<div class="min-w-0 flex-1"><p class="truncate text-sm font-bold text-gray-100">'+(vip?"\\u25C6 Go Premium":"\\u2605 Unlock VIP picks")+'</p><p id="promo-sticky-price" data-tier="'+(vip?"VIP":"FREE")+'" class="text-xs text-gray-400"></p></div>'
+        +'<a href="/pricing" class="btn shrink-0 px-4 py-2 text-sm font-bold '+(vip?"bg-premium text-white":"bg-vip text-black")+'">'+(vip?"Upgrade":"Get VIP")+'</a>'
+        +'<button type="button" aria-label="Dismiss" class="shrink-0 rounded-md p-1 text-gray-500">\\u2715</button>';
+      bar.querySelector("button").addEventListener("click",function(){
+        bar.remove();
+        try{ localStorage.setItem("promo-sticky-dismissed",String(Date.now()+7*24*3600*1000)); }catch(e){}
+      });
+      document.body.appendChild(bar);
+      applyPrices();
+    }).catch(function(){});
+  }catch(e){}
+})();
+`;
+
+/**
+ * Sticky bar + local-price fill as one inline script: zero bundle weight,
+ * which is what keeps every page inside its performance budget. Same
+ * pattern as the theme/preloader init scripts in the root layout.
+ */
+export function PromoScript() {
+  return <script dangerouslySetInnerHTML={{ __html: PROMO_SCRIPT }} />;
+}
