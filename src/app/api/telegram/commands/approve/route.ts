@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { telegramChannel, telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
+import { renderCardPng, type CardPayload } from "@/lib/telegram/card";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,12 +80,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Command integrity or destination check failed" }, { status: 409 });
   }
 
-  const payload = command.payload as { action: string; text?: string; messageId?: number };
+  const payload = command.payload as unknown as { action: string; text?: string; messageId?: number; card?: CardPayload };
   let outcome: Awaited<ReturnType<ReturnType<typeof telegramChannel>["sendText"]>>;
   try {
     const bot = telegramChannel();
     switch (payload.action) {
       case "send": outcome = await bot.sendText(payload.text ?? ""); break;
+      case "sendPhoto": outcome = await bot.sendPhoto(await renderCardPng(payload.card!), payload.text ?? ""); break;
       case "edit": outcome = await bot.editText(payload.messageId!, payload.text ?? ""); break;
       case "delete": outcome = await bot.delete(payload.messageId!); break;
       case "pin": outcome = await bot.pin(payload.messageId!); break;

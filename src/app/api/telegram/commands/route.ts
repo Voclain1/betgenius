@@ -8,10 +8,19 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PreviewBody = z.object({
-  action: z.enum(["send", "edit", "delete", "pin", "unpin"]),
+  action: z.enum(["send", "sendPhoto", "edit", "delete", "pin", "unpin"]),
   idempotencyKey: z.string().uuid(),
   text: z.string().min(1).max(4096).optional(),
   messageId: z.number().int().positive().safe().optional(),
+  card: z.object({
+    template: z.enum(["genius", "goals", "best", "banker"]),
+    dateLabel: z.string().min(1).max(40),
+    picks: z.array(z.object({
+      time: z.string().min(1).max(12),
+      match: z.string().min(1).max(80),
+      pick: z.string().min(1).max(60),
+    }).strict()).min(1).max(8),
+  }).strict().optional(),
 }).strict().superRefine((value, ctx) => {
   if (value.action === "send" && !value.text?.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "Text is required for send" });
@@ -22,7 +31,13 @@ const PreviewBody = z.object({
   if (["delete", "pin", "unpin"].includes(value.action) && !value.messageId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is required" });
   }
-  if (value.action === "send" && value.messageId !== undefined) {
+  if (value.action === "sendPhoto" && (!value.card || !value.text?.trim() || value.text.length > 1024)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "sendPhoto requires card and a caption of 1-1024 characters in text" });
+  }
+  if (value.action !== "sendPhoto" && value.card !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "card is only used for sendPhoto" });
+  }
+  if ((value.action === "send" || value.action === "sendPhoto") && value.messageId !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is not used for send" });
   }
   if (["delete", "pin", "unpin"].includes(value.action) && value.text !== undefined) {
