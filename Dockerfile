@@ -4,7 +4,7 @@
 # NEXT_PUBLIC_* values are inlined into the browser bundle by `next build`, so
 # they are build arguments, not runtime settings: changing one needs a rebuild.
 
-FROM node:20-bookworm-slim AS deps
+FROM public.ecr.aws/docker/library/node:20-bookworm-slim AS deps
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
@@ -36,7 +36,7 @@ RUN --mount=type=secret,id=database_url --mount=type=secret,id=database_url_unpo
     fi; \
     npm run build
 
-FROM node:20-bookworm-slim AS runner
+FROM public.ecr.aws/docker/library/node:20-bookworm-slim AS runner
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates curl && rm -rf /var/lib/apt/lists/*
 ARG APP_BUILD_ID=local
