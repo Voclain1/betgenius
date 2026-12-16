@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ChevronDown, CircleUser, Menu, Search, Send, Smartphone, X } from "lucide-react";
+import { ChevronDown, CircleUser, Menu, Search, Smartphone, X } from "lucide-react";
 // Imported for its side effect too: it starts listening for the browser's
 // one-time install offer on every public page, so /app can use it later.
 import "@/lib/installStore";
@@ -337,18 +337,6 @@ export function Nav() {
           {/* The permanent way back to the app offer once the bottom banner
               has been dismissed. Web-only: inside the installed app it would
               be offering the app to someone already using it. */}
-          <Link
-            href="/app"
-            prefetch={false}
-            data-web-only
-            aria-label="Get the app"
-            title="Get the app"
-            className="btn btn-ghost h-9 w-9 justify-center p-0 max-[359px]:hidden"
-          >
-            {/* Icon only: the label cost ~75px the bar does not have even at
-                its full 1280px. The drawer's entry keeps the words. */}
-            <Smartphone size={18} aria-hidden="true" />
-          </Link>
           <a
             href={TELEGRAM_CHANNEL_URL}
             target="_blank"
@@ -357,7 +345,7 @@ export function Nav() {
             title="Join BetGenius on Telegram"
             className="btn h-9 w-9 justify-center bg-[#229ED9] p-0 text-white hover:opacity-90 max-[359px]:hidden"
           >
-            <Send size={17} aria-hidden="true" />
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.6.8l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.9.4l.3-4.6L18.5 7c.4-.3-.1-.5-.6-.2L7.6 13.3 3.2 11.9c-1-.3-1-1 .2-1.4l17.3-6.7c.8-.3 1.5.2 1.2.6Z"/></svg>
           </a>
           <ThemeToggle />
           <NotificationBell />
@@ -490,7 +478,7 @@ export function Nav() {
               onClick={() => setOpen(false)}
               className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90"
             >
-              <Send size={16} aria-hidden="true" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.6.8l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.9.4l.3-4.6L18.5 7c.4-.3-.1-.5-.6-.2L7.6 13.3 3.2 11.9c-1-.3-1-1 .2-1.4l17.3-6.7c.8-.3 1.5.2 1.2.6Z"/></svg>
               Join us on Telegram
             </a>
             <AuthActions isAdmin={isAdmin} user={user} onNavigate={() => setOpen(false)} className="mt-4 flex flex-col gap-2 border-t border-brand-border pt-4" />
