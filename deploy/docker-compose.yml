@@ -15,7 +15,11 @@ services:
   app:
     image: ${APP_IMAGE}:${APP_TAG}
     restart: unless-stopped
-    env_file: app.env
+    # Telegram credentials live in a separate, persistent, owner-only VPS file.
+    # It is intentionally not overwritten by the PROD_ENV_FILE deployment step.
+    env_file:
+      - app.env
+      - telegram.env
     depends_on:
       postgres:
         condition: service_healthy
