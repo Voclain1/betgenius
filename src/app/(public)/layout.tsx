@@ -2,6 +2,7 @@ import { BackButton } from "@/components/BackButton";
 import { PreviewDataBanner } from "@/components/PreviewDataBanner";
 import { Nav } from "@/components/Nav";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PromoScript, SitewidePromo } from "@/components/PromoBanners";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { PushOnboarding } from "@/components/PushOnboarding";
 import { GoogleOneTap } from "@/components/GoogleOneTap";
@@ -38,7 +39,9 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             in play. */}
         <LiveScoresProvider>{children}</LiveScoresProvider>
       </main>
+      <SitewidePromo />
       <SiteFooter />
+      <PromoScript />
       {/* The push onboarding prompt. Mounted here rather than in the root
           layout for the same reason as InstallPrompt below: /admin and
           /dashboard are separate trees, and an admin mid-review is not the

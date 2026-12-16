@@ -1,4 +1,5 @@
 import { PredictionDiscovery } from "@/components/PredictionDiscovery";
+import { PromoBanner } from "@/components/PromoBanners";
 import { hasDiscoveryFilters, type DiscoveryParams } from "@/lib/predictionDiscovery";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -282,6 +283,7 @@ export default async function CategoryPage(
           </>
         }
       />
+      <PromoBanner placement="predictions-category" />
 
       {/* Above the day filter and the grid: the count the header used to carry,
           as a sentence that says what this feed is and how many picks are in
