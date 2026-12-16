@@ -40,17 +40,22 @@ const TIMEZONE_CURRENCY: Record<string, DisplayCurrency> = {
   "Africa/Abidjan": "XOF", "Africa/Dakar": "XOF", "Africa/Bamako": "XOF",
 };
 
-/** Best-effort currency from locale region, then timezone. NGN default. */
+/**
+ * Best-effort currency: timezone first, locale region second, NGN default.
+ * Timezone must win — "en-US" is the factory locale on most phones in
+ * Nigeria, Ghana and Kenya, so trusting locale first showed dollars to
+ * people sitting in Lagos.
+ */
 export function detectDisplayCurrency(): DisplayCurrency {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && TIMEZONE_CURRENCY[tz]) return TIMEZONE_CURRENCY[tz];
+  } catch { /* fall through to locale */ }
   try {
     for (const locale of navigator.languages ?? [navigator.language]) {
       const region = new Intl.Locale(locale).region;
       if (region && COUNTRY_CURRENCY[region]) return COUNTRY_CURRENCY[region];
     }
-  } catch { /* fall through to timezone */ }
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && TIMEZONE_CURRENCY[tz]) return TIMEZONE_CURRENCY[tz];
   } catch { /* default below */ }
   return "NGN";
 }
