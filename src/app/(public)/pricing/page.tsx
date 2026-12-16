@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
 import { trackEvent } from "@/lib/clientAnalytics";
+import { DISPLAY_CURRENCIES, detectDisplayCurrency, formatDisplay, type DisplayCurrency } from "@/lib/localCurrency";
 
 // Prices AND plan copy come from lib/pricing — the same table the checkout
 // charges from, so the page, the post-signup modal and the invoice cannot
@@ -43,6 +44,19 @@ export default function Pricing() {
   const [methods, setMethods] = useState<Method[]>([]);
   const [usdtNetwork, setUsdtNetwork] = useState("TRC20");
   const [choosing, setChoosing] = useState<PaidTier | null>(null);
+  // Display-only local currency: auto-detected, manually switchable.
+  // The charge stays the naira price; Bachs shows the final converted
+  // amount at checkout, so estimates are labelled approximate.
+  const [currency, setCurrency] = useState<DisplayCurrency>("NGN");
+  const [rates, setRates] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setCurrency(detectDisplayCurrency());
+    fetch("/api/fx").then((r) => (r.ok ? r.json() : null))
+      .then((j: { rates?: Record<string, number> } | null) => { if (j?.rates) setRates(j.rates); })
+      .catch(() => {});
+  }, []);
+  const localEstimate = (ngn: number): string | null =>
+    currency !== "NGN" && rates[currency] ? `≈ ${formatDisplay(ngn, currency, rates[currency])}` : null;
   // Bachs is the main processor: it gets the prominent panel, every other
   // enabled method sits in a closed disclosure below it. If Bachs is ever
   // switched off, the first remaining method takes the prominent slot so
@@ -151,6 +165,19 @@ export default function Pricing() {
           <li>✓ Secure checkout</li>
           <li>✓ Unlocks on confirmation</li>
         </ul>
+        <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-300">
+          <label htmlFor="display-currency" className="font-semibold">Prices in</label>
+          <select
+            id="display-currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+            className="rounded-full border border-brand-border bg-brand-card px-3 py-1.5 font-semibold text-gray-100"
+          >
+            {DISPLAY_CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>{c.label}</option>
+            ))}
+          </select>
+        </div>
       </header>
 
       {cancelled && (
@@ -191,7 +218,9 @@ export default function Pricing() {
                 <span className="text-sm text-gray-400">/ 30 days</span>
               </div>
               <div className="mt-1 text-sm text-gray-400">
-                {formatUsd(price.usd)} if you pay in USDT · renew yourself when the period ends
+                {localEstimate(price.ngn)
+                  ? <>{localEstimate(price.ngn)} <span className="text-gray-500">· final amount at Bachs checkout</span></>
+                  : <>{formatUsd(price.usd)} if you pay in USDT · renew yourself when the period ends</>}
               </div>
               <ul className="mt-6 flex-1 space-y-3 text-sm text-gray-200">
                 {t.features.map((f) => (
@@ -229,7 +258,12 @@ export default function Pricing() {
               <span className="font-bold text-gray-100">{choosing === "PREMIUM" ? "Premium" : "VIP"}</span>
               {" "}· 30 days · No automatic renewal
             </p>
-            <p className="text-2xl font-extrabold">{formatNgn(PLAN_PRICING[choosing].ngn)}</p>
+            <p className="text-right">
+              <span className="block text-2xl font-extrabold">{formatNgn(PLAN_PRICING[choosing].ngn)}</span>
+              {localEstimate(PLAN_PRICING[choosing].ngn) && (
+                <span className="block text-xs text-gray-400">{localEstimate(PLAN_PRICING[choosing].ngn)} · final amount at checkout</span>
+              )}
+            </p>
           </div>
 
           {/* Primary processor panel */}
