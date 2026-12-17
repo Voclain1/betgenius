@@ -225,6 +225,51 @@ export default function Pricing() {
         })}
       </div>
 
+
+      {/* Trust proof: only verifiable claims — public record, free daily
+          cards, named processors, no auto-renewal. No invented testimonials
+          or win rates. */}
+      <section className="card p-6 sm:p-8" aria-label="Why punters trust BetGenius">
+        <h2 className="text-lg font-bold text-gray-100">Why punters trust BetGenius</h2>
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { title: "Results settled in public", body: "Every published pick is settled openly on our track record page — wins and losses, nothing quietly deleted.", href: "/track-record", cta: "See the track record" },
+            { title: "Free cards every day", body: "Genius, Goals, Best of the Day and Banker cards post free daily on Telegram from 8am Nigerian time. Judge us before you pay.", href: "https://t.me/betgenius_ng", cta: "Join @betgenius_ng" },
+            { title: "Secure, named processors", body: "Payments run on Bachs or Paystack secure checkout. BetGenius never sees your card or bank details.", href: "#pay-with", cta: "How payment works" },
+            { title: "No auto-renewal trap", body: "One payment, 30 days, then access stops on its own. Nothing is charged again and there is no plan to cancel.", href: "/methodology", cta: "Our methodology" },
+          ].map((item) => (
+            <div key={item.title} className="rounded-2xl border border-brand-border p-5">
+              <p className="font-bold text-gray-100"><span aria-hidden="true" className="text-brand">✓ </span>{item.title}</p>
+              <p className="mt-2 text-sm leading-6 text-gray-400">{item.body}</p>
+              <Link href={item.href} className="mt-3 inline-block text-sm font-semibold text-brand hover:underline">{item.cta} →</Link>
+            </div>
+          ))}
+        </div>
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm font-bold text-gray-300" aria-label="Payment methods">
+          <li>Bachs</li><li>Paystack</li><li>OPay</li><li>Bank transfer</li><li>Mobile money</li><li>Crypto</li>
+        </ul>
+        <p className="mt-3 text-center text-xs text-gray-500">Instant unlock on confirmation · 18+ · Paid access provides analysis; it does not guarantee that any prediction will win.</p>
+      </section>
+
+      <section className="card space-y-2 p-6 sm:p-8" aria-label="Payment questions">
+        <h2 className="text-lg font-bold text-gray-100">Payment questions, answered</h2>
+        {[
+          ["What happens right after I pay?", "Your plan unlocks as soon as Bachs or Paystack confirms the payment — usually within a minute, even if you close the page. Sign in and your VIP or Premium categories are open."],
+          ["Will I be charged again next month?", "No. There is no automatic renewal and no card kept on file by BetGenius. After 30 days access stops on its own; renew only if you choose to."],
+          ["I paid but access has not opened. What do I do?", "Wait a few minutes and refresh while signed in. If it is still locked, contact support with your payment reference — every payment is recorded and can be traced and applied to your account."],
+          ["Can I pay without a card?", "Yes. Bachs checkout offers bank transfer, OPay, mobile money (including Kenya and Ghana) and crypto, and direct bank transfer is available on this page."],
+          ["Is BetGenius a bookmaker?", "No. BetGenius sells football analysis and predictions. We do not accept bets or hold betting balances — you place any bets with your own bookmaker."],
+        ].map(([q, a]) => (
+          <details key={q} className="group rounded-xl border border-brand-border">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-gray-200 [&::-webkit-details-marker]:hidden">
+              <span>{q}</span>
+              <span aria-hidden="true" className="text-gray-500 transition group-open:rotate-180">▾</span>
+            </summary>
+            <p className="border-t border-brand-border px-4 py-4 text-sm leading-6 text-gray-400">{a}</p>
+          </details>
+        ))}
+      </section>
+
       {choosing && primaryMethod && (
         <section id="pay-with" className="overflow-hidden rounded-3xl border border-brand/40 bg-brand-card shadow-2xl scroll-mt-24" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3 px-6 pt-6 sm:px-8">
