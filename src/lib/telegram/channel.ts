@@ -59,12 +59,12 @@ export class TelegramChannel {
     return { message_id: id };
   }
 
-  sendText(text: string) {
+  sendText(text: string, buttons?: Array<{ label: string; url: string }>) {
     if (!text.trim() || text.length > 4096) throw new Error("Message must contain 1–4096 characters");
-    return this.call("sendMessage", { text });
+    return this.call("sendMessage", { text, ...(buttons?.length ? { reply_markup: { inline_keyboard: buttons.map((b) => [{ text: b.label, url: b.url }]) } } : {}) });
   }
 
-  async sendPhoto(png: Buffer, caption: string): Promise<TelegramResult> {
+  async sendPhoto(png: Buffer, caption: string, buttons?: Array<{ label: string; url: string }>): Promise<TelegramResult> {
     if (!caption.trim() || caption.length > 1024) throw new Error("Caption must contain 1-1024 characters");
     if (png.length === 0 || png.length > 10 * 1024 * 1024) throw new Error("Photo must be 1 byte to 10MB");
     try {
@@ -73,6 +73,11 @@ export class TelegramChannel {
       form.append("caption", caption);
       // Protected content: members cannot forward or save the post.
       form.append("protect_content", "true");
+      if (buttons?.length) {
+        form.append("reply_markup", JSON.stringify({
+          inline_keyboard: buttons.map((b) => [{ text: b.label, url: b.url }]),
+        }));
+      }
       form.append("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "betgenius-card.png");
       const response = await this.fetcher(
         "https://api.telegram.org/bot" + this.token + "/sendPhoto",

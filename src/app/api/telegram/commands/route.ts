@@ -12,6 +12,10 @@ const PreviewBody = z.object({
   idempotencyKey: z.string().uuid(),
   text: z.string().min(1).max(4096).optional(),
   messageId: z.number().int().positive().safe().optional(),
+  buttons: z.array(z.object({
+    label: z.string().min(1).max(40),
+    url: z.string().url().startsWith("https://"),
+  }).strict()).max(3).optional(),
   card: z.object({
     template: z.enum(["genius", "goals", "best", "banker"]),
     dateLabel: z.string().min(1).max(40),
