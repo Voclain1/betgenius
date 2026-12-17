@@ -234,7 +234,22 @@ export async function initializeBachs(input: { tier: PaidTier; userId: string; e
       method: "POST",
       idempotencyKey: reference,
       body: {
-        pricing: { amount: `${PLAN_PRICING[input.tier].ngn}.00`, currency: "NGN" },
+        // Named catalog product when configured, so checkout shows
+        // "BetGenius VIP — 30 days" instead of a bare amount. The pricing
+        // override keeps the server amount authoritative; without product
+        // IDs we fall back to the raw-amount session.
+        ...((process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (config.environment === "live" ? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c") : undefined))
+          ? {
+              product_cart: [
+                {
+                  product_id: process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c"),
+                  quantity: 1,
+                  pricing: { price_type: "fixed", amount: `${PLAN_PRICING[input.tier].ngn}.00` },
+                },
+              ],
+            }
+          : { pricing: { amount: `${PLAN_PRICING[input.tier].ngn}.00`, currency: "NGN" } }),
+        customer_bears_fee: false,
         customer: { email: input.email },
         reference,
         metadata: { userId: input.userId, tier: input.tier, reference },
