@@ -63,8 +63,10 @@ async function main() {
   // Photo cards: distinct templates, escaped text, protected send.
   const svg = renderCardSvg({ template: "genius", dateLabel: "Thu 17 Dec",
     picks: [{ time: "18:00", match: "A < B & C", pick: "Home win" }] });
-  assert.equal(svg.includes("GENIUS TIPS"), true);
-  assert.equal(svg.includes("A &lt; B &amp; C"), true);
+  // Card text is drawn as vector paths (no font dependency in production),
+  // so assert path output rather than raw text nodes.
+  assert.equal(svg.includes("<path"), true);
+  assert.equal(svg.includes("A < B"), false);
   const png = await renderCardPng({ template: "banker", dateLabel: "Thu 17 Dec",
     picks: [{ time: "20:00", match: "PSV vs Vitesse", pick: "Home win" }] });
   assert.equal(png.subarray(1, 4).toString(), "PNG");
