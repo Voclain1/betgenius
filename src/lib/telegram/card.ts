@@ -13,7 +13,7 @@ const THEMES: Record<CardTemplate, { bg: string; accent: string; kicker: string;
   genius: { bg: "#071a10", accent: "#00c853", kicker: "GENIUS TIPS", title: "Today's Genius Card", footer: "Full card: betgenius.ng/predictions/genius" },
   goals: { bg: "#0a162c", accent: "#38bdf8", kicker: "GOALS CARD", title: "Goals, Goals, Goals", footer: "Full card: betgenius.ng/predictions/goals" },
   best: { bg: "#1a0a2c", accent: "#a855f7", kicker: "BEST OF THE DAY", title: "Straight · DC · Over/Under", footer: "All picks: betgenius.ng/predictions/today" },
-  banker: { bg: "#181204", accent: "#f5c518", kicker: "BANKER TEASER", title: "One Banker. Free.", footer: "Full Banker card free with an account" },
+  banker: { bg: "#181204", accent: "#f5c518", kicker: "BANKER CARD", title: "Today's Banker Card", footer: "Full Banker card free with an account" },
 };
 
 function esc(s: string) {
