@@ -46,6 +46,10 @@ export const MODEL_PRICES: Array<{ match: string; input: number; output: number;
   { match: "anthropic:claude-haiku-5-5", input: 0.1, output: 0.5 },
   // Message Batches: every token at half price (src/lib/ai/modelBatch.ts).
   { match: "anthropic:claude-haiku-5-5:batch", input: 0.05, output: 0.25, note: "batch rate" },
+  // Meta Model API (Dec 2026 list): Ember 1.1 worker model, Spark 1.3 flagship.
+  { match: "meta:muse-ember-1.1", input: 0.07, output: 0.35 },
+  { match: "meta:muse-ember", input: 0.1, output: 0.5 },
+  { match: "meta:muse-spark", input: 1.25, output: 4.25 },
 ];
 
 /** Used when no price is known, so an unrecognised model reports zero rather than crashing the panel. */
