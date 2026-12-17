@@ -45,13 +45,15 @@ function clip(s: string, n: number) { return s.length > n ? s.slice(0, n - 1) + 
 export function renderCardSvg(card: CardPayload): string {
   const t = THEMES[card.template];
   const picks = card.picks.slice(0, 8);
-  const rowH = picks.length > 5 ? 104 : 128;
+  const rowH = picks.length > 6 ? 80 : picks.length > 4 ? 96 : 118;
+  const startY = 516;
   const rows = picks.map((p, i) => {
-    const y = 560 + i * rowH;
-    return `<rect x="64" y="${y}" width="952" height="${rowH - 20}" rx="24" fill="#ffffff" fill-opacity="0.07"/>
-${textPath(p.time, 96, y + 42, 30, t.accent)}
-${textPath(clip(p.match, 34), 96, y + rowH - 38, 35, "#f5f8f5")}
-${textPath(clip(p.pick, 22), 984, y + rowH - 38, 32, t.accent, true, "end")}`;
+    const y = startY + i * rowH;
+    const mid = y + rowH / 2 + 11;
+    return `<rect x="64" y="${y}" width="952" height="${rowH - 14}" rx="22" fill="#ffffff" fill-opacity="0.07"/>
+${textPath(p.time, 92, mid, 28, t.accent)}
+${textPath(clip(p.match, 27), 196, mid, 30, "#f5f8f5")}
+${textPath(clip(p.pick, 21), 988, mid, 27, t.accent, true, "end")}`;
   }).join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
 <rect width="1080" height="1350" fill="${t.bg}"/>
