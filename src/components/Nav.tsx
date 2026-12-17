@@ -72,7 +72,7 @@ function BrandLockup({ className }: { className: string }) {
         {...BRAND_ICON_SIZE}
         sizes="28px"
         priority
-        className="brand-mark-dark h-7 w-auto shrink-0"
+        className="brand-mark-dark h-7 w-auto"
       />
       <Image
         src={BRAND_ICON_LIGHT}
@@ -80,7 +80,7 @@ function BrandLockup({ className }: { className: string }) {
         {...BRAND_ICON_SIZE}
         sizes="28px"
         priority
-        className="brand-mark-light h-7 w-auto shrink-0"
+        className="brand-mark-light h-7 w-auto"
       />
       <span className={className}>
         <span className="text-brand">Bet</span>Genius
@@ -300,7 +300,7 @@ export function Nav() {
     <>
       <header className="sticky top-0 z-40 border-b border-brand-border surface-blur backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-4 py-3">
-          <Link href="/" aria-label="BetGenius home" prefetch={false} className="flex shrink-0 items-center gap-2">
+          <Link href="/" aria-label="BetGenius home" prefetch={false} className="flex items-center gap-2">
             <BrandLockup className="text-xl font-bold tracking-tight" />
           </Link>
           {/* No overflow-x-auto: a scroll container would clip the
@@ -342,9 +342,9 @@ export function Nav() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Telegram"
-            className="btn h-9 w-9 justify-center bg-[#229ED9] p-0 text-white hover:opacity-90 max-[359px]:hidden"
+            className="btn h-9 w-9 justify-center rounded-full bg-[#229ED9] p-0 text-white hover:opacity-90 max-[359px]:hidden"
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 15.3l-.4 4c.5 0 .8-.2 1.1-.5l2.5-2.3 5.3 3.9c1 .5 1.7.2 1.9-.9l3.5-15.6c.3-1.4-.5-2-1.5-1.6L2.4 9.6C1 10.1 1 11 2.2 11.3l4.9 1.5L18.4 5.7c.5-.3 1-.1.6.2L9 15.3Z"/></svg>
           </a>
           <ThemeToggle />
           <NotificationBell />
@@ -477,7 +477,7 @@ export function Nav() {
               onClick={() => setOpen(false)}
               className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
+              <span aria-hidden="true">✈</span>
               Join us on Telegram
             </a>
             <AuthActions isAdmin={isAdmin} user={user} onNavigate={() => setOpen(false)} className="mt-4 flex flex-col gap-2 border-t border-brand-border pt-4" />
