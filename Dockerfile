@@ -38,7 +38,7 @@ RUN --mount=type=secret,id=database_url --mount=type=secret,id=database_url_unpo
 
 FROM public.ecr.aws/docker/library/node:20-bookworm-slim AS runner
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates curl fonts-liberation2 && rm -rf /var/lib/apt/lists/*
 ARG APP_BUILD_ID=local
 ENV NODE_ENV=production \
     APP_ENV=production \
