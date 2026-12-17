@@ -17,7 +17,7 @@ const PreviewBody = z.object({
     url: z.string().url().startsWith("https://"),
   }).strict()).max(3).optional(),
   card: z.object({
-    template: z.enum(["genius", "goals", "best", "banker"]),
+    template: z.enum(["genius", "goals", "best", "banker", "straight"]),
     dateLabel: z.string().min(1).max(40),
     picks: z.array(z.object({
       time: z.string().min(1).max(12),
