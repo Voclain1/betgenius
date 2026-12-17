@@ -19,6 +19,7 @@ import { isModelUnavailable, isQuotaExhausted } from "@/lib/ai/retry";
 import type { MatchDigest } from "@/lib/ai/digest";
 import { geminiProvider } from "@/lib/ai/providers/gemini";
 import { groqProvider } from "@/lib/ai/providers/groq";
+import { metaProvider } from "@/lib/ai/providers/meta";
 import { makeAnthropicProvider } from "@/lib/ai/providers/anthropic";
 import { AllProvidersFailedError, type AIProvider, type AIUsage, type CompletionRequest } from "@/lib/ai/providers/types";
 
@@ -41,7 +42,19 @@ export type { AIUsage } from "@/lib/ai/providers/types";
  * until the key is set. AIJob.model records which provider answered, so the
  * track record can be split by model.
  */
-const PROVIDER_CHAIN: AIProvider[] = [makeAnthropicProvider({ effort: "high" }), geminiProvider, groqProvider];
+const PROVIDER_CHAIN: AIProvider[] = [makeAnthropicProvider({ effort: "high" }), geminiProvider, metaProvider, groqProvider];
+
+/**
+ * PRIMARY_PROVIDER names the provider that leads ordinary generation
+ * (e.g. PRIMARY_PROVIDER=meta for Muse Ember on the early lane, Voclain
+ * Dec 18, 2026 — cost-driven, A/B first). Unset keeps Haiku first; the rest
+ * of the chain follows in order, so escalation/fallback is unchanged.
+ */
+export function primaryProviderChain(primary = process.env.PRIMARY_PROVIDER): AIProvider[] {
+  const want = primary?.trim().toLowerCase();
+  const lead = want ? PROVIDER_CHAIN.find((p) => p.name === want) : undefined;
+  return lead ? [lead, ...PROVIDER_CHAIN.filter((p) => p !== lead)] : PROVIDER_CHAIN;
+}
 
 /**
  * The chain for paid-route generation: the VIP calibration route (core
@@ -828,7 +841,7 @@ export async function generatePredictionForFixture(input: PredictionRequestInput
   const request = buildPredictionRequest(input);
   const label = request.label;
 
-  const result = await completeWithFallback(request, parsePredictionOutput, input.paidRoute ? paidRouteProviderChain() : PROVIDER_CHAIN);
+  const result = await completeWithFallback(request, parsePredictionOutput, input.paidRoute ? paidRouteProviderChain() : primaryProviderChain());
   return checkPredictionOutput(d, label, result);
 }
 

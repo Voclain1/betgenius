@@ -26,6 +26,7 @@ import { resolveGenerationRisk } from "../src/lib/ai/generationRisk";
 import { marketBreadthForCategories } from "../src/lib/doublesTargeting";
 import { geminiProvider } from "../src/lib/ai/providers/gemini";
 import { makeAnthropicProvider, type AnthropicEffort } from "../src/lib/ai/providers/anthropic";
+import { metaProvider } from "../src/lib/ai/providers/meta";
 import type { AIProvider, CompletionRequest } from "../src/lib/ai/providers/types";
 import { isValidSelection, resolveMarket, type MarketType } from "../src/lib/markets";
 import { scanDraftForCertainty } from "../src/lib/certaintyLanguage";
@@ -69,8 +70,8 @@ const ARMS = (process.env.CLAUDE_ARMS || "default").split(",").map((raw) => {
   const [effort, tuned] = raw.trim().split("+");
   return {
     key: raw.trim(),
-    label: `Claude ${effort === "default" ? "default effort" : `${effort} effort`}${tuned ? " + tuned wording" : ""}`,
-    provider: makeAnthropicProvider(effort === "default" ? {} : { effort: effort as AnthropicEffort }),
+    label: effort === "meta" ? `Meta ${process.env.META_MODEL || "muse-ember-1.1"}` : `Claude ${effort === "default" ? "default effort" : `${effort} effort`}${tuned ? " + tuned wording" : ""}`,
+    provider: effort === "meta" ? metaProvider : makeAnthropicProvider(effort === "default" ? {} : { effort: effort as AnthropicEffort }),
     tuned: tuned === "tuned",
   };
 });
