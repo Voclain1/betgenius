@@ -65,7 +65,7 @@ ${textPath("betgenius.ng · @betgenius_ng", 64, 166, 30, "#becdbf", false)}
 <rect x="64" y="220" width="${t.kicker.length * 21 + 64}" height="72" rx="36" fill="${t.accent}"/>
 ${textPath(t.kicker, 96, 268, 32, "#0a120c")}
 ${textPath(t.title, 64, 404, 72, "#f5f8f5")}
-${textPath(card.dateLabel + " · Nigerian time", 64, 462, 34, "#becdbf", false)}
+${textPath(card.dateLabel + "", 64, 462, 34, "#becdbf", false)}
 ${rows}
 <rect x="64" y="1180" width="952" height="106" rx="28" fill="${t.accent}"/>
 ${textPath(t.footer, 540, 1246, 37, "#0a120c", true, "middle")}
