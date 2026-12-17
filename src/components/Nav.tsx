@@ -477,7 +477,7 @@ export function Nav() {
               onClick={() => setOpen(false)}
               className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 15.3l-.4 4c.5 0 .8-.2 1.1-.5l2.5-2.3 5.3 3.9c1 .5 1.7.2 1.9-.9l3.5-15.6c.3-1.4-.5-2-1.5-1.6L2.4 9.6C1 10.1 1 11 2.2 11.3l4.9 1.5L18.4 5.7c.5-.3 1-.1.6.2L9 15.3Z"/></svg>
+              <span aria-hidden="true">✈</span>
               Join us on Telegram
             </a>
             <AuthActions isAdmin={isAdmin} user={user} onNavigate={() => setOpen(false)} className="mt-4 flex flex-col gap-2 border-t border-brand-border pt-4" />
