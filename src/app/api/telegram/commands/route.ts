@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
+import { isAllowedPhotoUrl } from "@/lib/telegram/photoUrl";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ const PreviewBody = z.object({
       z.string().url().startsWith("https://media.api-sports.io/"),
     ]).optional(),
   }).strict().optional(),
+  photoUrl: z.string().url().max(2048).refine(isAllowedPhotoUrl, "photoUrl host is not allowed").optional(),
 }).strict().superRefine((value, ctx) => {
   if (value.action === "send" && !value.text?.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "Text is required for send" });
@@ -39,8 +41,11 @@ const PreviewBody = z.object({
   if (["delete", "pin", "unpin"].includes(value.action) && !value.messageId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["messageId"], message: "messageId is required" });
   }
-  if (value.action === "sendPhoto" && (!value.card || !value.text?.trim() || value.text.length > 1024)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "sendPhoto requires card and a caption of 1-1024 characters in text" });
+  if (value.action === "sendPhoto" && ((!value.card && !value.photoUrl) || !value.text?.trim() || value.text.length > 1024)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "sendPhoto requires card or photoUrl and a caption of 1-1024 characters in text" });
+  }
+  if (value.action !== "sendPhoto" && value.photoUrl !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["photoUrl"], message: "photoUrl is only used for sendPhoto" });
   }
   if (value.action === "setTitle" && (!value.text?.trim() || value.text.length > 128)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "setTitle requires text of 1-128 characters" });

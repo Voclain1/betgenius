@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { TelegramChannel } from "../src/lib/telegram/channel";
 import { telegramControlAuth } from "../src/lib/telegram/control";
 import { renderCardPng, renderCardSvg, renderLogoPng } from "../src/lib/telegram/card";
+import { fetchPhotoUrl, isAllowedPhotoUrl, MAX_PHOTO_BYTES } from "../src/lib/telegram/photoUrl";
 
 async function main() {
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -95,6 +96,17 @@ async function main() {
   assert.equal(photoForm!.get("protect_content"), "true");
   assert.equal(photoForm!.get("chat_id"), "-1001234567890");
   await assert.rejects(() => photoBot.sendPhoto(png, "x".repeat(1025)));
+
+  // photoUrl: allowlisted hosts only, image content, 5MB cap.
+  assert.equal(isAllowedPhotoUrl("https://files.muse.ai/poster.webp"), true);
+  assert.equal(isAllowedPhotoUrl("https://media.api-sports.io/football/teams/487.png"), true);
+  assert.equal(isAllowedPhotoUrl("https://evil.example/poster.png"), false);
+  assert.equal(isAllowedPhotoUrl("http://files.muse.ai/poster.webp"), false);
+  const imgFetcher = (async () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "image/webp" } })) as typeof fetch;
+  assert.equal((await fetchPhotoUrl("https://files.muse.ai/poster.webp", imgFetcher)).length, 3);
+  await assert.rejects(() => fetchPhotoUrl("https://evil.example/x.png", imgFetcher));
+  const bigFetcher = (async () => new Response(new Uint8Array(MAX_PHOTO_BYTES + 1), { status: 200, headers: { "content-type": "image/png" } })) as typeof fetch;
+  await assert.rejects(() => fetchPhotoUrl("https://files.muse.ai/big.png", bigFetcher));
 
   const logo = await renderLogoPng();
   assert.equal(logo.subarray(1, 4).toString(), "PNG");
