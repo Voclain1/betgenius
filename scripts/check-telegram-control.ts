@@ -70,6 +70,15 @@ async function main() {
   const png = await renderCardPng({ template: "banker", dateLabel: "Thu 17 Dec",
     picks: [{ time: "20:00", match: "PSV vs Vitesse", pick: "Home win" }] });
   assert.equal(png.subarray(1, 4).toString(), "PNG");
+  // Weekend/longshot: day-grouped two-column club+pick cards.
+  for (const template of ["weekend", "longshot"] as const) {
+    const grouped = await renderCardPng({ template, dateLabel: "Fri 18 - Sun 20 Dec", picks: [
+      { time: "Fri 18 Dec", match: "Bayern", pick: "win either half" },
+      { time: "Sat 19 Dec", match: "PSG", pick: "win" },
+      { time: "Sun 20 Dec", match: "Real Madrid", pick: "win" },
+    ] });
+    assert.equal(grouped.subarray(1, 4).toString(), "PNG");
+  }
   let photoForm: FormData | null = null;
   const photoBot = new TelegramChannel({ token: "123456:abcdefghijklmnopqrstuvwxyz_ABC-123", channel: "-1001234567890",
     fetcher: (async (_input: RequestInfo | URL, init?: RequestInit) => {
