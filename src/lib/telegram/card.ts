@@ -2,7 +2,7 @@ import sharp from "sharp";
 
 
 /** Daily-post card graphics, rendered server-side from the approved payload. */
-export type CardTemplate = "genius" | "goals" | "best" | "banker" | "straight";
+export type CardTemplate = "genius" | "goals" | "best" | "banker" | "straight" | "weekend" | "longshot";
 export interface CardPick { time: string; match: string; pick: string }
 export interface CardPayload {
   template: CardTemplate;
@@ -16,6 +16,8 @@ const THEMES: Record<CardTemplate, { bg: string; accent: string; kicker: string;
   best: { bg: "#1a0a2c", accent: "#a855f7", kicker: "BEST OF THE DAY", title: "Straight · DC · Over/Under", footer: "All picks: betgenius.ng/predictions/today" },
   straight: { bg: "#1c0a06", accent: "#fb923c", kicker: "STRAIGHT WINS", title: "Today's Straight Wins", footer: "Full card: betgenius.ng/predictions/straight-wins" },
   banker: { bg: "#181204", accent: "#f5c518", kicker: "BANKER CARD", title: "Today's Banker Card", footer: "Full Banker card free with an account" },
+  weekend: { bg: "#f7fbf7", accent: "#00a651", kicker: "WEEKEND BANKER", title: "Weekend Banker", footer: "Full card: betgenius.ng/predictions/weekend" },
+  longshot: { bg: "#ffffff", accent: "#007c33", kicker: "WEEKEND LONGSHOT", title: "Weekend Longshot", footer: "Full card: betgenius.ng/predictions/weekend" },
 };
 
 
@@ -43,8 +45,41 @@ function esc(s: string) {
 }
 function clip(s: string, n: number) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
+
+/** Weekend/longshot: picks grouped by day label (time), club + short pick
+ * only, two columns under a full-width day header (Voclain, Dec 18, 2026). */
+function groupedRows(card: CardPayload, accent: string): string {
+  const groups: { day: string; picks: CardPick[] }[] = [];
+  for (const p of card.picks.slice(0, 18)) {
+    const g = groups.find((x) => x.day === p.time);
+    if (g) g.picks.push(p); else groups.push({ day: p.time, picks: [p] });
+  }
+  const totalRows = groups.reduce((n, g) => n + 1 + Math.ceil(g.picks.length / 2), 0);
+  const avail = 1160 - 500;
+  const rowH = Math.min(92, Math.floor(avail / Math.max(totalRows, 1)));
+  const size = rowH >= 84 ? 34 : rowH >= 68 ? 30 : 26;
+  let y = 500;
+  const out: string[] = [];
+  for (const g of groups) {
+    out.push(`<rect x="64" y="${y}" width="952" height="${rowH - 12}" rx="18" fill="${accent}"/>`);
+    out.push(textPath(g.day, 92, y + rowH / 2 + size * 0.36, size, "#ffffff"));
+    y += rowH;
+    for (let i = 0; i < g.picks.length; i += 2) {
+      for (let c = 0; c < 2; c++) {
+        const p = g.picks[i + c]; if (!p) continue;
+        const x = c === 0 ? 64 : 548;
+        out.push(`<rect x="${x}" y="${y}" width="468" height="${rowH - 12}" rx="18" fill="#00c853" fill-opacity="0.10"/>`);
+        out.push(textPath(clip(`${p.match} ${p.pick}`, 24), x + 24, y + rowH / 2 + size * 0.36, size, "#0b2e1a"));
+      }
+      y += rowH;
+    }
+  }
+  return out.join("\n");
+}
+
 export function renderCardSvg(card: CardPayload): string {
   const t = THEMES[card.template];
+  const grouped = card.template === "weekend" || card.template === "longshot";
   const picks = card.picks.slice(0, 8);
   const rowH = picks.length > 6 ? 80 : picks.length > 4 ? 96 : 118;
   const startY = 516;
@@ -60,15 +95,15 @@ ${textPath(clip(p.pick, 21), 988, mid, 27, t.accent, true, "end")}`;
 <rect width="1080" height="1350" fill="${t.bg}"/>
 <circle cx="980" cy="60" r="260" fill="${t.accent}"/>
 <circle cx="980" cy="60" r="228" fill="none" stroke="${t.bg}" stroke-width="6"/>
-${textPath("BetGenius", 64, 118, 54, "#f5f8f5")}
-${textPath("betgenius.ng · @betgenius_ng", 64, 166, 30, "#becdbf", false)}
+${textPath("BetGenius", 64, 118, 54, grouped ? "#0b2e1a" : "#f5f8f5")}
+${textPath("betgenius.ng · @betgenius_ng", 64, 166, 30, grouped ? "#3d5c48" : "#becdbf", false)}
 <rect x="64" y="220" width="${t.kicker.length * 21 + 64}" height="72" rx="36" fill="${t.accent}"/>
-${textPath(t.kicker, 96, 268, 32, "#0a120c")}
-${textPath(t.title, 64, 404, 72, "#f5f8f5")}
-${textPath(card.dateLabel + "", 64, 462, 34, "#becdbf", false)}
-${rows}
+${textPath(t.kicker, 96, 268, 32, grouped ? "#ffffff" : "#0a120c")}
+${textPath(t.title, 64, 404, 72, grouped ? "#0b2e1a" : "#f5f8f5")}
+${textPath(card.dateLabel + "", 64, 462, 34, grouped ? "#3d5c48" : "#becdbf", false)}
+${grouped ? groupedRows(card, t.accent) : rows}
 <rect x="64" y="1180" width="952" height="106" rx="28" fill="${t.accent}"/>
-${textPath(t.footer, 540, 1246, 37, "#0a120c", true, "middle")}
+${textPath(t.footer, 540, 1246, 37, grouped ? "#ffffff" : "#0a120c", true, "middle")}
 </svg>`;
 }
 

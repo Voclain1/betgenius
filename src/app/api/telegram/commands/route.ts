@@ -17,13 +17,13 @@ const PreviewBody = z.object({
     url: z.string().url().startsWith("https://"),
   }).strict()).max(3).optional(),
   card: z.object({
-    template: z.enum(["genius", "goals", "best", "banker", "straight"]),
+    template: z.enum(["genius", "goals", "best", "banker", "straight", "weekend", "longshot"]),
     dateLabel: z.string().min(1).max(40),
     picks: z.array(z.object({
       time: z.string().min(1).max(12),
       match: z.string().min(1).max(80),
       pick: z.string().min(1).max(60),
-    }).strict()).min(1).max(8),
+    }).strict()).min(1).max(18),
   }).strict().optional(),
 }).strict().superRefine((value, ctx) => {
   if (value.action === "send" && !value.text?.trim()) {
