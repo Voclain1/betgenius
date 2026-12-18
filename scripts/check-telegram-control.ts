@@ -79,6 +79,11 @@ async function main() {
     ] });
     assert.equal(grouped.subarray(1, 4).toString(), "PNG");
   }
+  for (const crestUrls of [undefined, ["https://media.api-sports.io/football/teams/512.png", "https://media.api-sports.io/football/teams/487.png"]] as const) {
+    const betday = await renderCardPng({ template: "betday", dateLabel: "Fri 18 Dec", crestUrls: crestUrls as [string, string] | undefined,
+      picks: [{ time: "18:30", match: "Frosinone vs Lazio", pick: "Lazio to win · 2.22" }] });
+    assert.equal(betday.subarray(1, 4).toString(), "PNG");
+  }
   let photoForm: FormData | null = null;
   const photoBot = new TelegramChannel({ token: "123456:abcdefghijklmnopqrstuvwxyz_ABC-123", channel: "-1001234567890",
     fetcher: (async (_input: RequestInfo | URL, init?: RequestInit) => {
