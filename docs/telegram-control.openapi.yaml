@@ -34,6 +34,11 @@ paths:
                 messageId:
                   type: integer
                   minimum: 1
+                photoUrl:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                  description: sendPhoto only. Optional approved image URL (https, muse.ai or media.api-sports.io hosts, max 5MB); when present the server fetches and sends it instead of the rendered card. Caption in text (max 1024).
                 card:
                   type: object
                   additionalProperties: false
