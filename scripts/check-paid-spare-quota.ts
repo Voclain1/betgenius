@@ -24,7 +24,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   PAID_CORE_LEAGUE_IDS, PAID_WIDENED_LEAGUE_IDS, PAID_ANY_LEAGUE_IDS, planVipPremiumCandidates, qualifyVipPremiumTargets, spareQuotaSlotsByDay,
-  spareQuotaWideningMode, vipPremiumOddsToWarm, lagosDayEnd, SPARE_QUOTA_DAY_END_LEAD_MS, VIP_MARKET_FLOOR, PREMIUM_MARKET_FLOOR, PAID_MAX_MARKET_PROBABILITY,
+  spareQuotaWideningMode, paidScopeFor, vipPremiumOddsToWarm, lagosDayEnd, SPARE_QUOTA_DAY_END_LEAD_MS, VIP_MARKET_FLOOR, PREMIUM_MARKET_FLOOR, PAID_MAX_MARKET_PROBABILITY,
   type OverlayQuote,
 } from "../src/lib/vipPremiumOverlay";
 import { MC_MAX_GAP_PP, MC_MIN_BOOKMAKERS, MC_MIN_MODEL_CONFIDENCE } from "../src/lib/marketConfirmed";
@@ -63,9 +63,9 @@ function oddsFor(home: number, bookmakers = 6) {
 const fresh = (home: number): OverlayQuote => ({ oddsJson: oddsFor(home) as any, fetchedAt: new Date(NOW.getTime() - 10 * 60_000), lastAttemptAt: null });
 
 // ── 1. Mode ──────────────────────────────────────────────────────────────
-check("1 default is shadow", spareQuotaWideningMode({}) === "shadow");
-check("1 explicit on / off, case and space tolerant", spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: " ON " }) === "on" && spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: "off" }) === "off");
-check("1 anything else is shadow, never on", ["yes", "true", "1", "enabled", ""].every((v) => spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: v }) === "shadow"));
+check("1 default is on (dry-day fix, 21 Dec 2026)", spareQuotaWideningMode({}) === "on");
+check("1 explicit on / off / shadow, case and space tolerant", spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: " ON " }) === "on" && spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: "off" }) === "off" && spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: "shadow" }) === "shadow");
+check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].every((v) => spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: v }) === "on"));
 
 // ── 2. Slots ─────────────────────────────────────────────────────────────
 {
@@ -88,14 +88,16 @@ check("1 anything else is shadow, never on", ["yes", "true", "1", "enabled", ""]
 
 // ── 3. Planning ──────────────────────────────────────────────────────────
 {
-  // A healthy window: 4 core fixtures, so paidScopeFor does not widen.
+  // A healthy window under thin-only scope (PAID_WIDENED_SCOPE=off): 4 core
+  // fixtures, so paidScopeFor does not widen and the spare rule is isolated.
+  const thinOnly = (ledger: any[]) => paidScopeFor(ledger, NOW, { PAID_WIDENED_SCOPE: "off" });
   const core = [fx(1, CORE, 20), fx(2, CORE, 21), fx(3, CORE, 22), fx(4, CORE, 23)];
   const wide = fx(10, WIDE, 13);
   const outside = fx(11, OUTSIDE, 22);
   const wideNoSlot = fx(12, WIDE, 40);
   const all = [...core, wide, outside, wideNoSlot];
   const slots = new Map([[lagosDateKey(wide.kickoff), 2]]);
-  const run = (spare?: any, extra: any = {}) => planVipPremiumCandidates({ ledger: all.map((f) => f.ledger), rows: all.map((f) => f.row), attempts: extra.attempts ?? [], now: NOW, ...(spare ? { spareQuota: spare } : {}) });
+  const run = (spare?: any, extra: any = {}) => planVipPremiumCandidates({ ledger: all.map((f) => f.ledger), rows: all.map((f) => f.row), attempts: extra.attempts ?? [], now: NOW, scope: thinOnly(all.map((f) => f.ledger)), ...(spare ? { spareQuota: spare } : {}) });
   const before = run();
   check("3 precondition: the window is healthy (not widened)", before.widened === false, before);
   check("3 precondition: today the widened fixture is OUT_OF_SCOPE", !before.candidates.some((c) => c.matchKey === wide.key) && (before.skipped.OUT_OF_SCOPE ?? 0) === 3);
@@ -114,13 +116,13 @@ check("1 anything else is shadow, never on", ["yes", "true", "1", "enabled", ""]
   const attempted = run({ mode: "on", slots }, { attempts: [{ fixtureApiId: wide.fixtureApiId, createdAt: NOW, kickoff: wide.kickoff }] });
   check("3 on: an already-attempted widened fixture is not admitted", !attempted.candidates.some((c) => c.matchKey === wide.key));
   const dedicated = { ...wide.row, id: "d1", provenance: "VIP_GENERATED" };
-  const withDedicated = planVipPremiumCandidates({ ledger: all.map((f) => f.ledger), rows: [...all.map((f) => f.row), dedicated], attempts: [], now: NOW, spareQuota: { mode: "on", slots } });
+  const withDedicated = planVipPremiumCandidates({ ledger: all.map((f) => f.ledger), rows: [...all.map((f) => f.row), dedicated], attempts: [], now: NOW, scope: thinOnly(all.map((f) => f.ledger)), spareQuota: { mode: "on", slots } });
   check("3 on: a fixture already carrying a dedicated pick is not admitted", !withDedicated.candidates.some((c) => c.matchKey === wide.key));
   const noContext = fx(13, WIDE, 22, { context: false });
-  const nc = planVipPremiumCandidates({ ledger: [...all, noContext].map((f) => f.ledger), rows: [...all, noContext].map((f) => f.row), attempts: [], now: NOW, spareQuota: { mode: "on", slots } });
+  const nc = planVipPremiumCandidates({ ledger: [...all, noContext].map((f) => f.ledger), rows: [...all, noContext].map((f) => f.row), attempts: [], now: NOW, scope: thinOnly([...all, noContext].map((f) => f.ledger)), spareQuota: { mode: "on", slots } });
   check("3 on: no match context, not admitted", !nc.candidates.some((c) => c.matchKey === noContext.key));
   const thin = [fx(1, CORE, 20), wide];
-  const thinPlan = planVipPremiumCandidates({ ledger: thin.map((f) => f.ledger), rows: thin.map((f) => f.row), attempts: [], now: NOW, spareQuota: { mode: "on", slots } });
+  const thinPlan = planVipPremiumCandidates({ ledger: thin.map((f) => f.ledger), rows: thin.map((f) => f.row), attempts: [], now: NOW, scope: thinOnly(thin.map((f) => f.ledger)), spareQuota: { mode: "on", slots } });
   check("3 on a thin window the existing widening admits it, not the spare rule", thinPlan.widened && thinPlan.candidates.some((c) => c.matchKey === wide.key && !c.viaSpareQuota));
 }
 
@@ -217,7 +219,7 @@ check("1 anything else is shadow, never on", ["yes", "true", "1", "enabled", ""]
   const far = fx(95, WIDE, 30), near = fx(96, WIDE, 13), early = fx(97, WIDE, 23.5);
   const all8 = [...core, far, near, early];
   const slots8 = new Map([[lagosDateKey(far.kickoff), 3], [lagosDateKey(near.kickoff), 3], [lagosDateKey(early.kickoff), 3]]);
-  const p8 = planVipPremiumCandidates({ ledger: all8.map((f) => f.ledger), rows: all8.map((f) => f.row), attempts: [], now: NOW, spareQuota: { mode: "on", slots: slots8 } });
+  const p8 = planVipPremiumCandidates({ ledger: all8.map((f) => f.ledger), rows: all8.map((f) => f.row), attempts: [], now: NOW, scope: paidScopeFor(all8.map((f) => f.ledger), NOW, { PAID_WIDENED_SCOPE: "off" }), spareQuota: { mode: "on", slots: slots8 } });
   check("8 a widened fixture more than 24h out is not admitted on spare quota (its day's core may not be discovered yet)", !p8.candidates.some((c) => c.matchKey === far.key) && !p8.spareQuota!.eligible.some((c) => c.matchKey === far.key));
   check("8 inside 24h, with its Lagos day ending within 30h, it is admitted", p8.candidates.some((c) => c.matchKey === near.key && c.viaSpareQuota));
   check("8 inside 24h but its Lagos day ends more than 30h away (an early fixture of a later day): not admitted", lagosDayEnd(early.kickoff) - NOW.getTime() > SPARE_QUOTA_DAY_END_LEAD_MS && !p8.candidates.some((c) => c.matchKey === early.key));

@@ -1,4 +1,4 @@
-import { experimentalDays, quotaExperimentConfig, PAID_BASE_DAILY_ATTEMPTS, PAID_DAILY_SPEND_CAP } from "@/lib/vipQuotaExperiment";
+import { experimentalDays, quotaExperimentConfig, PAID_BASE_DAILY_ATTEMPTS, PAID_DAILY_SPEND_CAP, paidDailyAttempts, paidDailySpendCap } from "@/lib/vipQuotaExperiment";
 import { isFreeSingleCapError } from "@/lib/freeSingleCap";
 import { paidFixtureReadiness, summarisePaidOdds } from "@/lib/vipPremiumReadiness";
 import { reliabilityControls } from "@/lib/reliabilitySnapshot";
@@ -12,7 +12,7 @@ import { lagosDateKey, lagosTodayBounds } from "@/lib/lagosDate";
 import { publishPaidPredictionAtomically, KickoffPassedError, PaidPublicationEvidenceError, setPredictionCategories } from "@/lib/predictions";
 import { findSelection, toBookmakerSelection, type FixtureOdds } from "@/lib/odds";
 import type { Selection } from "@/lib/markets";
-import { GENERATE_FROM_HOURS, GENERATE_UNTIL_HOURS } from "@/lib/generation/window";
+import { GENERATE_FROM_HOURS } from "@/lib/generation/window";
 import {
   devigProbability,
   evaluateMarketConfirmed,
@@ -23,6 +23,7 @@ import { matchKey } from "@/lib/slug";
 import { EARLY_FREE_GENERATION_INTENT } from "@/lib/ai/generationRisk";
 import { isPaidOnlyProvenance } from "@/lib/paidOnly";
 import { assessPaidCuration, pickPrice, usableCurationQuote } from "@/lib/paidSelection";
+import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 import { applyCalibration, providerOf, type CalibrationArtifact } from "@/lib/calibration";
 import { assessValue, combinePaidDecisions, summarisePaidAssessments, type PaidCandidateAssessment } from "@/lib/paidValue";
 import { calibrationArtifact, effectivePaidSelection, paidValueMinEvLower } from "@/lib/paidSelectionMode";
@@ -63,6 +64,7 @@ import {
   paidRepeatRows,
   spareQuotaSlotsByDay,
   spareQuotaWideningMode,
+  paidLookaheadHours,
   PAID_CORE_LEAGUE_IDS,
   type SpareQuotaMode,
   type OddsSkipReason,
@@ -187,7 +189,7 @@ export async function vipPremiumGeneratedToday(now: Date = new Date()): Promise<
  * same comparison everywhere.
  */
 export function vipPremiumQuotaFrom(generatedToday: number): number {
-  return Math.max(0, VIP_PREMIUM_DAILY_QUOTA - generatedToday);
+  return Math.max(0, paidDailyAttempts() - generatedToday);
 }
 
 export function vipPremiumQuotaExhausted(generatedToday: number): boolean {
@@ -196,7 +198,7 @@ export function vipPremiumQuotaExhausted(generatedToday: number): boolean {
 
 /** Calls left today under VIP_PREMIUM_DAILY_SPEND_CAP for a known count. Pure. */
 export function vipPremiumSpendFrom(generatedToday: number): number {
-  return Math.max(0, VIP_PREMIUM_DAILY_SPEND_CAP - generatedToday);
+  return Math.max(0, paidDailySpendCap() - generatedToday);
 }
 
 /**
@@ -296,7 +298,7 @@ export async function assessPaidCandidates(
   minEvLower = paidValueMinEvLower(),
 ): Promise<PaidCandidateAssessment[]> {
   const floor = tier === "PREMIUM" ? PREMIUM_CONFIDENCE_FLOOR : VIP_CONFIDENCE_FLOOR;
-  const candidates = rows.filter((r) => r.confidence >= floor && !isDedicated(r.provenance) && !isPaidOnlyProvenance(r.provenance) && r.marketType !== "SAME_GAME_DOUBLE");
+  const candidates = rows.filter((r) => calibratedPaidConfidence(r.confidence, r.model) >= floor && !isDedicated(r.provenance) && !isPaidOnlyProvenance(r.provenance) && r.marketType !== "SAME_GAME_DOUBLE");
   if (candidates.length === 0) return [];
   const widened = paidCurationWidened(rows);
   const keyOf = (r: (typeof candidates)[number]) => matchKey(r);
@@ -311,7 +313,8 @@ export async function assessPaidCandidates(
     const odds = usable ? (q!.oddsJson as unknown as FixtureOdds | null) : null;
     const price = odds ? pickPrice(odds, r.marketType, r.selection) : null;
     const verdict = assessPaidCuration({
-      confidence: r.confidence,
+      // Calibrated: the gap is judged on the reference scale, like the floor.
+      confidence: calibratedPaidConfidence(r.confidence, r.model),
       vipRoute: r.provenance === VIP_ROUTE_PROVENANCE,
       widenedScope: widened && PAID_WIDENED_LEAGUE_IDS.includes(r.leagueApiId ?? -1),
       price,
@@ -521,7 +524,7 @@ export type TargetSelection = {
  */
 export async function selectVipPremiumTargets(
   now: Date = new Date(),
-  limit = VIP_PREMIUM_DAILY_QUOTA,
+  limit = paidDailyAttempts(),
   options: {
     warmOdds?: boolean;
     /** VERIFICATION ONLY (scripts/verify-vip-premium-pass.ts): drops the paid-scope restriction. */
@@ -529,7 +532,7 @@ export async function selectVipPremiumTargets(
   } = {},
 ): Promise<TargetSelection> {
   const from = new Date(now.getTime() + GENERATE_FROM_HOURS * 3_600_000);
-  const until = new Date(now.getTime() + GENERATE_UNTIL_HOURS * 3_600_000);
+  const until = new Date(now.getTime() + paidLookaheadHours() * 3_600_000);
   const [ledger, rows, attempts, backoffs] = await Promise.all([
     prisma.generationAttempt.findMany({
       where: { kickoff: { gte: from, lte: until }, status: "SUCCEEDED", fixtureApiId: { not: null } },
@@ -564,7 +567,7 @@ export async function selectVipPremiumTargets(
       coreLedger,
       attempted: new Set(attempts.map((a) => a.fixtureApiId).filter((id): id is number => id != null)),
       used,
-      quota: VIP_PREMIUM_DAILY_QUOTA,
+      quota: paidDailyAttempts(),
       now,
     });
   }
@@ -622,7 +625,7 @@ export async function selectVipPremiumTargets(
   const eligible = qualifyVipPremiumTargets(plan.candidates, quotes, now, plan.candidates.length, undefined, spareSlots).targets;
   const eligibleFixtures = eligible.map(c => ({ day: lagosDateKey(c.kickoff), fixtureApiId: c.fixtureApiId }));
   const quotas = experimentalDays(attempts.map(a => ({ day: attemptKickoffDay(a), fixtureApiId: a.fixtureApiId })), eligibleFixtures, experiment?.extra ?? 0);
-  const odds = qualifyVipPremiumTargets(plan.candidates, quotes, now, limit, { used, quota: VIP_PREMIUM_DAILY_QUOTA, byDay: quotas }, spareSlots);
+  const odds = qualifyVipPremiumTargets(plan.candidates, quotes, now, limit, { used, quota: paidDailyAttempts(), byDay: quotas }, spareSlots);
 
   let spareQuota: TargetSelection["spareQuota"];
   if (plan.spareQuota) {
@@ -632,7 +635,7 @@ export async function selectVipPremiumTargets(
     for (const q of await readQuotes(eligible.filter((c) => !shadowQuotes.has(c.matchKey)).map((c) => c.matchKey))) {
       shadowQuotes.set(q.matchKey, { oddsJson: (q.oddsJson as unknown as FixtureOdds | null) ?? null, fetchedAt: q.fetchedAt, lastAttemptAt: q.lastAttemptAt, lastError: q.lastError });
     }
-    const would = qualifyVipPremiumTargets(eligible, shadowQuotes, now, eligible.length, { used, quota: VIP_PREMIUM_DAILY_QUOTA }, spareSlots);
+    const would = qualifyVipPremiumTargets(eligible, shadowQuotes, now, eligible.length, { used, quota: paidDailyAttempts() }, spareSlots);
     spareQuota = {
       mode: plan.spareQuota.mode,
       slots: Object.fromEntries(spareSlots),
@@ -853,14 +856,14 @@ export async function autoPublishVipPremiumPrediction(
   let experimentalJob = false;
   try { experimentalJob = JSON.parse(row.aiJob?.prompt ?? "{}").quotaExperiment === "vip-quota-v1"; } catch { /* invalid attribution fails closed */ }
   const experiment = quotaExperimentConfig(process.env, now);
-  let withinQuota = attemptNumber <= VIP_PREMIUM_DAILY_QUOTA && !experimentalJob;
+  let withinQuota = attemptNumber <= paidDailyAttempts() && !experimentalJob;
   if (!withinQuota && experimentalJob && row.fixtureApiId != null && experiment) {
     const reservation = await prisma.paidQuotaAttempt.findUnique({ where: { fixtureApiId: row.fixtureApiId } });
     const extra = experiment.extra;
     withinQuota = !!reservation && row.aiJob != null && reservation.experiment === "vip-quota-v1"
       && reservation.createdAt <= row.aiJob.createdAt && reservation.usageReliable && reservation.modelRequests === 1
       && reservation.kickoffDay === lagosDateKey(row.kickoff ?? new Date(0))
-      && attemptNumber <= VIP_PREMIUM_DAILY_QUOTA + extra;
+      && attemptNumber <= paidDailyAttempts() + extra;
   }
   const others = onFixture.filter((r) => r.id !== row.id);
 
@@ -868,6 +871,7 @@ export async function autoPublishVipPremiumPrediction(
     marketType: row.marketType,
     selection: row.selection as Selection,
     confidence: row.confidence,
+    model: row.aiJob?.model ?? null,
     odds: (quote?.oddsJson as unknown as FixtureOdds | null) ?? null,
     fetchedAt: quote?.fetchedAt ?? null,
     now,
@@ -883,6 +887,7 @@ export async function autoPublishVipPremiumPrediction(
       rewriteCount: row.rewriteCount,
       marketType: row.marketType,
       confidence: row.confidence,
+      model: row.aiJob?.model ?? null,
       contextComplete: row.contextComplete,
       leagueApiId: row.leagueApiId,
       categories: row.categories.map((c) => c.category),
@@ -1015,6 +1020,7 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
         marketType: d.marketType,
         selection: d.selection as Selection,
         confidence: d.confidence,
+        model: d.aiJob?.model ?? null,
         odds,
         fetchedAt: entry?.fetchedAt ?? null,
         now,
@@ -1040,7 +1046,7 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
     const repeats = new Set(scored.filter((s) => repeatsExistingPick(s.row, others)).map((s) => s.id));
     for (const s of scored) if (repeats.has(s.id)) result.repeatsExisting.push(describe(s));
 
-    const tierOf = (s: (typeof scored)[number]) => (repeats.has(s.id) ? null : paidTierFor(s.verdict, s.row.confidence));
+    const tierOf = (s: (typeof scored)[number]) => (repeats.has(s.id) ? null : paidTierFor(s.verdict, s.row.confidence, s.row.aiJob?.model ?? null));
     for (const s of scored) if (!repeats.has(s.id) && !tierOf(s)) result.rejected.push(describe(s));
 
     // At most ONE passing selection per fixture. Two picks on one match, both

@@ -1,3 +1,4 @@
+import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 /**
  * Sprint 05: candidate-quality decisions for VIP / PREMIUM. SHADOW ONLY.
  *
@@ -45,6 +46,8 @@ export type QualityCandidate = {
   kickoff: Date;
   /** Stated model confidence, 0-100. */
   confidence: number;
+  /** Recorded model identity for provider calibration. Optional: absent = raw. */
+  model?: string | null;
   /** Median decimal price; null when no usable quote. */
   odds: number | null;
   /** De-vigged market probability 0-100; null when the market is not fully quoted. */
@@ -102,10 +105,12 @@ const finite = (x: unknown): x is number => typeof x === "number" && Number.isFi
 /** One candidate against one tier's bars, ignoring the set (no duplicate / correlation checks). */
 export function assessCandidateQuality(c: QualityCandidate, tier: QualityTier, now: Date, policy = QUALITY_POLICY): QualityVerdict {
   const bar = policy[tier];
+  // Shadow bars judge the same calibrated scale as the live floors.
+  const calibratedConf = calibratedPaidConfidence(c.confidence, c.model);
   const reasons: CandidateDecision[] = [];
   const leadMinutes = Math.floor((c.kickoff.getTime() - now.getTime()) / 60_000);
   const quoteAge = c.quoteFetchedAt && finite(c.quoteFetchedAt.getTime()) ? Math.floor((now.getTime() - c.quoteFetchedAt.getTime()) / 60_000) : null;
-  const gapPP = finite(c.marketProbability) && finite(c.confidence) ? Math.abs(c.confidence - c.marketProbability) : null;
+  const gapPP = finite(c.marketProbability) && finite(c.confidence) ? Math.abs(calibratedConf - c.marketProbability) : null;
   const calibrated = finite(c.calibratedLower);
 
   if (!finite(c.kickoff.getTime()) || leadMinutes < policy.MIN_LEAD_MINUTES) reasons.push("REJECTED_TOO_CLOSE_TO_KICKOFF");
@@ -118,7 +123,7 @@ export function assessCandidateQuality(c: QualityCandidate, tier: QualityTier, n
     if (!finite(c.odds) || c.odds < policy.MIN_ODDS || (c.bookmakers ?? 0) < bar.minBookmakers
       || c.marketProbability < 0 || c.marketProbability > 100) reasons.push("REJECTED_INVALID_PRICE");
   }
-  if (finite(c.confidence) && c.confidence < bar.minConfidence) reasons.push("REJECTED_LOW_CONFIDENCE");
+  if (finite(c.confidence) && calibratedConf < bar.minConfidence) reasons.push("REJECTED_LOW_CONFIDENCE");
   if (c.marketProbability != null && (c.marketProbability < bar.minMarket || c.marketProbability > bar.maxMarket || (gapPP ?? 0) > bar.maxGapPP)) {
     reasons.push("REJECTED_LOW_VALUE_EVIDENCE");
   }
@@ -131,7 +136,7 @@ export function assessCandidateQuality(c: QualityCandidate, tier: QualityTier, n
   return {
     id: c.id, tier, decision, reasons: unique.length ? unique : [decision],
     features: {
-      modelProbability: c.confidence, marketProbability: c.marketProbability, gapPP: gapPP == null ? null : Math.round(gapPP * 10) / 10,
+      modelProbability: calibratedConf, marketProbability: c.marketProbability, gapPP: gapPP == null ? null : Math.round(gapPP * 10) / 10,
       bookmakers: c.bookmakers, quoteAgeMinutes: quoteAge, leadMinutes, calibrated, expectedValueLower: c.expectedValueLower,
     },
   };
@@ -229,7 +234,7 @@ export function proposedTier(c: QualityCandidate, now: Date, policy = QUALITY_PO
  * same `now`, so it is exactly the quote the live rule saw.
  */
 export function qualityCandidateFromAssessment(
-  a: { id: string; fixtureKey: string; leagueApiId: number | null; marketType: string; rawConfidence: number; quoteAgeMinutes: number | null;
+  a: { id: string; fixtureKey: string; leagueApiId: number | null; marketType: string; rawConfidence: number; provider?: string | null; quoteAgeMinutes: number | null;
     value: { odds: number | null; marketProbability: number | null; bookmakers: number | null; estimatedProbabilityLower: number | null; expectedValueLower: number | null; reasons: readonly string[] } },
   row: { kickoff: Date | null; selection?: unknown } | undefined,
   now: Date,
@@ -243,6 +248,7 @@ export function qualityCandidateFromAssessment(
     selection: typeof row.selection === "string" ? row.selection : JSON.stringify(row.selection ?? null),
     kickoff: row.kickoff,
     confidence: a.rawConfidence,
+    model: a.provider ?? null,
     odds: a.value.odds,
     marketProbability: a.value.marketProbability,
     bookmakers: a.value.bookmakers,

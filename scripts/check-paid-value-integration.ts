@@ -144,7 +144,7 @@ async function main() {
   oddsRows = [q(10, 80), q(20, 80, 9)];
   const cand = (id: string, home: number, o: Any = {}) => ({ id, leagueApiId: 39, confidence: 80, provenance: "VIP_ROUTE_CONFIRMED", marketType: "MATCH_WINNER", selection: { value: "HOME" }, model: "anthropic:claude-haiku-5-5", kickoff: ko, fixtureApiId: null, homeTeamApiId: home, awayTeamApiId: home + 1, ...o });
   ops.length = 0;
-  const assessed = await pipeline.assessPaidCandidates([cand("fresh", 10), cand("stale", 20), cand("low", 30, { confidence: 70 })], "VIP", NOW);
+  const assessed = await pipeline.assessPaidCandidates([cand("fresh", 10), cand("stale", 20), cand("low", 30, { confidence: 60 })], "VIP", NOW);
   eq("db: assessment reads the odds cache and nothing else", ops, ["fixtureOddsCache.findMany"]);
   eq("db: candidates are rows at the floor only", assessed.map((a: Any) => a.id), ["fresh", "stale"]);
   const fresh = assessed[0], stale = assessed[1];

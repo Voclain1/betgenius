@@ -19,6 +19,7 @@ import {
   paidFixtureKey,
 } from "@/lib/geniusCuration";
 import { GOALS_GENERATED_PROVENANCE } from "@/lib/goalsGeneration";
+import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 
 /**
  * The dedicated VIP/PREMIUM pass as a post-ordinary OVERLAY: pure rules. No
@@ -94,12 +95,33 @@ export const PAID_THIN_CORE_MIN = 3;
 
 export type PaidScope = { leagueIds: ReadonlySet<number>; widened: boolean; coreFixtures: number };
 
+/**
+ * PAID_WIDENED_SCOPE: on (default) | off.
+ *
+ * Widened competitions are ALWAYS eligible, behind the identical market gate
+ * (fresh quote, 5+ books, 75-87% band, gap, model floor). The league list was
+ * only ever a proxy for "the market prices this well" and the gate checks
+ * that directly, so restricting widened leagues to thin-core days threw away
+ * qualified supply on exactly the days quota went unused — the largest
+ * intentional funnel loss in the Nov 2026 audit. Nothing about the bar
+ * changes; only where a qualifying pick may come from. Core fixtures keep
+ * ranking priority through leaguePriorityRank in qualifyVipPremiumTargets.
+ * PAID_WIDENED_SCOPE=off restores thin-day-only widening with no deploy.
+ */
+export function paidWidenedScopeAlways(env: Record<string, string | undefined> = process.env): boolean {
+  return (env.PAID_WIDENED_SCOPE ?? "").trim().toLowerCase() !== "off";
+}
+
 /** Which competitions this run may target, from the covered ledger rows inside the window. Pure. */
-export function paidScopeFor(ledger: ReadonlyArray<{ leagueApiId: number | null; kickoff: Date; status: string }>, now: Date): PaidScope {
+export function paidScopeFor(
+  ledger: ReadonlyArray<{ leagueApiId: number | null; kickoff: Date; status: string }>,
+  now: Date,
+  env: Record<string, string | undefined> = process.env,
+): PaidScope {
   const coreFixtures = ledger.filter(
-    (l) => l.status === "SUCCEEDED" && inVipPremiumWindow(l.kickoff, now) && PAID_CORE_LEAGUE_IDS.includes(l.leagueApiId ?? -1),
+    (l) => l.status === "SUCCEEDED" && inVipPremiumWindow(l.kickoff, now, env) && PAID_CORE_LEAGUE_IDS.includes(l.leagueApiId ?? -1),
   ).length;
-  const widened = coreFixtures < PAID_THIN_CORE_MIN;
+  const widened = paidWidenedScopeAlways(env) || coreFixtures < PAID_THIN_CORE_MIN;
   return { leagueIds: new Set(widened ? PAID_ANY_LEAGUE_IDS : PAID_CORE_LEAGUE_IDS), widened, coreFixtures };
 }
 
@@ -115,7 +137,13 @@ export function paidScopeFor(ledger: ReadonlyArray<{ leagueApiId: number | null;
  * dedicated pass's two. The dedicated pass already widens on such days; this
  * lets curation widen too, behind the market check in assessPaidCuration.
  */
-export function paidCurationWidened(rows: ReadonlyArray<{ id: string; leagueApiId: number | null; fixtureApiId?: number | null; homeTeamApiId?: number | null; awayTeamApiId?: number | null; kickoff?: Date | null }>): boolean {
+export function paidCurationWidened(
+  rows: ReadonlyArray<{ id: string; leagueApiId: number | null; fixtureApiId?: number | null; homeTeamApiId?: number | null; awayTeamApiId?: number | null; kickoff?: Date | null }>,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  // Same default as the dedicated pass (paidWidenedScopeAlways): widened
+  // competitions are always eligible behind assessPaidCuration's market gate.
+  if (paidWidenedScopeAlways(env)) return true;
   const core = new Set(rows.filter((r) => PAID_CORE_LEAGUE_IDS.includes(r.leagueApiId ?? -1)).map((r) => paidFixtureKey(r)));
   return core.size < PAID_THIN_CORE_MIN;
 }
@@ -313,11 +341,34 @@ const isDedicatedPaid = (provenance: string | null) => (DEDICATED_PAID_PROVENANC
 /** An ordinary-generation row: not produced by the Goals pass or a dedicated paid pass. */
 const isOrdinary = (r: OverlayFixtureRow) => r.provenance !== GOALS_GENERATED_PROVENANCE && !isDedicatedPaid(r.provenance);
 
-/** The paid-generation window, unchanged: GENERATE_FROM_HOURS..GENERATE_UNTIL_HOURS before kickoff. */
-export function inVipPremiumWindow(kickoff: Date, now: Date): boolean {
+/**
+ * How far ahead the paid pass may look, in hours before kickoff.
+ * PAID_LOOKAHEAD_HOURS, default 72, clamped to the ordinary window
+ * (GENERATE_UNTIL_HOURS, 48) .. 96.
+ *
+ * WHY. A dry Tuesday still has Wednesday's fixtures. Looking 72h ahead lets
+ * qualified picks for the next two days publish early, so subscribers see
+ * picks every day instead of an empty feed on thin slates. Honest limits:
+ * eligibility still requires ordinary coverage (SUCCEEDED ledger row; the
+ * early lane covers 48-120h out, and its rows mark coverage without deciding
+ * the pick) AND a fresh qualifying quote, and books rarely price paid-scope
+ * fixtures more than ~24h out (see VIP_PREMIUM_WARM_WITHIN_MS). So the
+ * look-ahead mainly banks picks the moment quotes open, a day earlier than
+ * the old 48h edge allowed, and never invents a price that is not there.
+ * One dedicated pick per fixture and per-kickoff-day quota are unchanged, so
+ * looking ahead cannot spend tomorrow's quota today.
+ */
+export function paidLookaheadHours(env: Record<string, string | undefined> = process.env): number {
+  const raw = Number(env.PAID_LOOKAHEAD_HOURS);
+  if (!Number.isFinite(raw) || raw <= 0) return 72;
+  return Math.min(96, Math.max(GENERATE_UNTIL_HOURS, Math.round(raw)));
+}
+
+/** The paid-generation window: GENERATE_FROM_HOURS..paidLookaheadHours before kickoff. */
+export function inVipPremiumWindow(kickoff: Date, now: Date, env: Record<string, string | undefined> = process.env): boolean {
   const k = kickoff.getTime();
   if (Number.isNaN(k)) return false;
-  return k >= now.getTime() + GENERATE_FROM_HOURS * 3_600_000 && k <= now.getTime() + GENERATE_UNTIL_HOURS * 3_600_000;
+  return k >= now.getTime() + GENERATE_FROM_HOURS * 3_600_000 && k <= now.getTime() + paidLookaheadHours(env) * 3_600_000;
 }
 
 /**
@@ -604,7 +655,7 @@ export function qualifyVipPremiumTargets(
 // ── Spare kickoff-day quota (VIP/Premium Sprint 09) ────────────────────────
 
 /**
- * PAID_SPARE_QUOTA_WIDENING: off | shadow (default) | on.
+ * PAID_SPARE_QUOTA_WIDENING: off | shadow | on (default since 21 Dec 2026).
  *
  * THE GAP IT CLOSES. Thin-day widening (paidScopeFor) asks one question for the
  * whole 12-48h window: are there fewer than PAID_THIN_CORE_MIN covered core
@@ -643,8 +694,13 @@ export function lagosDayEnd(kickoff: Date): number {
 }
 
 export function spareQuotaWideningMode(env: Record<string, string | undefined> = process.env): SpareQuotaMode {
+  // Default ON since the dry-day fix (21 Dec 2026, owner decision): shadow
+  // observation is complete and the rule only ever spends quota the day's own
+  // core fixtures cannot use, behind the identical gate. With widened scope
+  // always eligible this is now mostly a backstop; PAID_SPARE_QUOTA_WIDENING=
+  // shadow|off restores observation/off with no deploy.
   const v = (env.PAID_SPARE_QUOTA_WIDENING ?? "").trim().toLowerCase();
-  return v === "on" || v === "off" ? v : "shadow";
+  return v === "shadow" || v === "off" ? v : "on";
 }
 
 /**
@@ -791,10 +847,16 @@ export type PaidTier = "VIP" | "PREMIUM";
  * confidence floor (80): every PREMIUM pick meets PREMIUM's floor, whichever
  * path it came by. A market-80 pick at 77 confidence is a VIP pick.
  */
-export function paidTierFor(verdict: { confirmed: boolean; marketProbability?: number | null }, confidence: number): PaidTier | null {
-  if (!verdict.confirmed || confidence < VIP_CONFIDENCE_FLOOR || confidence < MC_MIN_MODEL_CONFIDENCE) return null;
+export function paidTierFor(
+  verdict: { confirmed: boolean; marketProbability?: number | null },
+  confidence: number,
+  /** Recorded model identity for provider calibration; absent = raw floors. */
+  model?: string | null,
+): PaidTier | null {
+  const calibrated = calibratedPaidConfidence(confidence, model);
+  if (!verdict.confirmed || calibrated < VIP_CONFIDENCE_FLOOR || calibrated < MC_MIN_MODEL_CONFIDENCE) return null;
   if (tooShortForPaid(verdict.marketProbability)) return null;
-  return (verdict.marketProbability ?? 0) >= PREMIUM_MARKET_FLOOR && confidence >= PREMIUM_CONFIDENCE_FLOOR ? "PREMIUM" : "VIP";
+  return (verdict.marketProbability ?? 0) >= PREMIUM_MARKET_FLOOR && calibrated >= PREMIUM_CONFIDENCE_FLOOR ? "PREMIUM" : "VIP";
 }
 
 /**
@@ -843,6 +905,8 @@ export type PaidPublishRow = {
   rewriteCount: number;
   marketType: string;
   confidence: number;
+  /** Recorded model identity (AIJob.model) for provider calibration. Optional: absent = raw floors. */
+  model?: string | null;
   contextComplete: boolean;
   leagueApiId: number | null;
   categories: string[];
@@ -890,7 +954,7 @@ export function paidAutoPublishVerdict(
   if (!PAID_ANY_LEAGUE_IDS.includes(row.leagueApiId ?? -1)) blocks.push("OUT_OF_SCOPE");
   if (!row.contextComplete) blocks.push("NO_MATCH_CONTEXT");
   if (!row.categories.includes("VIP")) blocks.push("NOT_TAGGED_VIP");
-  const tier = paidTierFor(verdict, row.confidence);
+  const tier = paidTierFor(verdict, row.confidence, row.model);
   if (!verdict.confirmed) blocks.push("GATE_FAILED");
   else if (!tier) blocks.push("BELOW_VIP_FLOOR");
   if (row.categories.includes("PREMIUM") && tier !== "PREMIUM") blocks.push("PREMIUM_NOT_EARNED");

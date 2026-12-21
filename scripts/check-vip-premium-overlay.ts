@@ -202,10 +202,11 @@ async function main() {
     eq("overlay: accepts a fixture ordinary generation already covered (ledger SUCCEEDED)", plan([ok]).candidates.map((c: Any) => c.matchKey), [ok.key]);
     const pending = fixture(2, { status: "PENDING" });
     eq("overlay: does not depend on PENDING — an unclaimed PENDING fixture is not its to take", plan([pending]).skipped, { NOT_YET_GENERATED: 1 });
-    // Scope: the explicit core always; the widened competitions only when the core is thin.
+    // Scope: core always; widened competitions always eligible behind the same
+    // gate since the dry-day fix (PAID_WIDENED_SCOPE=off restores thin-only).
     const core3 = [fixture(31), fixture(32), fixture(33)];
     const healthy = plan([...core3, fixture(3, { league: 88 })]);
-    eq("overlay: a healthy core day refuses a widened competition (Eredivisie)", [healthy.skipped, healthy.widened, healthy.coreFixtures], [{ OUT_OF_SCOPE: 1 }, false, 3]);
+    eq("overlay: a healthy core day still takes a widened competition (Eredivisie)", [healthy.candidates.length, healthy.widened, healthy.coreFixtures], [4, true, 3]);
     const thin = plan([fixture(3, { league: 88 })]);
     eq("overlay: ...a thin core day takes it, and says it widened", [thin.candidates.length, thin.widened, thin.coreFixtures], [1, true, 0]);
     eq("overlay: a thin day takes the Nations League", plan([fixture(34, { league: 5 })]).candidates.length, 1);
@@ -216,15 +217,17 @@ async function main() {
     eq("scope: the core adds UCL, UEL, UECL, World Cup and Euros to the twelve",
       [...overlay.PAID_CORE_LEAGUE_IDS].filter((id: number) => !(VIP_PROXY_LEAGUE_IDS as number[]).includes(id)).sort((a: number, b: number) => a - b), [1, 2, 3, 4, 848]);
     const ucl = [fixture(41, { league: 2 }), fixture(42, { league: 3 }), fixture(43, { league: 848 })];
-    eq("scope: a European club night is a healthy core, not a thin one", overlay.paidScopeFor(ucl.map((f) => f.ledger), NOW).widened, false);
-    eq("scope: covered core fixtures outside the window do not count", overlay.paidScopeFor([fixture(44, { kickoffIn: 60 }).ledger, fixture(45, { kickoffIn: 60 }).ledger, fixture(46, { kickoffIn: 60 }).ledger], NOW).widened, true);
+    eq("scope: a European club night is a healthy core, widened anyway by default", overlay.paidScopeFor(ucl.map((f) => f.ledger), NOW).widened, true);
+    eq("scope: ...and not widened with PAID_WIDENED_SCOPE=off", overlay.paidScopeFor(ucl.map((f) => f.ledger), NOW, { PAID_WIDENED_SCOPE: "off" }).widened, false);
+    eq("scope: covered core fixtures outside the window do not count", overlay.paidScopeFor([fixture(44, { kickoffIn: 80 }).ledger, fixture(45, { kickoffIn: 80 }).ledger, fixture(46, { kickoffIn: 80 }).ledger], NOW, { PAID_WIDENED_SCOPE: "off" }).widened, true);
     eq("scope: unclaimed (PENDING) core fixtures do not count", overlay.paidScopeFor([fixture(47, { status: "PENDING" }).ledger, fixture(48, { status: "PENDING" }).ledger, fixture(49, { status: "PENDING" }).ledger], NOW).widened, true);
     check("scope: the widened set holds no core league and no women's league",
       overlay.PAID_WIDENED_LEAGUE_IDS.every((id: number) => !overlay.PAID_CORE_LEAGUE_IDS.includes(id) && ![44, 82, 142, 254].includes(id)));
     eq("overlay: paid scope is still the same 12 competitions",
       [...VIP_PROXY_LEAGUE_IDS].sort((a: number, b: number) => a - b), [39, 40, 45, 48, 61, 66, 78, 81, 135, 137, 140, 143]);
     eq("overlay: under 12h to kickoff is outside the window", plan([fixture(4, { kickoffIn: 6 })]).skipped, { OUTSIDE_WINDOW: 1 });
-    eq("overlay: over 48h to kickoff is outside the window", plan([fixture(5, { kickoffIn: 50 })]).skipped, { OUTSIDE_WINDOW: 1 });
+    eq("overlay: 50h to kickoff is inside the 72h look-ahead", plan([fixture(5, { kickoffIn: 50 })]).candidates.length, 1);
+    eq("overlay: over 72h to kickoff is outside the window", plan([fixture(5, { kickoffIn: 80 })]).skipped, { OUTSIDE_WINDOW: 1 });
     eq("overlay: needs live match context on an ordinary row", plan([fixture(6, { context: false })]).skipped, { NO_MATCH_CONTEXT: 1 });
     // The early lane does not decide paid picks: coverage only, never evidence.
     {

@@ -140,9 +140,8 @@ export const PAID_STATUS_LABELS: Record<PaidPickStatus, string> = {
  */
 export function paidSelectionReason(row: { marketConfirmation?: unknown; confidence: number | null }, tier: "VIP" | "PREMIUM"): string {
   const mc = row.marketConfirmation as { modelProbability?: number; marketProbability?: number } | null | undefined;
-  const bar = tier === "PREMIUM" ? 80 : 75;
   if (mc && typeof mc.marketProbability === "number" && typeof mc.modelProbability === "number") {
     return `Picked for ${tier === "PREMIUM" ? "Premium" : "VIP"}: our analysis rates it ${Math.round(mc.modelProbability)}% and the bookmakers' prices imply ${Math.round(mc.marketProbability)}% — two independent reads that agree.`;
   }
-  return `In ${tier === "PREMIUM" ? "Premium" : "VIP"} because our analysis rates it at or above the ${bar}% confidence bar.`;
+  return `In ${tier === "PREMIUM" ? "Premium" : "VIP"} because our analysis rates it at or above our ${tier === "PREMIUM" ? "Premium" : "VIP"} confidence bar.`;
 }

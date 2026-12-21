@@ -16,13 +16,12 @@ import { Lock } from "lucide-react";
  */
 export function PaidFeedCover({
   tier,
-  floor,
   signedIn,
   path,
 }: {
   tier: "VIP" | "Premium";
-  /** The tier's confidence floor (VIP_CONFIDENCE_FLOOR / PREMIUM_CONFIDENCE_FLOOR). */
-  floor: number;
+  /** The tier's confidence floor. Kept for callers; copy states the bar without a raw percentage. */
+  floor?: number;
   signedIn: boolean;
   /** This feed's path, to come back to after logging in. */
   path: string;
@@ -50,7 +49,7 @@ export function PaidFeedCover({
             {tier} picks are for {tier} members
           </h2>
           <p className="mt-2 text-sm leading-6 text-gray-300">
-            Every {tier} pick clears {floor}% confidence or better. Subscribe to see the matches, the picks and the reasoning.
+            Every {tier} pick clears our {tier} confidence bar and is confirmed by the market. Subscribe to see the matches, the picks and the reasoning.
           </p>
           <div className="mt-5 flex flex-col items-center gap-3">
             <Link href="/pricing" className="btn btn-primary">
