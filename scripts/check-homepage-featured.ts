@@ -436,7 +436,7 @@ console.log("\n9. Short days are not padded; empty-state copy");
   check("/predictions/genius untouched: the category feed never uses the homepage selector",
     !/homepageFeatured|selectHomepageGenius|isHomepageGeniusEligible/.test(feeds) && /const ordered = orderForDisplay\(rows, \{ marquee: !PAID_FEEDS\.has\(cat\) \}\)/.test(feeds));
   check("category feeds list every pick; only Banker is one per match",
-    /return \(cat === "BANKER" \? onePerFixture\(ordered\) : ordered\)\.slice\(0, FEED_LIMIT\);/.test(feeds));
+    /strongestPerFixture\(ordered\)\.slice\(0, FEED_LIMIT\)/.test(feeds));
 }
 
 // ── 10. Source guards ───────────────────────────────────────────────────────

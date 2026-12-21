@@ -159,7 +159,7 @@ async function main() {
   const feeds = code("src/lib/categoryPredictions.ts");
   check("GOALS feed is scoped by the same Lagos-day kickoff bounds as every feed", /kickoff: \{ gte: today\.start, lt: today\.end \}/.test(feeds) && !/cat === "GOALS"[^}]*kickoff/.test(feeds));
   check("GOALS feed requires the tag, the market and no leg tag", /cat === "GOALS"\s*\?\s*\{ marketType: "OVER_UNDER", categories: \{ some: \{ category: "GOALS" \}, none: \{ category: "SAME_GAME_DOUBLE" \} \} \}/.test(feeds));
-  check("GOALS feed re-filters and keeps display ordering", /const rows = cat === "GOALS" \? goalsFeedRows\(found\) : found;/.test(feeds) && /const ordered = orderForDisplay\(rows\);/.test(feeds) && /return cat === "BANKER" \? onePerFixture\(ordered\) : ordered;/.test(feeds));
+  check("GOALS feed re-filters and keeps display ordering", /const rows = cat === "GOALS" \? goalsFeedRows\(found\) : found;/.test(feeds) && /const ordered = orderForDisplay\(rows, \{ marquee: !PAID_FEEDS\.has\(cat\) \}\);/.test(feeds) && /strongestPerFixture\(ordered\)/.test(feeds));
 
   // ── 6. Product surfaces ─────────────────────────────────────────────────
   console.log("\n6. Product surfaces");

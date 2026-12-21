@@ -1,4 +1,4 @@
-import { onePerFixture } from "@/lib/fixtureIdentity";
+import { strongestPerFixture } from "@/lib/categoryDedupe";
 import { earlyFixtureMode } from "@/lib/generation/earlyFixturePolicy";
 import { cache } from "react";
 import { NOT_PAID_ONLY } from "@/lib/paidOnly";
@@ -171,14 +171,16 @@ export const getCategoryPredictions = cache(async (cat: PredictionCategory, day:
     // day's evening matches (the Champions League's 20:00 slots) before the
     // ranking, pins and marquee rule ever saw them.
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
-    include: { fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
+    include: { fixture: { include: { homeTeam: true, awayTeam: true, league: true } }, aiJob: { select: { model: true } } },
     take: FEED_QUERY_CAP,
   });
   const rows = cat === "GOALS" ? goalsFeedRows(found) : found;
   const ordered = orderForDisplay(rows, { marquee: !PAID_FEEDS.has(cat) });
-  // The Banker feed is one call per match: the best-ranked pick on each
-  // (src/lib/fixtureIdentity.ts). Every other category lists every pick.
-  return (cat === "BANKER" ? onePerFixture(ordered) : ordered).slice(0, FEED_LIMIT);
+  // One pick per match in every category feed: the strongest call only
+  // (src/lib/categoryDedupe.ts). Combo Bets rows are exempt there.
+  // aiJob was loaded only to calibrate confidence for that choice; it is
+  // not part of the feed row any surface renders.
+  return strongestPerFixture(ordered).slice(0, FEED_LIMIT).map(({ aiJob: _aiJob, ...row }) => row);
 });
 
 
@@ -196,9 +198,9 @@ export const getUpcomingWeekPredictions = cache(async (cat: PredictionCategory, 
   const rows = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere(cat), kickoff: { gte: afterTomorrow, lt: horizon } },
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
-    include: { fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
+    include: { fixture: { include: { homeTeam: true, awayTeam: true, league: true } }, aiJob: { select: { model: true } } },
     take: 70,
   });
   const ranked = orderForDisplay(cat === "GOALS" ? goalsFeedRows(rows) : rows, { marquee: !PAID_FEEDS.has(cat) });
-  return cat === "BANKER" ? onePerFixture(ranked) : ranked;
+  return strongestPerFixture(ranked).map(({ aiJob: _aiJob, ...row }) => row);
 });

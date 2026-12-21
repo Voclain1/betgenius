@@ -9,6 +9,7 @@ import { matchKey } from "@/lib/slug";
 import { VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE, isPaidOnlyProvenance } from "@/lib/paidOnly";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
+import { dedupeKeys, strongestPerFixture } from "@/lib/categoryDedupe";
 
 export const CURATION_MIN = 5;
 export const CURATION_MAX = 15;
@@ -44,7 +45,7 @@ export const VIP_CONFIDENCE_FLOOR = 75;
  */
 export const PREMIUM_CONFIDENCE_FLOOR = 80;
 
-type Rankable = { id: string; leagueApiId: number | null; confidence: number; marketType?: string; analysisJson?: unknown; homeTeamApiId?: number | null; awayTeamApiId?: number | null };
+type Rankable = { id: string; leagueApiId: number | null; confidence: number; marketType?: string; analysisJson?: unknown; homeTeamApiId?: number | null; awayTeamApiId?: number | null; fixtureApiId?: number | null; homeTeam?: string | null; awayTeam?: string | null; kickoff?: Date | string | null; displayPin?: number | null; displayDemoted?: boolean | null; marketConfirmation?: unknown; model?: string | null };
 
 /**
  * A pick this ranking is not allowed to remove.
@@ -297,7 +298,9 @@ export function selectCuratedIds<T extends Rankable>(
   // floor like any other (src/lib/marqueeClubs.ts). Never for paid tiers.
   const base = opts.confidenceFirst ? compareByConfidenceRank : compareByEditorialRank;
   const ranked = [...rows].sort(opts.marquee ? (a, b) => marqueeRank(a) - marqueeRank(b) || base(a, b) : base);
-  const aboveFloor = ranked.filter((r) => (opts.confidenceOf?.(r) ?? r.confidence) >= floor);
+  // One pick per match in the category: strongest only, so a fixture is
+  // never tagged in twice with a win and a double-chance beside it.
+  const aboveFloor = strongestPerFixture(ranked.filter((r) => (opts.confidenceOf?.(r) ?? r.confidence) >= floor));
   const chosen = aboveFloor.slice(0, max);
   const chosenIds = new Set(chosen.map((row) => row.id));
   // The floor is eligibility, not merely a count hint. Relax only when fewer
@@ -307,11 +310,14 @@ export function selectCuratedIds<T extends Rankable>(
   // proposition cannot borrow rows that failed it just to look fuller — see the
   // note on CurationRule.hardFloor.
   if (!opts.hardFloor) {
+    const takenKeys = new Set(chosen.flatMap((r) => dedupeKeys(r)));
     for (const row of ranked) {
       if (chosen.length >= Math.min(min, ranked.length)) break;
       if (chosenIds.has(row.id)) continue;
+      if (row.marketType !== "SAME_GAME_DOUBLE" && dedupeKeys(row).some((k) => takenKeys.has(k))) continue;
       chosen.push(row);
       chosenIds.add(row.id);
+      for (const k of dedupeKeys(row)) takenKeys.add(k);
     }
   }
   return ranked.filter((row) => chosenIds.has(row.id)).slice(0, max).map((row) => row.id);

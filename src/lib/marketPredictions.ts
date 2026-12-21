@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import { NOT_PAID_ONLY } from "@/lib/paidOnly";
 import { FREE_REASSESSMENT_VISIBLE } from "@/lib/reassessment/visibility";
 import { MARKET_HUB_EXCLUDED_CATEGORIES, onePerMatchAndPick } from "@/lib/marketHubs";
+import { strongestPerFixture } from "@/lib/categoryDedupe";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 
 /**
@@ -39,11 +40,12 @@ export const getOver25Predictions = cache(async (day: FeedDay = "today") => {
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: {
       categories: true,
+      aiJob: { select: { model: true } },
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
     },
     take: 60,
   });
-  return orderForDisplay(onePerMatchAndPick(rows));
+  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
 
 /** One bounded read for all Both Teams to Score selections, Yes and No. */
@@ -60,11 +62,12 @@ export const getBttsPredictions = cache(async (day: FeedDay = "today") => {
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: {
       categories: true,
+      aiJob: { select: { model: true } },
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
     },
     take: 60,
   });
-  return orderForDisplay(onePerMatchAndPick(rows));
+  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
 
 /** One bounded read for all three structured Double Chance selections. */
@@ -81,11 +84,12 @@ export const getDoubleChancePredictions = cache(async (day: FeedDay = "today") =
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: {
       categories: true,
+      aiJob: { select: { model: true } },
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
     },
     take: 60,
   });
-  return orderForDisplay(onePerMatchAndPick(rows));
+  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
 
 /** One bounded read for straight wins: a home or away win, never a draw. */
@@ -106,9 +110,10 @@ export const getStraightWinPredictions = cache(async (day: FeedDay = "today") =>
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: {
       categories: true,
+      aiJob: { select: { model: true } },
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
     },
     take: 60,
   });
-  return orderForDisplay(onePerMatchAndPick(rows));
+  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
