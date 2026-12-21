@@ -38,7 +38,7 @@ check("rows without a fixture id match on teams and day", onePerMatchAndPick([no
 
 // Wiring: every market page applies it, and none filters combo legs out.
 const src = readFileSync(join(__dirname, "../src/lib/marketPredictions.ts"), "utf8");
-check("all four market pages collapse repeats", (src.match(/orderForDisplay\(onePerMatchAndPick\(rows\)\)/g) ?? []).length === 4);
+check("all four market pages collapse repeats", (src.match(/orderForDisplay\(strongestPerFixture\(onePerMatchAndPick\(rows\)\)\)/g) ?? []).length === 4);
 check("no market page excludes combo legs outright", !/SAME_GAME_DOUBLE/.test(src));
 
 if (failures > 0) {

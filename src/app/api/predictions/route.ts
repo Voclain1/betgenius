@@ -7,6 +7,7 @@ import { getViewerEntitlement } from "@/lib/viewerEntitlement";
 import { PREDICTION_CATEGORIES, type PredictionCategory } from "@/lib/enums";
 import { lagosTodayBounds } from "@/lib/lagosDate";
 import { orderForDisplay } from "@/lib/predictionOrdering";
+import { strongestPerFixture } from "@/lib/categoryDedupe";
 import { stripUnsupportedStaff } from "@/lib/ai/staffClaims";
 import { lockedPredictionView, rowViewable } from "@/lib/lockedPrediction";
 import { NOT_PAID_ONLY } from "@/lib/paidOnly";
@@ -49,11 +50,15 @@ export async function GET(req: Request) {
       fixture: { include: { homeTeam: true, awayTeam: true, league: true } },
       author: { select: { name: true } },
       categories: true,
+      aiJob: { select: { model: true } },
     },
   });
 
   await loadFavouredTeams();
-  const rows = orderForDisplay(unordered, { marquee: category !== "VIP" && category !== "PREMIUM" }).slice(0, 60);
+  // One pick per match within the requested category (combos exempt);
+  // the uncategorised list is every pick, not a category feed.
+  const ranked = orderForDisplay(unordered, { marquee: category !== "VIP" && category !== "PREMIUM" });
+  const rows = (category ? strongestPerFixture(ranked) : ranked).slice(0, 60).map(({ aiJob: _aiJob, ...row }) => row);
 
   const shaped = rows.map((r) => {
     // Gate on the requested category page when one is set; otherwise a row is

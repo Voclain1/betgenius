@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { PredictionCategory } from "@/lib/enums";
 import { categoryFeedWhere } from "@/lib/categoryPredictions";
+import { strongestPerFixture } from "@/lib/categoryDedupe";
 import { lagosDateKey } from "@/lib/lagosDate";
 import { FEED_RESULTS_MAX_DAYS_BACK, shiftDayKey, type DayResult } from "@/lib/feedResultsDays";
 
@@ -80,10 +81,12 @@ export function shapeDayResults(
 
 /** One Lagos day of a feed: the same rows the feed showed that day, minimal fields. */
 export async function getFeedDayResults(category: PredictionCategory, bounds: { start: Date; end: Date }) {
-  return prisma.prediction.findMany({
+  const rows = await prisma.prediction.findMany({
     where: { ...categoryFeedWhere(category), kickoff: { gte: bounds.start, lt: bounds.end } },
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
-    select: { id: true, homeTeam: true, awayTeam: true, homeTeamApiId: true, awayTeamApiId: true, kickoff: true, market: true, pick: true, outcome: true },
-    take: 60,
+    select: { id: true, homeTeam: true, awayTeam: true, homeTeamApiId: true, awayTeamApiId: true, fixtureApiId: true, kickoff: true, market: true, marketType: true, pick: true, outcome: true, confidence: true, displayPin: true, displayDemoted: true, marketConfirmation: true, aiJob: { select: { model: true } } },
+    take: 400,
   });
+  // Same one-pick-per-match collapse the feed itself showed that day.
+  return strongestPerFixture(rows).slice(0, 60);
 }

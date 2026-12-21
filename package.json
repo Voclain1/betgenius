@@ -23,6 +23,7 @@
     "reconcile:payments": "tsx --env-file=.env scripts/reconcile-payments.ts",
     "check:market-price-policy": "tsx scripts/check-market-price-policy.ts",
     "check:combo-bet": "tsx scripts/check-combo-bet-copy.ts",
+    "check:category-dedupe": "tsx scripts/check-category-dedupe.ts",
     "check:homepage-featured": "tsx scripts/check-homepage-featured.ts",
     "check:top-matches": "tsx scripts/check-top-matches.ts",
     "check:day-competitions": "tsx scripts/check-day-competitions.ts",
