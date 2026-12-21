@@ -161,7 +161,7 @@ check("7 2-4 incremental is inconclusive", researchDecision(30, 3, 0.2) === "INC
 {
   check("9 Anthropic SDK retries stay at 1 in production", DEFAULT_MAX_RETRIES === 1);
   const analysis = src("src/lib/ai/analysis.ts");
-  check("9 production chain is unchanged (no maxRetries override)", /const PROVIDER_CHAIN: AIProvider\[\] = \[makeAnthropicProvider\(\{ effort: "high" \}\), geminiProvider, groqProvider\];/.test(analysis));
+  check("9 production chain is unchanged (no maxRetries override)", /const PROVIDER_CHAIN: AIProvider\[\] = \[makeAnthropicProvider\(\{ effort: "high" \}\), geminiProvider, openaiProvider, groqProvider\];/.test(analysis));
   // Sprint 10 asserted "production generation never sets cacheOnly". Since
   // PR #218 the dedicated early FREE lane is cache-only BY DESIGN (it must
   // spend zero API-Football quota), so the rule is now: cache-only is set

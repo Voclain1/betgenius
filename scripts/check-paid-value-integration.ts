@@ -179,7 +179,7 @@ async function main() {
   const pipe = readFileSync(join(__dirname, "../src/lib/vipPremiumPipeline.ts"), "utf8");
   check("wiring: current mode assesses with no artifact (exactly #175)", /effective\.mode === "current"[\s\S]{0,200}assessPaidCandidates\(rows, tier, now, null\)/.test(pipe));
   check("wiring: dedicated picks freeze a value record at promotion", /\.\.\.entryValueRecord\(winner\.row, odds\)/.test(pipe));
-  check("wiring: the primary provider chain is untouched", /const PROVIDER_CHAIN: AIProvider\[\] = \[makeAnthropicProvider\(\{ effort: "high" \}\), geminiProvider, groqProvider\];/.test(readFileSync(join(__dirname, "../src/lib/ai/analysis.ts"), "utf8")));
+  check("wiring: the primary provider chain is untouched", /const PROVIDER_CHAIN: AIProvider\[\] = \[makeAnthropicProvider\(\{ effort: "high" \}\), geminiProvider, openaiProvider, groqProvider\];/.test(readFileSync(join(__dirname, "../src/lib/ai/analysis.ts"), "utf8")));
 
   console.log(`\n  ${passed} passed, ${failures.length} failed`);
   for (const f of failures) console.log(`  FAIL  ${f}`);

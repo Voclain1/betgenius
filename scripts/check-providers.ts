@@ -16,6 +16,7 @@ import { shouldFailOver, completeWithFallback } from "../src/lib/ai/analysis";
 import { AllProvidersFailedError, type AIProvider } from "../src/lib/ai/providers/types";
 import { DEFAULT_GEMINI_MODEL } from "../src/lib/ai/providers/gemini";
 import { DEFAULT_GROQ_MODEL } from "../src/lib/ai/providers/groq";
+import { DEFAULT_OPENAI_MODEL } from "../src/lib/ai/providers/openai";
 
 let passed = 0;
 const failures: string[] = [];
@@ -100,6 +101,8 @@ eq("gemini default", DEFAULT_GEMINI_MODEL, "gemini-3.7-flash");
 // Groq shut these down on 2026-08-16 (console.groq.com/docs/deprecations).
 check("groq default is not a decommissioned llama model", !/llama-3\.[13]/.test(DEFAULT_GROQ_MODEL));
 eq("groq default", DEFAULT_GROQ_MODEL, "openai/gpt-oss-120b");
+eq("openai default", DEFAULT_OPENAI_MODEL, "gpt-6-luna");
+check("openai default is not a -latest alias", !DEFAULT_OPENAI_MODEL.includes("latest"));
 
 // --- The fallback loop itself, with injected providers --------------------
 // This is the branch a live outage exercises and a happy-path deploy never

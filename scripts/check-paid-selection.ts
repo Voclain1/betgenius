@@ -215,9 +215,9 @@ async function main() {
   // ── 7. Paid-route provider switch ──────────────────────────────────────
   {
     const names = (chain: Any[]) => chain.map((p) => p.name);
-    eq("provider: unset, paid generation uses the normal chain", names(analysis.paidRouteProviderChain(undefined)), ["anthropic", "gemini", "groq"]);
-    eq("provider: PAID_ROUTE_PRIMARY_PROVIDER=gemini leads with Gemini, the rest follow", names(analysis.paidRouteProviderChain("gemini")), ["gemini", "anthropic", "groq"]);
-    eq("provider: an unknown name changes nothing", names(analysis.paidRouteProviderChain("nope")), ["anthropic", "gemini", "groq"]);
+    eq("provider: unset, paid generation uses the normal chain", names(analysis.paidRouteProviderChain(undefined)), ["anthropic", "gemini", "openai", "groq"]);
+    eq("provider: PAID_ROUTE_PRIMARY_PROVIDER=gemini leads with Gemini, the rest follow", names(analysis.paidRouteProviderChain("gemini")), ["gemini", "anthropic", "openai", "groq"]);
+    eq("provider: an unknown name changes nothing", names(analysis.paidRouteProviderChain("nope")), ["anthropic", "gemini", "openai", "groq"]);
     const gen = readFileSync(join(__dirname, "../src/lib/ai/generate.ts"), "utf8");
     check("provider: only the VIP route and the paid pass are marked paidRoute", /riskRoute\.calibration === "vip" \|\| input\.intent === "VIP_PREMIUM" \? \{ paidRoute: true \}/.test(gen));
   }
