@@ -196,7 +196,8 @@
     "check:bachs": "tsx scripts/check-bachs.ts",
     "check:bachs-signature": "tsx scripts/check-bachs-signature.ts",
     "reconcile:bachs": "tsx scripts/reconcile-bachs.ts",
-    "check:telegram-control": "tsx scripts/check-telegram-control.ts"
+    "check:telegram-control": "tsx scripts/check-telegram-control.ts",
+    "check:provider-test": "tsx scripts/check-provider-test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
