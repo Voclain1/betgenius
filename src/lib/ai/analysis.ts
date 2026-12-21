@@ -19,6 +19,7 @@ import { isModelUnavailable, isQuotaExhausted } from "@/lib/ai/retry";
 import type { MatchDigest } from "@/lib/ai/digest";
 import { geminiProvider } from "@/lib/ai/providers/gemini";
 import { groqProvider } from "@/lib/ai/providers/groq";
+import { openaiProvider } from "@/lib/ai/providers/openai";
 import { makeAnthropicProvider } from "@/lib/ai/providers/anthropic";
 import { AllProvidersFailedError, type AIProvider, type AIUsage, type CompletionRequest } from "@/lib/ai/providers/types";
 
@@ -41,7 +42,7 @@ export type { AIUsage } from "@/lib/ai/providers/types";
  * until the key is set. AIJob.model records which provider answered, so the
  * track record can be split by model.
  */
-const PROVIDER_CHAIN: AIProvider[] = [makeAnthropicProvider({ effort: "high" }), geminiProvider, groqProvider];
+const PROVIDER_CHAIN: AIProvider[] = [makeAnthropicProvider({ effort: "high" }), geminiProvider, openaiProvider, groqProvider];
 
 /**
  * The chain for paid-route generation: the VIP calibration route (core
@@ -1039,7 +1040,7 @@ export async function completeWithFallback<T>(
   }
 
   if (attempts.length === 0) {
-    throw new Error("No AI provider is configured — set GEMINI_API_KEY (and optionally GROQ_API_KEY for fallback)");
+    throw new Error("No AI provider is configured — set ANTHROPIC_API_KEY (optionally GEMINI_API_KEY, OPENAI_API_KEY, GROQ_API_KEY for fallbacks)");
   }
   throw new AllProvidersFailedError(attempts);
 }
