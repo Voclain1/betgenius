@@ -168,7 +168,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
   check("6 floors unchanged", VIP_CONFIDENCE_FLOOR === 75 && PREMIUM_CONFIDENCE_FLOOR === 80 && MC_MIN_MODEL_CONFIDENCE === 75);
   check("6 gate unchanged", VIP_MARKET_FLOOR === 75 && PREMIUM_MARKET_FLOOR === 80 && MC_MAX_GAP_PP === 10 && MC_MIN_BOOKMAKERS === 5 && Math.abs(PAID_MAX_MARKET_PROBABILITY - 100 / 1.15) < 1e-9);
   check("6 every admitted competition can already be auto-published (PAID_ANY scope)", PAID_WIDENED_LEAGUE_IDS.every((id) => PAID_ANY_LEAGUE_IDS.includes(id)));
-  check("6 no env or workflow file turns the rule on", !/PAID_SPARE_QUOTA_WIDENING\s*[:=]\s*"?on/i.test(src(".github/workflows/deploy-vps.yml") + (() => { try { return src(".env.example"); } catch { return ""; } })()));
+  check("6 default-on lives in code; env example documents rollback, workflow only via Variable", spareQuotaWideningMode({}) === "on" && /PAID_SPARE_QUOTA_WIDENING[^\n]*default on in code; set shadow or off/.test((() => { try { return src(".env.example"); } catch { return ""; } })()) && !/PAID_SPARE_QUOTA_WIDENING\s*[:=]\s*"?on/i.test(src(".github/workflows/deploy-vps.yml")));
   // Owner raised the shared limits on 26 Nov 2026 (16 / 24); spare quota itself never changes them.
   // Owner decision (26 Nov 2026): the rule is set from a repository Variable,
   // never hard-coded. Run the workflow's own shell lines against a sample file.
