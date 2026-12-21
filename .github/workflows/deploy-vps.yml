@@ -131,7 +131,7 @@ jobs:
           if [ -n "$OPENAI_API_KEY" ]; then
             grep -v '^OPENAI_API_KEY=' out/app.env > out/app.env.tmp && mv out/app.env.tmp out/app.env
             echo "OPENAI_API_KEY=$OPENAI_API_KEY" >> out/app.env
-        fi
+          fi
           # The session-signing secret likewise has its own secret, so it can be
           # rotated from a phone without pasting the whole PROD_ENV_FILE back in.
           # When set, it wins over any NEXTAUTH_SECRET line in PROD_ENV_FILE.
