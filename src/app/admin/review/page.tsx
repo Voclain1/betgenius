@@ -6,7 +6,7 @@ import type { DuplicateReview } from "@/lib/duplicatePublication";
 import type { QueueItem } from "@/lib/reviewQueue";
 import { RewriteRequest } from "@/components/RewriteRequest";
 
-type Queue = { ready: QueueItem[]; attention: QueueItem[]; updatesAwaitingDecision: number; waitingOnFullMatches: number };
+type Queue = { ready: QueueItem[]; attention: QueueItem[]; paidReview?: QueueItem[]; updatesAwaitingDecision: number; waitingOnFullMatches: number };
 type BulkResult = { failed: { id: string; error?: string }[]; needsReview: DuplicateReview[]; reviews: DuplicateReview[]; clean: string[]; missing: string[]; updated: number; overridden: number };
 
 const when = (iso: string | null) =>
@@ -43,6 +43,9 @@ function Row({ item, ready, busy, working, onPublish, onArchive, onRewritten, on
       </div>
       <p className="text-sm"><span className="text-gray-400">{item.market}:</span> <b className="text-brand">{item.pick}</b></p>
       <p className={`text-sm ${item.price.status === "TOO_SHORT" || item.price.status === "NO_PRICE" ? "text-red-300" : "text-gray-300"}`}>Price: {item.price.label}</p>
+      {item.paidReview && (
+        <p className="text-sm text-amber-300">Paid near-miss for {item.paidReview.tier}: {item.paidReview.reasons.join(" · ") || "just under the paid gate"}. Approving publishes it to {item.paidReview.tier} only.</p>
+      )}
       {item.problems.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-5 text-sm text-amber-300">{item.problems.map((p) => <li key={p}>{p}</li>)}</ul>
       )}
@@ -55,7 +58,7 @@ function Row({ item, ready, busy, working, onPublish, onArchive, onRewritten, on
         <p className="mt-2 whitespace-pre-line text-gray-200">{item.reasoning}</p>
       </details>
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {ready && <button className="btn btn-primary text-sm" disabled={busy} onClick={onPublish}>Approve &amp; publish</button>}
+        {ready && <button className="btn btn-primary text-sm" disabled={busy} onClick={onPublish}>{item.paidReview ? `Approve to ${item.paidReview.tier}` : "Approve & publish"}</button>}
         <button className={`btn text-sm ${ready ? "btn-ghost" : "btn-primary"}`} disabled={busy} onClick={onRepick}>{mine === "repick" ? "Finding a better pick…" : "Find better pick"}</button>
         <RewriteRequest predictionId={item.id} compact home={item.home} away={item.away} onDone={onRewritten} />
         <Link href={`/admin/predictions/${item.id}`} className="btn btn-ghost text-sm">Edit by hand</Link>
@@ -146,6 +149,7 @@ export default function ReviewQueuePage() {
 
   const ready = q?.ready ?? [];
   const attention = q?.attention ?? [];
+  const paidReview = q?.paidReview ?? [];
 
   return (
     <div className="space-y-6">
@@ -154,7 +158,7 @@ export default function ReviewQueuePage() {
         <p className="max-w-2xl text-sm text-gray-400">
           Every pick waiting for a decision, in kickoff order. Read a pick, then approve it in one tap. If you do not like it, or its price is too short, tap Find better pick for a new market with fresh preview and reasoning, or Rewrite text to keep the pick and reword it.
         </p>
-        {q && <p className="text-sm text-gray-300">{ready.length} ready · {attention.length} need attention</p>}
+        {q && <p className="text-sm text-gray-300">{ready.length} ready · {attention.length} need attention · {paidReview.length} paid near-miss</p>}
       </header>
 
       {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
@@ -187,6 +191,18 @@ export default function ReviewQueuePage() {
             {ready.map((i) => <Row key={i.id} item={i} ready busy={busy} working={working} onPublish={() => publish([i.id])} onArchive={() => archive(i.id)} onRewritten={(_p, r) => rewritten(r)} onRepick={() => redo(i.id, "repick")} />)}
           </ul>
           {ready.length === 0 && <p className="text-sm text-gray-400">Nothing is ready right now.</p>}
+        </section>
+      )}
+
+      {q && paidReview.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Paid near-miss review</h2>
+          <p className="max-w-2xl text-sm text-gray-400">
+            Strong high-probability markets that just missed the VIP/Premium gate on a thin day. Nothing here is published automatically: approve one into its tier, or archive it.
+          </p>
+          <ul className="space-y-3">
+            {paidReview.map((i) => <Row key={i.id} item={i} ready busy={busy} working={working} onPublish={() => publish([i.id])} onArchive={() => archive(i.id)} onRewritten={(_p, r) => rewritten(r)} onRepick={() => redo(i.id, "repick")} />)}
+          </ul>
         </section>
       )}
 

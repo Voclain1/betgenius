@@ -21,7 +21,8 @@ import {
 } from "@/lib/marketConfirmed";
 import { matchKey } from "@/lib/slug";
 import { EARLY_FREE_GENERATION_INTENT } from "@/lib/ai/generationRisk";
-import { isPaidOnlyProvenance } from "@/lib/paidOnly";
+import { isPaidOnlyProvenance, PAID_REVIEW_PROVENANCE } from "@/lib/paidOnly";
+import { collectPaidNearMisses, type NearMissQueueResult } from "@/lib/paidNearMissQueue";
 import { assessPaidCuration, pickPrice, usableCurationQuote } from "@/lib/paidSelection";
 import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 import { applyCalibration, providerOf, type CalibrationArtifact } from "@/lib/calibration";
@@ -719,6 +720,8 @@ export type GateRunResult = {
   publishHeld: Array<{ predictionId: string; blocks: PaidPublishBlock[] }>;
   /** Ordinary rows whose VIP/PREMIUM tag was removed because a dedicated pick was published on their fixture. */
   ordinaryPaidTagsRemoved: number;
+  /** Near-misses queued for admin review on below-target days (never auto-published). */
+  nearMiss: NearMissQueueResult;
 };
 
 /** The provenance and value fields frozen onto a dedicated pick at promotion. Never throws. */
@@ -965,7 +968,7 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
   const drafts = await prisma.prediction.findMany({
     where: {
       status: "PENDING_REVIEW",
-      provenance: { notIn: [VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE] },
+      provenance: { notIn: [VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE, PAID_REVIEW_PROVENANCE] },
       kickoff: { gt: now },
       aiJobId: { not: null },
     },
@@ -997,7 +1000,7 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
   const result: GateRunResult = {
     evaluated: mine.length, fixtures: byFixture.size,
     promotedVip: [], promotedPremium: [], rejected: [], runnersUp: [], duplicateFixture: [], repeatsExisting: [],
-    archived: 0, heldForRequote: 0, published: [], publishHeld: [], ordinaryPaidTagsRemoved: 0, heldForAdmin: [],
+    archived: 0, heldForRequote: 0, published: [], publishHeld: [], ordinaryPaidTagsRemoved: 0, heldForAdmin: [], nearMiss: { queued: [], daysBelowTarget: [], candidates: 0 },
   };
 
   const archive = async (ids: string[]) => {
@@ -1125,6 +1128,18 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
       else result.publishHeld.push({ predictionId: id, blocks: r.blocks });
       result.ordinaryPaidTagsRemoved += r.ordinaryPaidTagsRemoved;
     }
+  }
+
+  // Thin-day safety net (owner decision, 21 Dec 2026): when a kickoff day is
+  // below the paid supply target, queue the best near-miss markets for admin
+  // review — separate from other picks, never auto-published. Runs after
+  // promotion/publish so supply counts include this run. Failure here must
+  // never fail the gate.
+  if (!options.dryRun) {
+    result.nearMiss = await collectPaidNearMisses(now).catch((err) => {
+      console.error("[paid-review] near-miss queue failed", err);
+      return { queued: [], daysBelowTarget: [], candidates: 0 };
+    });
   }
 
   return result;

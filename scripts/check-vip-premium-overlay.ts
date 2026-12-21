@@ -763,7 +763,7 @@ async function main() {
       /\.\.\.\(PAID_FEEDS\.has\(cat\) \? \{\} : NOT_PAID_ONLY\)/.test(feeds) && /new Set<PredictionCategory>\(\["VIP", "PREMIUM"\]\)/.test(feeds));
     check("isolation: free accumulators never take a paid-only leg", /\.\.\.NOT_PAID_ONLY \}/.test(code("src/lib/accumulatorPipeline.ts")));
     const { NOT_PAID_ONLY, PAID_ONLY_PROVENANCES } = require("../src/lib/paidOnly");
-    eq("isolation: the filter excludes exactly the two dedicated markers", [NOT_PAID_ONLY, [...PAID_ONLY_PROVENANCES]], [{ provenance: { notIn: ["VIP_GENERATED", "PREMIUM_GENERATED"] } }, ["VIP_GENERATED", "PREMIUM_GENERATED"]]);
+    eq("isolation: the filter excludes exactly the paid-only markers (dedicated + near-miss review)", [NOT_PAID_ONLY, [...PAID_ONLY_PROVENANCES]], [{ provenance: { notIn: ["VIP_GENERATED", "PREMIUM_GENERATED", "PAID_REVIEW"] } }, ["VIP_GENERATED", "PREMIUM_GENERATED", "PAID_REVIEW"]]);
     // The floors are quoted in the feeds' one-line descriptions, read from the
     // constants so the copy can never drift from the gate.
     const blurbs = code("src/lib/categoryPredictions.ts");
