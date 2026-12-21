@@ -142,7 +142,8 @@ async function main() {
   {
     const row = (n: number, league: number) => ({ id: `r${n}`, leagueApiId: league, homeTeamApiId: 100 + n, awayTeamApiId: 200 + n, kickoff: NOW });
     eq("thin: fewer than three core fixtures widens", overlay.paidCurationWidened([row(1, 39), row(2, 39), row(3, 36), row(4, 5)]), true);
-    eq("thin: three core fixtures does not", overlay.paidCurationWidened([row(1, 39), row(2, 140), row(3, 2)]), false);
+    eq("widened: three core fixtures still widens by default (dry-day fix)", overlay.paidCurationWidened([row(1, 39), row(2, 140), row(3, 2)]), true);
+    eq("thin: three core fixtures does not when PAID_WIDENED_SCOPE=off", overlay.paidCurationWidened([row(1, 39), row(2, 140), row(3, 2)], { PAID_WIDENED_SCOPE: "off" }), false);
     eq("thin: two rows on ONE core fixture count once", overlay.paidCurationWidened([row(1, 39), { ...row(1, 39), id: "dup" }, row(2, 140)]), true);
     eq("thin: the bar is the overlay's own", overlay.PAID_THIN_CORE_MIN, 3);
   }

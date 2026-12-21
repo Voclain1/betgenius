@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MC_MIN_MODEL_CONFIDENCE, MC_MIN_MARKET_PROBABILITY, MC_MAX_GAP_PP, MC_MIN_BOOKMAKERS } from "@/lib/marketConfirmed";
+import { MC_MIN_MODEL_CONFIDENCE, MC_MIN_MARKET_PROBABILITY, MC_MAX_GAP_PP, MC_MIN_BOOKMAKERS } from "@/lib/marketConfirmedConstants";
 
 /**
  * The Market-Confirmed badge.

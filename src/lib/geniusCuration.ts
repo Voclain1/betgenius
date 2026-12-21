@@ -8,6 +8,7 @@ import { marqueeRank } from "@/lib/marqueeClubs";
 import { matchKey } from "@/lib/slug";
 import { VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE, isPaidOnlyProvenance } from "@/lib/paidOnly";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
+import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 
 export const CURATION_MIN = 5;
 export const CURATION_MAX = 15;
@@ -285,7 +286,7 @@ export function selectCuratedIds<T extends Rankable>(
   floor: number,
   min = CURATION_MIN,
   max = CURATION_MAX,
-  opts: { hardFloor?: boolean; confidenceFirst?: boolean; marquee?: boolean } = {},
+  opts: { hardFloor?: boolean; confidenceFirst?: boolean; marquee?: boolean; confidenceOf?: (row: T) => number } = {},
 ): string[] {
   // Competition priority first, then confidence — the editorial ranking for
   // CHOOSING which picks get featured. Deliberately not the display order,
@@ -296,7 +297,7 @@ export function selectCuratedIds<T extends Rankable>(
   // floor like any other (src/lib/marqueeClubs.ts). Never for paid tiers.
   const base = opts.confidenceFirst ? compareByConfidenceRank : compareByEditorialRank;
   const ranked = [...rows].sort(opts.marquee ? (a, b) => marqueeRank(a) - marqueeRank(b) || base(a, b) : base);
-  const aboveFloor = ranked.filter((r) => r.confidence >= floor);
+  const aboveFloor = ranked.filter((r) => (opts.confidenceOf?.(r) ?? r.confidence) >= floor);
   const chosen = aboveFloor.slice(0, max);
   const chosenIds = new Set(chosen.map((row) => row.id));
   // The floor is eligibility, not merely a count hint. Relax only when fewer
@@ -428,6 +429,9 @@ export function planCuration(
   timing?: { now: Date; minLeadMs: number },
 ): CurationPlan {
   const rule = CURATION_RULES[category];
+  // Paid floors judge provider-calibrated confidence (paidConfidenceCalibration):
+  // a Claude 68 is the Gemini 75 the floor was measured on. Free tiers keep raw.
+  const floorConfidence = (r: CurationRow) => (rule.paid ? calibratedPaidConfidence(r.confidence, r.model) : r.confidence);
   const tagged = new Set(rows.filter((r) => r.categories.includes(category)).map((r) => r.id));
   let marketDisagreeExcluded = 0;
   let kickoffExcluded = 0;
@@ -545,7 +549,7 @@ export function planCuration(
   const routeExcluded = open.filter((r) => isPaidEligible(r) && !hasRequiredRoute(r)).length;
   let curatable = open.filter((r) => hasRequiredRoute(r) && isPaidEligible(r)).filter((r) => {
     if (!tooLate(r)) return true;
-    if (r.confidence >= rule.floor) kickoffExcluded++;
+    if (floorConfidence(r) >= rule.floor) kickoffExcluded++;
     return false;
   });
 
@@ -599,7 +603,7 @@ export function planCuration(
         const out: string[] = [];
         for (const r of curatable) {
           if (out.length >= remainingMax) break;
-          if (r.confidence < rule.floor) continue;
+          if (floorConfidence(r) < rule.floor) continue;
           const n = perMarket.get(r.marketType) ?? 0;
           if (n >= paidOrdering.perMarketCap) continue;
           perMarket.set(r.marketType, n + 1);
@@ -607,11 +611,11 @@ export function planCuration(
         }
         return out;
       })()
-    : selectCuratedIds(curatable, rule.floor, remainingMin, remainingMax, { hardFloor: rule.hardFloor, confidenceFirst: rule.confidenceFirst, marquee: !rule.paid });
+    : selectCuratedIds(curatable, rule.floor, remainingMin, remainingMax, { hardFloor: rule.hardFloor, confidenceFirst: rule.confidenceFirst, marquee: !rule.paid, confidenceOf: floorConfidence });
   if (paidVerdicts) {
     const chosenNow = new Set(curatedIds);
     for (const r of rows) {
-      if (r.confidence < rule.floor) continue;
+      if (floorConfidence(r) < rule.floor) continue;
       const v = verdictFor(r);
       if (v === false && r.provenance === VIP_ROUTE_PROVENANCE) marketDisagreeExcluded++;
       if (v === true && r.provenance !== VIP_ROUTE_PROVENANCE && chosenNow.has(r.id)) widenedAdmitted++;
@@ -766,6 +770,8 @@ export type PaidTierDriftRow = {
   status: string;
   marketType: string;
   confidence: number;
+  /** Recorded model identity; floors judge calibrated confidence. Optional: absent = raw. */
+  model?: string | null;
   kickoff: Date | null;
   fixtureApiId: number | null;
   homeTeamApiId: number | null;
@@ -805,8 +811,9 @@ export function classifyPaidTierDrift(rows: readonly PaidTierDriftRow[]): PaidTi
   const out: PaidTierDrift = { violations: [], legacy: [], clean: 0 };
   for (const r of live) {
     const issues: PaidTierDriftIssue[] = [];
-    if (r.categories.includes("VIP") && r.confidence < paidTierFloor("VIP")) issues.push("VIP_BELOW_FLOOR");
-    if (r.categories.includes("PREMIUM") && r.confidence < paidTierFloor("PREMIUM")) issues.push("PREMIUM_BELOW_FLOOR");
+    const calibrated = calibratedPaidConfidence(r.confidence, r.model);
+    if (r.categories.includes("VIP") && calibrated < paidTierFloor("VIP")) issues.push("VIP_BELOW_FLOOR");
+    if (r.categories.includes("PREMIUM") && calibrated < paidTierFloor("PREMIUM")) issues.push("PREMIUM_BELOW_FLOOR");
     if (r.marketType === "SAME_GAME_DOUBLE") issues.push("SAME_GAME_DOUBLE");
     if ((perFixture.get(paidFixtureKey(r)) ?? 0) > 1) issues.push("DUPLICATE_FIXTURE");
     if (issues.length === 0) out.clean++;
