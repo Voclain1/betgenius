@@ -16,11 +16,13 @@ import { matchKey } from "@/lib/slug";
 import type { FixtureOdds } from "@/lib/odds";
 import { pricedOptions, priceVerdict, type PriceStatus } from "@/lib/marketPricePolicy";
 import { isAdminDirected } from "@/lib/directedMarkets";
+import { PAID_REVIEW_PROVENANCE } from "@/lib/paidOnly";
 
 export type QueueRow = {
   id: string; marketType: string; selection: unknown; market: string; pick: string; confidence: number;
   homeTeam: string | null; awayTeam: string | null; leagueName: string | null; kickoff: Date | null;
   contextComplete: boolean; aiJobId: string | null; createdAt: Date;
+  provenance?: string | null; marketConfirmation?: unknown;
   matchPreview?: string | null; reasoning?: string;
   /** The generation job prompt, to tell whether an administrator ordered this market. */
   jobPrompt?: string | null;
@@ -37,6 +39,8 @@ export type QueueItem = {
   /** What the reviewer reads before clearing it. */
   matchPreview: string | null;
   reasoning: string;
+  /** Paid near-miss hold: tier it would publish into + why it missed the gate. Null for ordinary picks. */
+  paidReview: { tier: "VIP" | "PREMIUM"; reasons: string[] } | null;
 };
 
 export function classifyQueueRow(row: QueueRow, odds: FixtureOdds | null, now: Date = new Date()): QueueItem {
@@ -61,12 +65,26 @@ export function classifyQueueRow(row: QueueRow, odds: FixtureOdds | null, now: D
     market: row.market, pick: row.pick, confidence: row.confidence,
     price: { status: verdict.status, label: verdict.label, median: verdict.median },
     problems, betterOptions, kickedOff, matchPreview: row.matchPreview ?? null, reasoning: row.reasoning ?? "",
+    paidReview: paidReviewOf(row),
+  };
+}
+
+/** The paid near-miss hold recorded on a row, if any. */
+export function paidReviewOf(row: { provenance?: string | null; marketConfirmation?: unknown }): QueueItem["paidReview"] {
+  if (row.provenance !== PAID_REVIEW_PROVENANCE) return null;
+  const mc = (row.marketConfirmation ?? {}) as { tier?: unknown; reasons?: Array<{ detail?: unknown }> };
+  return {
+    tier: mc.tier === "PREMIUM" ? "PREMIUM" : "VIP",
+    reasons: Array.isArray(mc.reasons) ? mc.reasons.map((r) => String(r?.detail ?? "")).filter(Boolean) : [],
   };
 }
 
 /** Whether a generated row may not be published for its price (used by the bulk publish guard). */
-export function publishPriceProblem(row: Pick<QueueRow, "marketType" | "selection" | "aiJobId" | "jobPrompt">, odds: FixtureOdds | null): string | null {
+export function publishPriceProblem(row: Pick<QueueRow, "marketType" | "selection" | "aiJobId" | "jobPrompt"> & { provenance?: string | null }, odds: FixtureOdds | null): string | null {
   if (row.aiJobId == null) return null;
+  // A paid near-miss is in review precisely because it missed the gate; the
+  // admin approving it into its tier is the decision, price included.
+  if (row.provenance === PAID_REVIEW_PROVENANCE) return null;
   const v = priceVerdict(odds, row.marketType, row.selection);
   if (v.status === "NO_PRICE" && isAdminDirected(row.jobPrompt)) return null;
   return v.blocksPublication ? v.label : null;
@@ -91,7 +109,7 @@ export async function loadReviewQueue(now: Date = new Date()) {
     select: {
       id: true, marketType: true, selection: true, market: true, pick: true, confidence: true, homeTeam: true, awayTeam: true,
       leagueName: true, kickoff: true, contextComplete: true, aiJobId: true, createdAt: true, matchPreview: true, reasoning: true, aiJob: { select: { prompt: true } }, homeTeamApiId: true, awayTeamApiId: true,
-      fixtureApiId: true, provenance: true, categories: { select: { category: true } },
+      fixtureApiId: true, provenance: true, marketConfirmation: true, categories: { select: { category: true } },
     },
   });
   // A pick for a match that already shows its two free picks is not review
@@ -101,5 +119,9 @@ export async function loadReviewQueue(now: Date = new Date()) {
   const open = rows.filter((r) => !full.has(r.id));
   const odds = await oddsForRows(open);
   const items = open.map((r) => classifyQueueRow({ ...r, jobPrompt: r.aiJob?.prompt ?? null }, odds.get(r.id) ?? null, now));
-  return { ready: items.filter((i) => i.problems.length === 0), attention: items.filter((i) => i.problems.length > 0), waitingOnFullMatches: full.size };
+  // Paid near-misses are their own pile, separate from other picks: approving
+  // one publishes it into its paid tier only, never as a free pick.
+  const paidReview = items.filter((i) => i.paidReview != null);
+  const ordinary = items.filter((i) => i.paidReview == null);
+  return { ready: ordinary.filter((i) => i.problems.length === 0), attention: ordinary.filter((i) => i.problems.length > 0), paidReview, waitingOnFullMatches: full.size };
 }
