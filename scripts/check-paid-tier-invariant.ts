@@ -8,7 +8,8 @@
  *
  * Every live (not archived) row tagged VIP or PREMIUM, hidden combo legs aside
  * (check-hidden-leg-categories.ts owns those):
- *   - VIP below 75, or PREMIUM below 80 — the tiers' hard floors;
+ *   - VIP below 75, or PREMIUM below 80 — the tiers' hard floors, on
+ *     provider-calibrated confidence (paidConfidenceCalibration.ts);
  *   - a SAME_GAME_DOUBLE — never a paid pick;
  *   - a second paid pick on the same fixture, across VIP and PREMIUM together.
  *
@@ -36,9 +37,10 @@ async function main() {
       select: {
         id: true, status: true, marketType: true, confidence: true, kickoff: true, fixtureApiId: true,
         homeTeamApiId: true, awayTeamApiId: true, categories: { select: { category: true } },
+        aiJob: { select: { model: true } },
       },
     });
-    const rows: PaidTierDriftRow[] = raw.map((r) => ({ ...r, categories: r.categories.map((c) => c.category) }));
+    const rows: PaidTierDriftRow[] = raw.map(({ aiJob, ...r }) => ({ ...r, model: aiJob?.model ?? null, categories: r.categories.map((c) => c.category) }));
     const drift = classifyPaidTierDrift(rows);
 
     const tally = (list: typeof drift.legacy) =>

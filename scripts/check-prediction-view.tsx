@@ -158,7 +158,7 @@ for (const category of ["GENIUS", "BANKER", "VIP", "GOALS", "PREMIUM"] as const)
   const { PaidFeedCover } = require("../src/components/PaidFeedCover");
   const out = html(<PaidFeedCover tier="VIP" floor={75} signedIn={false} path="/predictions/vip" />);
   const member = html(<PaidFeedCover tier="Premium" floor={80} signedIn path="/predictions/premium" />);
-  check("paid cover: states the bar and no count", out.includes("VIP picks are for VIP members") && out.includes("75% confidence") && !/\d+ VIP picks?\b/.test(out));
+  check("paid cover: states the bar and no count", out.includes("VIP picks are for VIP members") && out.includes("clears our VIP confidence bar") && out.includes("confirmed by the market") && !/\d+% confidence/.test(out) && !/\d+ VIP picks?\b/.test(out));
   check("paid cover: signed out sees Subscribe and a log-in link back to the feed", out.includes("Subscribe to VIP") && out.includes("/login?callbackUrl=%2Fpredictions%2Fvip"));
   check("paid cover: a free member sees Upgrade and no log-in link", member.includes("Upgrade to Premium") && !member.includes("Log in"));
   const page = readFileSync(join(__dirname, "..", "src", "app", "(public)", "predictions", "[category]", "page.tsx"), "utf8");

@@ -1,5 +1,21 @@
 import type { MarketType, Selection } from "@/lib/markets";
 import { toBookmakerSelection, type FixtureOdds, type TrimmedMarket, type OddsSelection } from "@/lib/odds";
+import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
+import {
+  MC_MIN_MODEL_CONFIDENCE,
+  MC_MIN_MARKET_PROBABILITY,
+  MC_MAX_GAP_PP,
+  MC_MIN_BOOKMAKERS,
+  MC_MAX_QUOTE_AGE_MS,
+} from "@/lib/marketConfirmedConstants";
+
+export {
+  MC_MIN_MODEL_CONFIDENCE,
+  MC_MIN_MARKET_PROBABILITY,
+  MC_MAX_GAP_PP,
+  MC_MIN_BOOKMAKERS,
+  MC_MAX_QUOTE_AGE_MS,
+};
 
 /**
  * Market-Confirmed picks: model conviction that the betting market independently agrees with.
@@ -17,27 +33,6 @@ import { toBookmakerSelection, type FixtureOdds, type TrimmedMarket, type OddsSe
  * a 75% bar that the market prices nearer 68%. Every probability here is
  * normalised within its own market so the book's own overround is divided out.
  */
-
-/** Model must be at least this confident before the market is even consulted. */
-export const MC_MIN_MODEL_CONFIDENCE = 75;
-
-/** De-vigged market probability must independently reach the same bar. */
-export const MC_MIN_MARKET_PROBABILITY = 75;
-
-/**
- * Maximum absolute distance between model and market, in percentage points.
- *
- * Absolute, not signed: a model 20pp ABOVE the market is not "value" here, it
- * is disagreement, and disagreement is the one thing this pipeline exists to
- * exclude. That is the precise inversion of MIN_VALUE_EDGE_PP.
- */
-export const MC_MAX_GAP_PP = 10;
-
-/** Distinct bookmakers that must quote the exact selection. Its own constant, not Bet of the Day's. */
-export const MC_MIN_BOOKMAKERS = 5;
-
-/** A quote older than this is not evidence of the current market. */
-export const MC_MAX_QUOTE_AGE_MS = 2 * 60 * 60 * 1000;
 
 /**
  * Markets this pipeline can evaluate.
@@ -69,8 +64,14 @@ export type MarketConfirmedVerdict = {
   confirmed: boolean;
   reason?: MarketConfirmedRejection;
   detail?: string;
-  /** The model's own confidence, echoed so callers can display both sides. */
+  /** The model's own raw confidence, echoed so callers can display both sides. */
   modelProbability: number;
+  /**
+   * Raw confidence on the Gemini reference scale (paidConfidenceCalibration.ts):
+   * the number the floor and the gap were actually judged on. Equals
+   * modelProbability when no provider identity was supplied.
+   */
+  calibratedConfidence: number;
   /** De-vigged market probability for the exact selection, 0-100, or null if it could not be computed. */
   marketProbability: number | null;
   /** Absolute distance in percentage points, or null when the market side is missing. */
@@ -228,17 +229,25 @@ export function devigProbability(
 export function evaluateMarketConfirmed(input: {
   marketType: MarketType | string;
   selection: Selection;
-  /** The model's confidence, 0-100. */
+  /** The model's raw confidence, 0-100. */
   confidence: number;
+  /**
+   * Recorded model identity ("anthropic:claude-haiku-5-5") for provider
+   * calibration of the floor/gap. Absent or unknown: raw confidence is judged
+   * exactly as before.
+   */
+  model?: string | null;
   odds: FixtureOdds | null;
   /** When the odds were fetched — our own timestamp, not the book's. */
   fetchedAt: Date | string | null;
   now?: Date;
 }): MarketConfirmedVerdict {
   const now = input.now ?? new Date();
+  const calibrated = calibratedPaidConfidence(input.confidence, input.model);
   const base: MarketConfirmedVerdict = {
     confirmed: false,
     modelProbability: input.confidence,
+    calibratedConfidence: calibrated,
     marketProbability: null,
     gapPP: null,
     bookmakers: null,
@@ -251,8 +260,8 @@ export function evaluateMarketConfirmed(input: {
     return { ...base, reason: "INELIGIBLE_MARKET", detail: `${input.marketType} has no comparable bookmaker market` };
   }
 
-  if (input.confidence < MC_MIN_MODEL_CONFIDENCE) {
-    return { ...base, reason: "MODEL_BELOW_FLOOR", detail: `${input.confidence}% < ${MC_MIN_MODEL_CONFIDENCE}%` };
+  if (calibrated < MC_MIN_MODEL_CONFIDENCE) {
+    return { ...base, reason: "MODEL_BELOW_FLOOR", detail: `${calibrated}% calibrated (${input.confidence}% raw) < ${MC_MIN_MODEL_CONFIDENCE}%` };
   }
 
   if (!input.odds) return { ...base, reason: "NO_ODDS", detail: "no cached odds for this fixture" };
@@ -280,7 +289,7 @@ export function evaluateMarketConfirmed(input: {
         reason: "MARKET_NOT_QUOTED", detail: "Match Winner not fully quoted",
       };
     }
-    return judge(input.confidence, devigged, base, quoteAgeMs, "Match Winner", `${value} (draw no bet)`);
+    return judge(calibrated, devigged, base, quoteAgeMs, "Match Winner", `${value} (draw no bet)`);
   }
 
   const mapped = toBookmakerSelection(input.marketType as MarketType, input.selection);
@@ -296,7 +305,7 @@ export function evaluateMarketConfirmed(input: {
     };
   }
 
-  return judge(input.confidence, devigged, base, quoteAgeMs, mapped.market, mapped.value);
+  return judge(calibrated, devigged, base, quoteAgeMs, mapped.market, mapped.value);
 }
 
 /** The checks every market shares once its de-vigged probability is known: books, market floor, gap. */
@@ -462,7 +471,7 @@ export function sellableSignal(odds: FixtureOdds | null, floor: number, ceiling:
  * runs rather than depending on query order.
  */
 export function compareMarketConfirmed<T extends { id: string; verdict: MarketConfirmedVerdict }>(a: T, b: T): number {
-  const floorOf = (x: T) => Math.min(x.verdict.modelProbability, x.verdict.marketProbability ?? 0);
+  const floorOf = (x: T) => Math.min(x.verdict.calibratedConfidence ?? x.verdict.modelProbability, x.verdict.marketProbability ?? 0);
   return (
     floorOf(b) - floorOf(a) ||
     (a.verdict.gapPP ?? Infinity) - (b.verdict.gapPP ?? Infinity) ||

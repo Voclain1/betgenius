@@ -149,7 +149,7 @@ async function main() {
   const rDed = perf.paidSelectionReason({ marketConfirmation: { modelProbability: 78.4, marketProbability: 80.2 }, confidence: 78 }, "VIP");
   const rOrd = perf.paidSelectionReason({ marketConfirmation: null, confidence: 77 }, "PREMIUM");
   check("reason: a dedicated pick cites both independent reads", /78%/.test(rDed) && /80%/.test(rDed), rDed);
-  check("reason: an ordinary pick cites the tier's published bar", /80% confidence bar/.test(rOrd), rOrd);
+  check("reason: an ordinary pick cites the tier's published bar", /Premium confidence bar/.test(rOrd), rOrd);
   eq("reason: the bars are the curation floors", [curation.VIP_CONFIDENCE_FLOOR, curation.PREMIUM_CONFIDENCE_FLOOR], [75, 80]);
   for (const t of [rDed, rOrd]) check(`reason: no value, profit, promise or "AI" wording — "${t.slice(0, 40)}…"`, !/\bAI\b|expected value|\bEV\b|profit|guarantee|value bet|edge/i.test(t));
 

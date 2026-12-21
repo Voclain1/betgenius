@@ -13,6 +13,24 @@ export const QUOTA_EXPERIMENT = "vip-quota-v1";
  */
 export const PAID_BASE_DAILY_ATTEMPTS = 16;
 export const PAID_DAILY_SPEND_CAP = 24;
+/**
+ * Env-configurable caps (dry-day fix, 21 Dec 2026): PAID_DAILY_ATTEMPTS
+ * (attempts per kickoff day, default 16, clamp 1..32) and
+ * PAID_DAILY_SPEND_CAP (model calls per Lagos calendar day, default 24,
+ * clamp 1..48). Rich days were quota-bound while dry days starved; raising
+ * the attempt cap banks qualified picks when the slate is rich. The spend
+ * cap remains the burst bound. Invalid values fall back to the defaults.
+ * The quota EXPERIMENT keeps its own attested accounting on the base
+ * constants and is unaffected.
+ */
+export function paidDailyAttempts(env: Record<string, string | undefined> = process.env): number {
+  const raw = Number(env.PAID_DAILY_ATTEMPTS);
+  return Number.isInteger(raw) && raw > 0 ? Math.min(32, raw) : PAID_BASE_DAILY_ATTEMPTS;
+}
+export function paidDailySpendCap(env: Record<string, string | undefined> = process.env): number {
+  const raw = Number(env.PAID_DAILY_SPEND_CAP);
+  return Number.isInteger(raw) && raw > 0 ? Math.min(48, raw) : PAID_DAILY_SPEND_CAP;
+}
 export const EXTRA_ATTEMPT_MAX = 8;
 export const EXPERIMENT_MAX_OUTPUT_TOKENS = 16_000;
 // Full supported input context, rather than average historical prompt size.
