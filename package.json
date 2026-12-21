@@ -197,6 +197,7 @@
     "check:bachs-signature": "tsx scripts/check-bachs-signature.ts",
     "reconcile:bachs": "tsx scripts/reconcile-bachs.ts",
     "check:telegram-control": "tsx scripts/check-telegram-control.ts",
+    "check:provider-test": "tsx scripts/check-provider-test.ts",
     "check:paid-dry-day": "tsx scripts/check-paid-dry-day.ts"
   },
   "dependencies": {
