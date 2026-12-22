@@ -188,12 +188,14 @@ export async function queueRenewalNotices(now: Date): Promise<number> {
 
 type PickRow = Awaited<ReturnType<typeof getCategoryPredictions>>[number];
 
-function toPickLine(p: PickRow, fallbackHref: string): PickLine | null {
+function toPickLine(p: PickRow, fallbackHref: string, tier: PaidTier): PickLine | null {
   const home = p.homeTeam ?? p.fixture?.homeTeam?.name;
   const away = p.awayTeam ?? p.fixture?.awayTeam?.name;
   if (!home || !away || !p.kickoff) return null;
   const slug = matchSlug({ homeTeam: home, awayTeam: away, kickoff: p.kickoff });
   return {
+    tier,
+    fixtureKey: String(p.fixtureId ?? p.fixtureApiId ?? `${home}|${away}|${p.kickoff.toISOString()}`),
     home,
     away,
     league: p.leagueName ?? p.fixture?.league?.name ?? null,
@@ -217,13 +219,15 @@ export async function queueDailyPicks(now: Date): Promise<number> {
   const todo = wanting.filter((s) => !done.has(`daily-picks:${s.userId}:${date}`));
   if (todo.length === 0) return 0;
 
-  const upcoming = (rows: PickRow[], href: string) =>
-    rows.filter((r) => r.kickoff && r.kickoff > now).map((r) => toPickLine(r, href)).filter((l): l is PickLine => l != null);
-  const vip = upcoming(await getCategoryPredictions("VIP", "today"), "/predictions/vip");
-  const premiumOnly = todo.some((s) => s.tier === "PREMIUM") ? upcoming(await getCategoryPredictions("PREMIUM", "today"), "/predictions/premium") : [];
-  // Premium can read VIP too (lib/access), so it gets both, without repeats.
-  const seen = new Set(premiumOnly.map((l) => l.href + l.market + l.pick));
-  const premium = [...premiumOnly, ...vip.filter((l) => !seen.has(l.href + l.market + l.pick))].sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
+  const upcoming = (rows: PickRow[], href: string, tier: PaidTier) =>
+    rows.filter((r) => r.kickoff && r.kickoff > now).map((r) => toPickLine(r, href, tier)).filter((l): l is PickLine => l != null);
+  const vip = upcoming(await getCategoryPredictions("VIP", "today"), "/predictions/vip", "VIP");
+  const premiumOnly = todo.some((s) => s.tier === "PREMIUM") ? upcoming(await getCategoryPredictions("PREMIUM", "today"), "/predictions/premium", "PREMIUM") : [];
+  // Premium can read VIP too (lib/access), so its email carries both tiers in
+  // labelled sections. Same fixture in both tiers appears once, in the
+  // Premium section (the stronger tier label wins).
+  const seenFixtures = new Set(premiumOnly.map((l) => l.fixtureKey));
+  const premium = [...premiumOnly, ...vip.filter((l) => !seenFixtures.has(l.fixtureKey))];
 
   const dateLabel = lagosDayLabel(0, now);
   const endOfDay = new Date(now.getTime() + (24 - lagosHour(now)) * HOUR);
