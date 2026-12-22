@@ -12,7 +12,7 @@ import { hasInterests, longDateInZone, marketPreferenceLabel, shouldInviteToPers
 import { EmptyState, JumpRow, PickList, PickRow, SavedRow, SectionHeader, UpcomingList } from "@/components/personal/DashboardParts";
 import { DASHBOARD_ANCHORS, jumpLinks } from "@/lib/returnShortcuts";
 import { DashboardViewTracker, PersonalizeInvite, RemoveSavedButton } from "@/components/personal/ClientBits";
-import { leagueSlug, teamSlug } from "@/lib/slug";
+import { leagueSlug, matchSlug, teamSlug } from "@/lib/slug";
 import { competitionPredictionsHref } from "@/lib/cupConfig";
 import { CategoryPredictionsList } from "@/components/CategoryPredictionsList";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
@@ -155,6 +155,87 @@ function greeting(now: Date, timezone: string): string {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
+
+// Paid subscribers land on their picks first: Premium sees Premium then VIP
+// sections, VIP sees VIP. Today + next 72h, deduped by fixture across tiers
+// (Premium label wins). Rows come only from the paid category feeds the
+// viewer is entitled to — near-miss review rows are never in those feeds.
+async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTier: PaidTier; currentPeriodEnd: Date | null; timezone: string }) {
+  const now = new Date();
+  const horizon = new Date(now.getTime() + 72 * 3_600_000);
+  const days = ["today", "tomorrow", "day-2", "day-3"] as const;
+  const fetchTier = async (cat: "VIP" | "PREMIUM") => {
+    const perDay = await Promise.all(days.map((d) => getCategoryPredictions(cat, d)));
+    return perDay.flat().filter((r) => r.kickoff && r.kickoff > now && r.kickoff <= horizon);
+  };
+  const premiumRows = paidTier === "PREMIUM" ? await fetchTier("PREMIUM") : [];
+  const seen = new Set(premiumRows.map((r) => String(r.fixtureId ?? r.fixtureApiId ?? r.id)));
+  const vipRows = (await fetchTier("VIP")).filter((r) => !seen.has(String(r.fixtureId ?? r.fixtureApiId ?? r.id)));
+  const sections = [
+    ...(paidTier === "PREMIUM" ? [{ label: "Premium picks", href: "/predictions/premium", rows: premiumRows }] : []),
+    { label: "VIP picks", href: "/predictions/vip", rows: vipRows },
+  ];
+  const nav = [
+    ...(paidTier === "PREMIUM" ? [{ href: "/predictions/premium", label: "Premium" }] : []),
+    { href: "/predictions/vip", label: "VIP" },
+    { href: "/predictions/banker", label: "Banker" },
+    { href: "/predictions/weekend", label: "Weekend" },
+    { href: "/predictions/bet-of-the-day", label: "Bet of the Day" },
+    { href: "/track-record", label: "Results & track record" },
+  ];
+  const expiry = currentPeriodEnd
+    ? `Access until ${currentPeriodEnd.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: timezone })}`
+    : "Access active";
+  const timeFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone });
+  return (
+    <section className="space-y-4" aria-label="Your paid picks">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-black tracking-tight">
+          Your {paidTier === "PREMIUM" ? "Premium" : "VIP"} picks
+          <span className="ml-2 text-sm font-semibold text-brand">{paidTier === "PREMIUM" ? "Premium member" : "VIP member"}</span>
+        </h2>
+        <span className="text-sm text-gray-400">{expiry}</span>
+      </div>
+      <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Paid shortcuts">
+        {nav.map((n) => (
+          <Link key={n.href} href={n.href} className="group flex items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-card p-3 text-sm font-semibold transition hover:bg-brand-bg/60">
+            {n.label}
+            <ArrowRight size={14} className="shrink-0 text-gray-500 transition group-hover:translate-x-0.5 group-hover:text-brand" />
+          </Link>
+        ))}
+      </nav>
+      {sections.map((section) => (
+        <div key={section.label} className="space-y-3">
+          <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />
+          {section.rows.length ? (
+            <div className="divide-y divide-brand-border overflow-hidden rounded-xl border border-brand-border bg-brand-card">
+              {section.rows.map((r) => {
+                const home = r.homeTeam ?? r.fixture?.homeTeam?.name ?? "";
+                const away = r.awayTeam ?? r.fixture?.awayTeam?.name ?? "";
+                const slug = r.kickoff ? matchSlug({ homeTeam: home, awayTeam: away, kickoff: r.kickoff }) : null;
+                const inner = (
+                  <>
+                    <div className="text-xs text-gray-500">{r.kickoff ? timeFmt.format(r.kickoff) : ""}{r.leagueName ? ` · ${r.leagueName}` : ""}</div>
+                    <div className="mt-0.5 font-semibold">{home} vs {away}</div>
+                    <div className="mt-0.5 text-sm text-gray-300">{r.market}: <span className="font-semibold text-brand">{r.pick}</span>{r.odds != null ? ` @ ${r.odds.toFixed(2)}` : ""}</div>
+                  </>
+                );
+                return slug ? (
+                  <Link key={r.id} href={`/predictions/match/${slug}`} className="block px-4 py-3 transition hover:bg-brand-bg/60">{inner}</Link>
+                ) : (
+                  <div key={r.id} className="px-4 py-3">{inner}</div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState title={`No ${section.label.toLowerCase()} in the next 72 hours yet`} body="New picks are published through the day as analysis completes. Check back later — this page always has the latest." action={{ href: section.href, label: "Open feed" }} />
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // The personalised overview. Every section reads real published data and
 // says plainly when there is nothing to show; nothing is invented to fill it.
 // Below it, the existing subscription banner and category tiles carry on.
@@ -168,6 +249,7 @@ async function OverviewSection({
   currentPeriodEnd,
   unlockedCategories,
   paymentNotice,
+  paidTier,
 }: {
   userId: string;
   name: string | null;
@@ -178,6 +260,7 @@ async function OverviewSection({
   currentPeriodEnd: Date | null;
   unlockedCategories: PredictionCategory[];
   paymentNotice?: ReactNode;
+  paidTier: PaidTier | null;
 }) {
   const now = new Date();
   const tz = personal.timezone;
@@ -227,6 +310,18 @@ async function OverviewSection({
       </header>
 
       <JumpRow links={jumpLinks({ savedTotal: saved.total, upcomingCount: fixturesToShow.length, favouriteCount })} />
+
+      {paidTier ? (
+        <PaidPicksFirst paidTier={paidTier} currentPeriodEnd={currentPeriodEnd} timezone={tz} />
+      ) : (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-4" aria-label="Upgrade">
+          <div>
+            <p className="font-semibold">VIP and Premium picks are locked</p>
+            <p className="text-sm text-gray-400">Members see their paid picks first here, every day. No auto-renewal.</p>
+          </div>
+          <Link href="/pricing" className="btn btn-primary">See plans</Link>
+        </section>
+      )}
 
       {invite && <PersonalizeInvite />}
 
@@ -412,6 +507,7 @@ export default async function AccountDashboard({
         status={viewer.status ?? "PENDING"}
         currentPeriodEnd={sub?.currentPeriodEnd ?? null}
         unlockedCategories={unlockedCategories}
+        paidTier={hasActivePaidAccess(sub) && (sub?.tier === "VIP" || sub?.tier === "PREMIUM") ? (sub.tier as PaidTier) : null}
         paymentNotice={
           // `paid=1` only decides whether to SHOW this; whether the payment
           // landed is `activated`, computed from the database row above. The

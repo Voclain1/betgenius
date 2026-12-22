@@ -47,6 +47,19 @@ async function main() {
   assert.match(picks.text, /15:00/, "kickoff shown in Lagos time (UTC+1)");
   assert.match(picks.text, /@ 1\.85/);
   assert.match(picks.html, /Unsubscribe/);
+
+  // --- Premium daily email carries VIP section too; VIP email does not.
+  const line = (tier: "VIP" | "PREMIUM", home: string) => ({ tier, fixtureKey: home, home, away: "Away FC", league: "League", kickoff: new Date("2026-10-10T14:00:00Z"), market: "Match winner", pick: home, odds: null, href: "https://x/m" });
+  const premiumMail = t.dailyPicksEmail({
+    tier: "PREMIUM", dateLabel: "Sat 10 Oct", feedHref: "https://x/predictions/premium", unsubscribeUrl: "https://x/u",
+    picks: [line("PREMIUM", "Premium FC"), line("VIP", "Vip FC"), line("VIP", "Second Vip FC")],
+  });
+  assert.match(premiumMail.subject, /Premium \+ VIP picks — 3 matches \(1 Premium, 2 VIP\)/);
+  assert.match(premiumMail.html, /Premium picks \(1\)/);
+  assert.match(premiumMail.html, /VIP picks \(2\)/);
+  assert.ok(premiumMail.text.indexOf("Premium picks (1)") < premiumMail.text.indexOf("VIP picks (2)"), "Premium section first");
+  assert.doesNotMatch(picks.html, /Premium picks/, "VIP email has no Premium section");
+
   for (const problem of ["ABANDONED", "ISSUER_DECLINE", "INSUFFICIENT_FUNDS", "FRAUD_BLOCK", "GATEWAY_FAILURE", "TIMED_OUT", "UNKNOWN_FAILURE"] as const) {
     const e = t.paymentProblemEmail({ tier: "VIP", problem, reference: "bg_VIP_ref" });
     assert.match(e.text, /bg_VIP_ref/);

@@ -225,6 +225,10 @@ export function accessEndedEmail(input: { tier: PaidTier }): RenderedEmail {
 }
 
 export type PickLine = {
+  /** Tier section this pick belongs to in a combined Premium+VIP email. */
+  tier?: PaidTier;
+  /** Fixture identity for cross-tier dedupe (same match in both tiers). */
+  fixtureKey?: string;
   home: string;
   away: string;
   league: string | null;
@@ -238,33 +242,52 @@ export type PickLine = {
 export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; picks: PickLine[]; unsubscribeUrl: string | null; feedHref: string }): RenderedEmail {
   const name = TIER_NAME[input.tier];
   const count = input.picks.length;
-  const rows = input.picks
-    .map((p) => {
-      const meta = [lagosTime.format(p.kickoff), p.league].filter(Boolean).join(" · ");
-      const odds = p.odds != null ? ` @ ${p.odds.toFixed(2)}` : "";
-      return `<tr><td style="padding:14px 0;border-bottom:1px solid ${RULE}">
+  // Premium includes VIP access, so its email carries both tiers in labelled
+  // sections (Premium first). VIP email is VIP only. Picks arrive deduped by
+  // fixture from the producer; sectioning here is presentation only.
+  const sections: Array<{ tier: PaidTier; picks: PickLine[] }> =
+    input.tier === "PREMIUM"
+      ? [
+          { tier: "PREMIUM", picks: input.picks.filter((p) => p.tier !== "VIP") },
+          { tier: "VIP", picks: input.picks.filter((p) => p.tier === "VIP") },
+         ].filter((s): s is { tier: PaidTier; picks: PickLine[] } => s.picks.length > 0)
+      : [{ tier: input.tier, picks: input.picks }];
+  const rowHtml = (p: PickLine) => {
+    const meta = [lagosTime.format(p.kickoff), p.league].filter(Boolean).join(" · ");
+    const odds = p.odds != null ? ` @ ${p.odds.toFixed(2)}` : "";
+    return `<tr><td style="padding:14px 0;border-bottom:1px solid ${RULE}">
 <div style="font-size:12px;color:${MUTED};margin-bottom:4px">${escapeHtml(meta)}</div>
 <a href="${escapeHtml(p.href)}" style="font-size:16px;font-weight:600;color:${INK};text-decoration:none">${escapeHtml(p.home)} vs ${escapeHtml(p.away)}</a>
 <div style="font-size:15px;color:${INK};margin-top:4px">${escapeHtml(p.market)}: <strong style="color:${BRAND}">${escapeHtml(p.pick)}</strong>${escapeHtml(odds)}</div>
 </td></tr>`;
+  };
+  const sectionHtml = sections
+    .map((s) => {
+      const label = sections.length > 1 ? `<h2 style="font-size:17px;margin:20px 0 4px;color:${INK}">${TIER_NAME[s.tier]} picks (${s.picks.length})</h2>` : "";
+      return label + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${s.picks.map(rowHtml).join("")}</table>`;
     })
     .join("");
   const footer = unsubscribeFooter(input.unsubscribeUrl, "daily picks emails");
-  const textRows = input.picks
-    .map((p) => `${lagosTime.format(p.kickoff)}  ${p.home} vs ${p.away}${p.league ? ` (${p.league})` : ""}\n  ${p.market}: ${p.pick}${p.odds != null ? ` @ ${p.odds.toFixed(2)}` : ""}\n  ${p.href}`)
+  const textRows = sections
+    .map((s) => {
+      const label = sections.length > 1 ? `${TIER_NAME[s.tier]} picks (${s.picks.length})\n\n` : "";
+      return label + s.picks.map((p) => `${lagosTime.format(p.kickoff)}  ${p.home} vs ${p.away}${p.league ? ` (${p.league})` : ""}\n  ${p.market}: ${p.pick}${p.odds != null ? ` @ ${p.odds.toFixed(2)}` : ""}\n  ${p.href}`).join("\n\n");
+    })
     .join("\n\n");
+  const breakdown = sections.length > 1 ? ` (${sections.map((s) => `${s.picks.length} ${TIER_NAME[s.tier]}`).join(", ")})` : "";
+  const subjectName = sections.length > 1 ? "Premium + VIP" : name;
   return {
-    subject: `Today's ${name} picks — ${count} ${count === 1 ? "match" : "matches"}`,
+    subject: `Today's ${subjectName} picks — ${count} ${count === 1 ? "match" : "matches"}${breakdown}`,
     html: layout({
-      preheader: `${count} ${name} ${count === 1 ? "pick" : "picks"} for ${input.dateLabel}.`,
-      heading: `${name} picks for ${input.dateLabel}`,
+      preheader: `${count} ${subjectName} ${count === 1 ? "pick" : "picks"} for ${input.dateLabel}.`,
+      heading: `${subjectName} picks for ${input.dateLabel}`,
       bodyHtml:
         paragraphsHtml("Kickoff times are Lagos time. Picks can be updated or added during the day — the site always has the latest.") +
-        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${rows}</table>` +
+        sectionHtml +
         button(`See all ${name} picks`, input.feedHref),
       footerHtml: footer.html,
     }),
-    text: `${name} picks for ${input.dateLabel}\n\nKickoff times are Lagos time. The site always has the latest.\n\n${textRows}\n\nAll picks: ${input.feedHref}${TEXT_FOOTER}${footer.text}`,
+    text: `${subjectName} picks for ${input.dateLabel}\n\nKickoff times are Lagos time. The site always has the latest.\n\n${textRows}\n\nAll picks: ${input.feedHref}${TEXT_FOOTER}${footer.text}`,
   };
 }
 
