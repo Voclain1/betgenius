@@ -113,9 +113,102 @@ export function settlementVerified(r: PerformanceRow, now = new Date()) {
       r.selection as Selection,
       r.finalHomeScore!,
       r.finalAwayScore!,
-    ) === r.outcome && historyPrice(r) !== null
+    ) === r.outcome
   );
 }
+/**
+ * Result verification and odds verification are separate checks.
+ * `settlementVerified` proves the published choice, its pre-kickoff
+ * publication and the final score agree; it does not require a historical
+ * price, because most older picks predate the publication quote snapshot
+ * mechanism and structurally cannot have one. Coupling the two excluded
+ * effectively the whole record from the win rate. Confirmed odds are
+ * additionally required only where a price is actually used: estimated
+ * returns (`oddsVerified`).
+ */
+export function oddsVerified(r: PerformanceRow, now = new Date()) {
+  return settlementVerified(r, now) && historyPrice(r) !== null;
+}
+export type ExclusionReason =
+  | "MISSING_FIXTURE"
+  | "MISSING_TIMESTAMPS"
+  | "PUBLISHED_AFTER_KICKOFF"
+  | "SETTLED_OUT_OF_RANGE"
+  | "OUTCOME_NOT_SETTLED"
+  | "MISSING_FINAL_SCORE"
+  | "INVALID_SELECTION"
+  | "QUARTER_LINE"
+  | "SCORE_DISAGREEMENT"
+  | "DUPLICATE"
+  | "MISSING_ODDS_SNAPSHOT"
+  | "REWRITTEN";
+/**
+ * Why a settled record is left out of checked figures (result reasons) or
+ * out of estimated returns (odds reasons). Pure and deterministic so the
+ * distribution can be pinned in checks and shown to readers; a silent
+ * zero checked count is impossible to miss when reasons are surfaced.
+ */
+export function exclusionReasons(
+  r: PerformanceRow,
+  opts: { duplicate?: boolean; now?: Date } = {},
+): ExclusionReason[] {
+  const now = opts.now ?? new Date();
+  const reasons: ExclusionReason[] = [];
+  if (!r.fixtureId && !(Number.isInteger(r.fixtureApiId) && r.fixtureApiId! > 0))
+    reasons.push("MISSING_FIXTURE");
+  if (!valid(r.kickoff) || !valid(r.publishedAt) || !valid(r.settledAt))
+    reasons.push("MISSING_TIMESTAMPS");
+  else {
+    if (+r.publishedAt >= +r.kickoff) reasons.push("PUBLISHED_AFTER_KICKOFF");
+    if (+r.settledAt < +r.kickoff || +r.settledAt > +now)
+      reasons.push("SETTLED_OUT_OF_RANGE");
+  }
+  if (!["WON", "LOST", "VOID"].includes(r.outcome))
+    reasons.push("OUTCOME_NOT_SETTLED");
+  const scoreKnown =
+    Number.isInteger(r.finalHomeScore) &&
+    Number.isInteger(r.finalAwayScore) &&
+    r.finalHomeScore! >= 0 &&
+    r.finalAwayScore! >= 0;
+  if (!scoreKnown) reasons.push("MISSING_FINAL_SCORE");
+  const selectionKnown = isValidSelection(
+    r.marketType as MarketType,
+    r.selection,
+  );
+  if (!selectionKnown) reasons.push("INVALID_SELECTION");
+  else if (
+    r.marketType === "OVER_UNDER" &&
+    !Number.isInteger((r.selection as { line: number }).line * 2)
+  )
+    reasons.push("QUARTER_LINE");
+  else if (
+    scoreKnown &&
+    ["WON", "LOST", "VOID"].includes(r.outcome) &&
+    resolveMarket(
+      r.marketType as MarketType,
+      r.selection as Selection,
+      r.finalHomeScore!,
+      r.finalAwayScore!,
+    ) !== r.outcome
+  )
+    reasons.push("SCORE_DISAGREEMENT");
+  if (opts.duplicate) reasons.push("DUPLICATE");
+  if (r.rewriteCount !== 0) reasons.push("REWRITTEN");
+  else if (historyPrice(r) === null) reasons.push("MISSING_ODDS_SNAPSHOT");
+  return reasons;
+}
+export const RESULT_EXCLUSION_REASONS: readonly ExclusionReason[] = [
+  "MISSING_FIXTURE",
+  "MISSING_TIMESTAMPS",
+  "PUBLISHED_AFTER_KICKOFF",
+  "SETTLED_OUT_OF_RANGE",
+  "OUTCOME_NOT_SETTLED",
+  "MISSING_FINAL_SCORE",
+  "INVALID_SELECTION",
+  "QUARTER_LINE",
+  "SCORE_DISAGREEMENT",
+  "DUPLICATE",
+];
 export function indicativeReturn(
   outcome: string,
   decimal: number,
@@ -173,11 +266,26 @@ export function duplicateIds(rows: readonly PerformanceRow[]) {
     for (const node of path) parent.set(node, current);
     return current;
   };
+  // A repeat is the same match, market AND selection. Distinct selections
+  // in one market family (Over 1.5 alongside Over 2.5) are separate picks
+  // and stay checkable; grouping by market alone excluded both.
+  const selectionKey = (r: PerformanceRow) => {
+    const stable = (v: unknown): string =>
+      Array.isArray(v)
+        ? `[${v.map(stable).join(",")}]`
+        : v && typeof v === "object"
+          ? `{${Object.entries(v as Record<string, unknown>)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([k, x]) => `${JSON.stringify(k)}:${stable(x)}`)
+              .join(",")}}`
+          : (JSON.stringify(v) ?? "null");
+    return `${r.marketType}:${stable(r.selection)}`;
+  };
   const tokens = (r: PerformanceRow) => [
     ...(Number.isInteger(r.fixtureApiId) && r.fixtureApiId! > 0
-      ? [`api:${r.fixtureApiId}:${r.marketType}`]
+      ? [`api:${r.fixtureApiId}:${selectionKey(r)}`]
       : []),
-    ...(r.fixtureId ? [`native:${r.fixtureId}:${r.marketType}`] : []),
+    ...(r.fixtureId ? [`native:${r.fixtureId}:${selectionKey(r)}`] : []),
   ];
   for (const r of unique) {
     const keys = tokens(r);
@@ -195,16 +303,24 @@ export function duplicateIds(rows: readonly PerformanceRow[]) {
 export function performanceSummary(
   input: readonly PerformanceRow[],
   now = new Date(),
+  opts: { duplicates?: ReadonlySet<string> } = {},
 ) {
   const rows = [...new Map(input.map((r) => [r.id, r])).values()],
-    duplicates = duplicateIds(rows);
-  const verified = rows.filter(
-    (r) => !duplicates.has(r.id) && settlementVerified(r, now),
+    duplicates = opts.duplicates ?? duplicateIds(rows);
+  // Verify each record once; summary, streaks and breakdowns share this.
+  const assessed = new Map(
+    rows.map((r) => {
+      const duplicate = duplicates.has(r.id);
+      const result = !duplicate && settlementVerified(r, now);
+      const price = result ? historyPrice(r) : null;
+      return [r.id, { duplicate, result, price }] as const;
+    }),
   );
+  const verified = rows.filter((r) => assessed.get(r.id)!.result);
   const won = verified.filter((r) => r.outcome === "WON").length,
     lost = verified.filter((r) => r.outcome === "LOST").length;
   const eligible = verified.flatMap((r) => {
-    const q = historyPrice(r);
+    const q = assessed.get(r.id)!.price;
     const net = q ? indicativeReturn(r.outcome, q.median) : null;
     return net == null ? [] : [{ id: r.id, net }];
   });
@@ -223,11 +339,7 @@ export function performanceSummary(
   for (const r of [...rows].sort(
     (a, b) => +(a.kickoff ?? 0) - +(b.kickoff ?? 0) || a.id.localeCompare(b.id),
   )) {
-    if (
-      duplicates.has(r.id) ||
-      !settlementVerified(r, now) ||
-      r.outcome === "VOID"
-    ) {
+    if (!assessed.get(r.id)!.result || r.outcome === "VOID") {
       w = 0;
       l = 0;
       continue;
@@ -236,6 +348,24 @@ export function performanceSummary(
     l = r.outcome === "LOST" ? l + 1 : 0;
     winStreak = Math.max(winStreak, w);
     lossStreak = Math.max(lossStreak, l);
+  }
+  // Why settled records were left out, counted per reason. A record can
+  // carry more than one reason; odds reasons are counted only for records
+  // whose result is checked, because that is where odds gate anything.
+  const exclusionReasonCounts: Partial<Record<ExclusionReason, number>> = {};
+  for (const r of rows) {
+    if (!["WON", "LOST", "VOID"].includes(r.outcome)) continue;
+    const a = assessed.get(r.id)!;
+    for (const reason of exclusionReasons(r, {
+      duplicate: a.duplicate,
+      now,
+    })) {
+      const oddsReason =
+        reason === "MISSING_ODDS_SNAPSHOT" || reason === "REWRITTEN";
+      if (oddsReason ? !a.result || a.price : a.result) continue;
+      exclusionReasonCounts[reason] =
+        (exclusionReasonCounts[reason] ?? 0) + 1;
+    }
   }
   return {
     published: rows.length,
@@ -249,11 +379,11 @@ export function performanceSummary(
     won,
     lost,
     rate: won + lost >= 20 ? won / (won + lost) : null,
-    duplicates: duplicates.size,
+    duplicates: rows.filter((r) => duplicates.has(r.id)).length,
     unverified: rows.filter(
       (r) =>
         ["WON", "LOST", "VOID"].includes(r.outcome) &&
-        (!settlementVerified(r, now) || duplicates.has(r.id)),
+        !assessed.get(r.id)!.result,
     ).length,
     eligible: eligible.length,
     excluded: rows.length - eligible.length,
@@ -261,12 +391,14 @@ export function performanceSummary(
     roi: eligible.length >= 20 ? net / eligible.length : null,
     winStreak,
     lossStreak,
+    exclusionReasonCounts,
   };
 }
 export function performanceBreakdown(
   rows: readonly PerformanceRow[],
   dimension: "category" | "marketType" | "leagueName" | "month",
   now = new Date(),
+  opts: { duplicates?: ReadonlySet<string> } = {},
 ) {
   const groups = new Map<string, PerformanceRow[]>();
   for (const r of rows) {
@@ -281,17 +413,13 @@ export function performanceBreakdown(
     const key = k ?? "Unavailable";
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
-  // Duplicate exclusion must be global, even when the conflicting records occupy different categories/months.
-  const duplicates = duplicateIds(rows);
+  // Duplicate exclusion must be global, even when the conflicting records
+  // occupy different categories/months; pass the set through explicitly.
+  const duplicates = opts.duplicates ?? duplicateIds(rows);
   return [...groups]
     .map(([label, items]) => ({
       label,
-      ...performanceSummary(
-        items.map((r) =>
-          duplicates.has(r.id) ? { ...r, settledAt: null } : r,
-        ),
-        now,
-      ),
+      ...performanceSummary(items, now, { duplicates }),
     }))
     .sort(
       (a, b) => b.published - a.published || a.label.localeCompare(b.label),

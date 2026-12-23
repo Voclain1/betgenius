@@ -55,6 +55,7 @@ export const PURE_STEPS = [
   "tsx scripts/check-league-coverage-quality.ts",
   "tsx scripts/check-european-clubs.ts",
   "tsx scripts/check-track-record.ts",
+  "tsx scripts/check-performance-transparency.ts",
   "tsx scripts/check-engagement.ts",
   "tsx scripts/check-perf-budget-logic.ts",
   "tsx scripts/check-senior-womens.ts",

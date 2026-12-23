@@ -20,6 +20,19 @@ const date = (d: Date | null) =>
         timeStyle: "short",
       }) + " WAT"
     : "Unavailable";
+const EXCLUSION_LABELS: Record<string, string> = {
+  MISSING_FIXTURE: "no matching fixture on file",
+  MISSING_TIMESTAMPS: "missing publication or result time",
+  PUBLISHED_AFTER_KICKOFF: "published after kickoff",
+  SETTLED_OUT_OF_RANGE: "result time out of range",
+  MISSING_FINAL_SCORE: "no final score on file",
+  INVALID_SELECTION: "choice could not be read",
+  QUARTER_LINE: "quarter-goal line",
+  SCORE_DISAGREEMENT: "final score disagrees with the recorded result",
+  DUPLICATE: "repeated match, market and selection",
+  MISSING_ODDS_SNAPSHOT: "checked result without confirmed odds (left out of Estimated Returns only)",
+  REWRITTEN: "checked result changed during preparation, so its odds are not used in Estimated Returns",
+};
 const field =
   "min-h-11 min-w-0 w-full rounded-xl border border-brand-border bg-brand-card px-3 text-sm";
 export function PerformanceDashboard({
@@ -52,14 +65,16 @@ export function PerformanceDashboard({
           : r.outcome === f.outcome)),
   );
   const allDuplicates = duplicateIds(rows);
-  const verifiedCohort = filtered.map((r) =>
-    allDuplicates.has(r.id) ? { ...r, settledAt: null } : r,
-  );
-  const summary = performanceSummary(verifiedCohort, end),
+  const summary = performanceSummary(filtered, end, {
+      duplicates: allDuplicates,
+    }),
     pages = Math.max(1, Math.ceil(filtered.length / 20)),
     page = Math.min(f.page, pages);
-  const history = [...filtered].reverse().slice((page - 1) * 20, page * 20);
-  const months = performanceBreakdown(verifiedCohort, "month", end).sort(
+  // Rows arrive latest first (see loadPerformance); keep that order.
+  const history = filtered.slice((page - 1) * 20, page * 20);
+  const months = performanceBreakdown(filtered, "month", end, {
+    duplicates: allDuplicates,
+  }).sort(
     (a, b) => a.label.localeCompare(b.label),
   );
   const href = (p: number) => {
@@ -76,7 +91,9 @@ export function PerformanceDashboard({
     <section aria-label={title}>
       <h2 className="mb-3 text-base font-bold">{title}</h2>
       <div className="divide-y divide-brand-border">
-        {performanceBreakdown(verifiedCohort, dimension, end)
+        {performanceBreakdown(filtered, dimension, end, {
+            duplicates: allDuplicates,
+          })
           .slice(0, 20)
           .map((s) => (
             <div
@@ -122,7 +139,7 @@ export function PerformanceDashboard({
         Africa Time ·{" "}
         {signedIn ? "Predictions included in your plan" : "Public predictions"}.{" "}
         {truncated &&
-          "Showing the first 5,000 predictions in this period. Choose a shorter period to see more recent results."}
+          "Showing the most recent 5,000 predictions in this period. Choose a shorter period to see earlier results."}
       </p>
       <dl className="grid grid-cols-2 gap-x-5 gap-y-5 border-b border-brand-border pb-5 sm:grid-cols-4">
         {[
@@ -147,6 +164,19 @@ export function PerformanceDashboard({
         finished results are left out because checks are incomplete or entries
         overlap. A high win rate does not guarantee a profit.
       </p>
+      {Object.entries(summary.exclusionReasonCounts).length > 0 && (
+        <p className="text-xs leading-relaxed text-gray-400">
+          Why finished results are left out:{" "}
+          {Object.entries(summary.exclusionReasonCounts)
+            .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+            .map(
+              ([reason, count]) =>
+                `${count} ${EXCLUSION_LABELS[reason] ?? reason.toLowerCase()}`,
+            )
+            .join("; ")}
+          . One result can have more than one reason.
+        </p>
+      )}
       <form
         method="get"
         action="/track-record"
@@ -331,11 +361,15 @@ export function PerformanceDashboard({
             or losses.
           </p>
           <p>
-            To include a result, we need a matching choice and odds recorded
-            around publication, a publication time before kickoff, and a final
-            score that agrees with the result. Without these checks, it stays in
-            All results but is left out of Win Rate and Estimated Returns. This
-            checked group may not represent every prediction we publish.
+            To include a result in the Win Rate, we need the published choice,
+            a publication time before kickoff, and a final score that agrees
+            with the result. Confirmed odds recorded around publication are
+            additionally required for Estimated Returns only, because that
+            figure uses a price; a checked result without confirmed odds
+            still counts towards the Win Rate. Without the result checks, a
+            prediction stays in All results but is left out of checked
+            figures. This checked group may not represent every prediction we
+            publish.
           </p>
           <p>
             The dates cover predictions published and played during your chosen
@@ -344,9 +378,10 @@ export function PerformanceDashboard({
             published. Monthly figures use the match date.
           </p>
           <p>
-            If the same match and market appear more than once, we leave those
-            entries out of checked figures rather than choose between them.
-            Different markets from one match can still appear separately. We
+            If the same match, market and selection appear more than once, we
+            leave those entries out of checked figures rather than choose
+            between them. Different selections or markets from one match can
+            still appear separately. We
             also leave out results we cannot confirm, including bets with
             part-wins or part-losses and quarter-goal lines.
           </p>
@@ -359,8 +394,9 @@ export function PerformanceDashboard({
             included predictions are needed to show a percentage.
           </p>
           <p>
-            We never fill gaps with today’s odds. Missing or conflicting odds,
-            changed predictions and incomplete results are left out. Recorded
+            We never fill gaps with today’s odds. Missing or conflicting odds
+            are left out of Estimated Returns, and incomplete results are left
+            out of checked figures. Recorded
             odds do not prove that a bookmaker would have accepted your bet at
             that price.
           </p>
