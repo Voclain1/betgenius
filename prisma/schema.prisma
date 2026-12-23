@@ -1541,3 +1541,20 @@ model TelegramCommand {
   @@index([status, createdAt])
   @@index([telegramMessageId])
 }
+
+// Append-only odds evidence for CLV/ROI measurement (shadow, ODDS_CAPTURE).
+// ENTRY at publish, CLOSING last pre-kickoff snapshot. Never updated,
+// never backfilled with later odds; preserves prediction immutability.
+model PredictionOddsCapture {
+  id             String   @id @default(cuid())
+  predictionId   String
+  kind           String // ENTRY | CLOSING
+  odds           Float
+  deviggedProb   Float?
+  bookmakerCount Int
+  source         String   @default("fixture-odds-cache")
+  capturedAt     DateTime @default(now())
+  kickoff        DateTime
+  @@unique([predictionId, kind])
+  @@index([kind, capturedAt])
+}
