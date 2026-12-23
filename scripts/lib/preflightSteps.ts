@@ -17,6 +17,9 @@ export const PURE_STEPS = [
   "tsx scripts/check-onetime-fallback.ts",
   "tsx scripts/check-payment-observability.ts",
   "tsx scripts/check-payment-reliability.ts",
+  "tsx scripts/check-bachs-signature.ts",
+  "tsx scripts/check-bachs.ts",
+  "tsx scripts/check-payments.ts",
   "tsx scripts/check-combo-bet-copy.ts",
   "tsx scripts/check-homepage-featured.ts",
   "tsx scripts/check-adaptive-combo.ts",
@@ -140,5 +143,6 @@ export const INTEGRATION_STEPS = [
   "tsx scripts/check-match-centre-db.ts",
   "tsx scripts/check-prediction-experience-db.ts",
   "tsx scripts/check-discovery-search-db.ts",
+  "tsx scripts/check-bachs-db.ts",
 ];
 

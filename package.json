@@ -23,6 +23,7 @@
     "reconcile:payments": "tsx --env-file=.env scripts/reconcile-payments.ts",
     "check:market-price-policy": "tsx scripts/check-market-price-policy.ts",
     "check:combo-bet": "tsx scripts/check-combo-bet-copy.ts",
+    "check:category-dedupe": "tsx scripts/check-category-dedupe.ts",
     "check:homepage-featured": "tsx scripts/check-homepage-featured.ts",
     "check:top-matches": "tsx scripts/check-top-matches.ts",
     "check:day-competitions": "tsx scripts/check-day-competitions.ts",
@@ -193,7 +194,14 @@
     "check:vip-quota-postgres": "tsx scripts/check-vip-quota-postgres.ts",
     "simulate:vip-quota": "python3 scripts/simulate-vip-quota.py",
     "report:vip-quota": "tsx scripts/report-vip-quota-experiment.ts",
-    "check:vip-premium-readiness": "tsx scripts/check-vip-premium-readiness.ts"
+    "check:vip-premium-readiness": "tsx scripts/check-vip-premium-readiness.ts",
+    "check:bachs": "tsx scripts/check-bachs.ts",
+    "check:bachs-signature": "tsx scripts/check-bachs-signature.ts",
+    "reconcile:bachs": "tsx scripts/reconcile-bachs.ts",
+    "check:telegram-control": "tsx scripts/check-telegram-control.ts",
+    "check:paid-dry-day": "tsx scripts/check-paid-dry-day.ts",
+    "check:paid-near-miss": "tsx scripts/check-paid-near-miss.ts",
+    "check:paid-dashboard": "tsx scripts/check-paid-dashboard.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
