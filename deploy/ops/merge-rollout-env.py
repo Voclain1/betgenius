@@ -41,6 +41,8 @@ MODES = {
     # to sandbox (or promote sandbox to live via the incoming secret).
     "BACHS_ENVIRONMENT": {"sandbox", "live"},
     "PAYSTACK_NEW_CHECKOUT_DISABLED": {"off", "on"},
+    # Shadow odds capture/CLV measurement: preserved on VPS, default off.
+    "ODDS_CAPTURE": {"off", "shadow"},
 }
 
 

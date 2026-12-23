@@ -3,6 +3,7 @@ import { JOB_EMAIL_DISPATCH, JOB_NOTIFICATIONS_DISPATCH, JOB_RESULTS_PASS, recor
 import { runResultsPass, type ResultsPassOutcome } from "@/lib/resultsPass";
 import { runNotificationDispatch } from "@/lib/notificationDispatch";
 import { runEmailDispatch, summariseEmailDispatch } from "@/lib/mail/dispatch";
+import { runOddsCaptureSweep } from "@/lib/oddsCaptureSweep";
 
 export const dynamic = "force-dynamic";
 // 120, not 60: the results pass (at most every 10 minutes) now runs first.
@@ -49,6 +50,9 @@ export async function GET(req: NextRequest) {
   const email = await withJobRun(JOB_EMAIL_DISPATCH, () => runEmailDispatch({ budgetMs: 20_000 }), summariseEmailDispatch).catch(
     (error: unknown) => ({ ran: false as const, reason: error instanceof Error ? error.message : String(error) }),
   );
+  // Shadow odds capture rides this schedule; flag off is a no-op and any
+  // failure is isolated — it must never block dispatch or publishing.
+  const oddsCapture = await runOddsCaptureSweep().catch((error: unknown) => ({ ran: false as const, error: error instanceof Error ? error.message : String(error) }));
   if (pushError) throw pushError;
-  return NextResponse.json({ ...result, email, results });
+  return NextResponse.json({ ...result, email, results, oddsCapture });
 }
