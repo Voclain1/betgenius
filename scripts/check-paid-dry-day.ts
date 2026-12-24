@@ -4,7 +4,7 @@
  * env-configurable quota. Pins the new defaults and the unchanged gates.
  */
 import { calibratedPaidConfidence, paidConfidenceOffset, paidProviderOf } from "../src/lib/paidConfidenceCalibration";
-import { paidScopeFor, paidCurationWidened, paidWidenedScopeAlways, paidLookaheadHours, inVipPremiumWindow, spareQuotaWideningMode, paidTierFor, PAID_ANY_LEAGUE_IDS, PAID_CORE_LEAGUE_IDS } from "../src/lib/vipPremiumOverlay";
+import { paidScopeFor, paidCurationWidened, paidWidenedScopeAlways, paidLookaheadHours, inVipPremiumWindow, spareQuotaWideningMode, paidTierFor, PAID_ANY_LEAGUE_IDS, PAID_CORE_LEAGUE_IDS, PAID_WIDEST_LEAGUE_IDS } from "../src/lib/vipPremiumOverlay";
 import { paidDailyAttempts, paidDailySpendCap } from "../src/lib/vipQuotaExperiment";
 import { evaluateMarketConfirmed } from "../src/lib/marketConfirmed";
 
@@ -55,7 +55,8 @@ eq("gate without provider unchanged", [vRaw.confirmed, vRaw.reason], [false, "MO
 eq("widened always default", paidWidenedScopeAlways({}), true);
 eq("widened off switch", paidWidenedScopeAlways({ PAID_WIDENED_SCOPE: "off" }), false);
 const healthyCore = [1, 2, 3, 4].map((i) => ({ leagueApiId: PAID_CORE_LEAGUE_IDS[0], kickoff: new Date(now.getTime() + 20 * 3_600_000), status: "SUCCEEDED", fixtureApiId: i }));
-eq("healthy core still widened by default", paidScopeFor(healthyCore, now, {}).leagueIds.size, PAID_ANY_LEAGUE_IDS.length);
+eq("4 covered fixtures is thin: widest scope", paidScopeFor(healthyCore, now, {}).leagueIds.size, PAID_WIDEST_LEAGUE_IDS.length);
+eq("healthy slate no thin extension", paidScopeFor(Array.from({length:20},(_,i)=>({leagueApiId:PAID_CORE_LEAGUE_IDS[0],kickoff:new Date(now.getTime()+20*3_600_000),status:"SUCCEEDED",fixtureApiId:i})), now, {}).leagueIds.size, PAID_ANY_LEAGUE_IDS.length);
 eq("healthy core not widened when off", paidScopeFor(healthyCore, now, { PAID_WIDENED_SCOPE: "off" }).widened, false);
 eq("curation widened default", paidCurationWidened([], {}), true);
 eq("curation widened off + healthy core", paidCurationWidened(healthyCore.map((r, i) => ({ id: String(i), leagueApiId: r.leagueApiId, fixtureApiId: i })), { PAID_WIDENED_SCOPE: "off" }), false);

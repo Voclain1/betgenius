@@ -210,7 +210,7 @@ async function main() {
     const thin = plan([fixture(3, { league: 88 })]);
     eq("overlay: ...a thin core day takes it, and says it widened", [thin.candidates.length, thin.widened, thin.coreFixtures], [1, true, 0]);
     eq("overlay: a thin day takes the Nations League", plan([fixture(34, { league: 5 })]).candidates.length, 1);
-    eq("overlay: a thin day still refuses a lower division (2. Bundesliga)", plan([fixture(35, { league: 79 })]).skipped, { OUT_OF_SCOPE: 1 });
+    eq("overlay: a thin day now takes a lower division behind same gate (2. Bundesliga)", plan([fixture(35, { league: 79 })]).candidates.length, 1);
     eq("overlay: ...and a senior women's league (WSL)", plan([fixture(36, { league: 44 })]).skipped, { OUT_OF_SCOPE: 1 });
     eq("overlay: ...and friendlies", plan([fixture(37, { league: 10 })]).skipped, { OUT_OF_SCOPE: 1 });
     eq("overlay: ...unless the verification-only anyLeague flag is set", plan([fixture(35, { league: 79 })], { anyLeague: true }).candidates.length, 1);
@@ -683,7 +683,8 @@ async function main() {
     eq("verdict: never a rewritten row", blocks({ rewriteCount: 1 }), ["REWRITTEN"]);
     eq("verdict: never a double", blocks({ marketType: "SAME_GAME_DOUBLE" }), ["COMBO"]);
     eq("verdict: never a hidden leg", blocks({ categories: ["VIP", "PREMIUM", "SAME_GAME_DOUBLE"] }), ["HIDDEN_LEG"]);
-    eq("verdict: only in the paid competitions", blocks({ leagueApiId: 79 }), ["OUT_OF_SCOPE"]);
+    eq("verdict: thin-day fallback competition publishes behind same gate", blocks({ leagueApiId: 79 }), []);
+    eq("verdict: only in the widest paid competitions", blocks({ leagueApiId: 999999 }), ["OUT_OF_SCOPE"]);
     eq("verdict: a widened competition publishes whatever the core did since", blocks({ leagueApiId: 88 }), []);
     eq("verdict: never a repeat of a pick already on the fixture", blocks({}, pass, { repeatsExisting: true }), ["REPEATS_EXISTING_PICK"]);
     eq("verdict: only with live match context", blocks({ contextComplete: false }), ["NO_MATCH_CONTEXT"]);

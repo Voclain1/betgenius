@@ -24,7 +24,7 @@ import { repeatsExistingPick, paidLookaheadHours } from "@/lib/vipPremiumOverlay
 import type { FixtureOdds } from "@/lib/odds";
 import type { Selection } from "@/lib/markets";
 import {
-  nearMissConfig, selectNearMisses, supplyBelowTarget,
+  nearMissConfig, selectNearMisses, supplyBelowTarget, severeThinDayConfig, severeSupplyDay,
   NEAR_MISS_ELIGIBLE_MARKET_TYPES, type NearMissCandidate,
 } from "@/lib/paidNearMiss";
 
@@ -165,7 +165,11 @@ export async function collectPaidNearMisses(now: Date = new Date()): Promise<Nea
     };
   });
 
-  const selected = selectNearMisses(candidates, cfg, claimedFixtures);
+  const severe = daysBelowTarget.some((d) => {
+    const s = supply.get(d) ?? { vip: 0, premium: 0 };
+    return severeSupplyDay(s.vip, s.premium, cfg);
+  });
+  const selected = selectNearMisses(candidates, severe ? severeThinDayConfig(cfg) : cfg, claimedFixtures);
   const queued: NearMissQueueResult["queued"] = [];
   for (const { candidate, assessment } of selected) {
     const entry = oddsByKey.get(candidate.fixtureKey) ?? null;

@@ -86,6 +86,28 @@ export const PAID_WIDENED_LEAGUE_IDS: readonly number[] = [...new Set([
 export const PAID_ANY_LEAGUE_IDS: readonly number[] = [...PAID_CORE_LEAGUE_IDS, ...PAID_WIDENED_LEAGUE_IDS];
 
 /**
+ * Thin-day extension (24 Dec 2026 emergency): on Christmas Eve the whole
+ * paid scope held 7 fixtures and on Christmas Day 2, while 69/87 fixtures
+ * existed — competitors fed subscribers, we structurally could not. When
+ * covered paid-scope fixtures in the window fall below the thin threshold,
+ * the dedicated pass may also target men's FALLBACK leagues, and below the
+ * very-thin threshold men's DEEP_FALLBACK too — behind the IDENTICAL gate
+ * (fresh quote, 5+ books, 75–87% band, gap, model floors). The league list
+ * is a proxy for "the market prices this well"; the gate checks that
+ * directly, so no quality bar moves. PAID_THIN_DAY_SCOPE=off rolls back.
+ */
+export const PAID_THIN_DAY_FALLBACK_LEAGUE_IDS: readonly number[] = [...new Set(
+  (GENERATION_TIERS.FALLBACK as readonly number[]).filter((id) => id !== 10 && !isSeniorWomensCompetition(id)), // 10 = friendlies: experimental sides stay out
+)].filter((id) => !PAID_ANY_LEAGUE_IDS.includes(id));
+export const PAID_THIN_DAY_DEEP_LEAGUE_IDS: readonly number[] = [...new Set(
+  (GENERATION_TIERS.DEEP_FALLBACK as readonly number[]).filter((id) => !isSeniorWomensCompetition(id)),
+)].filter((id) => !PAID_ANY_LEAGUE_IDS.includes(id) && !PAID_THIN_DAY_FALLBACK_LEAGUE_IDS.includes(id));
+/** Widest scope the pass can ever target, thin days included. */
+export const PAID_WIDEST_LEAGUE_IDS: readonly number[] = [
+  ...PAID_ANY_LEAGUE_IDS, ...PAID_THIN_DAY_FALLBACK_LEAGUE_IDS, ...PAID_THIN_DAY_DEEP_LEAGUE_IDS,
+];
+
+/**
  * Fewer covered core fixtures than this inside the window and the pass widens.
  * Re-decided on every run from the ledger, like adaptive coverage, so there is
  * no break mode to switch off: once the core is back it stops widening.
@@ -93,7 +115,7 @@ export const PAID_ANY_LEAGUE_IDS: readonly number[] = [...PAID_CORE_LEAGUE_IDS, 
  */
 export const PAID_THIN_CORE_MIN = 3;
 
-export type PaidScope = { leagueIds: ReadonlySet<number>; widened: boolean; coreFixtures: number };
+export type PaidScope = { leagueIds: ReadonlySet<number>; widened: boolean; coreFixtures: number; thinDay?: "fallback" | "deep" | null; paidScopeFixtures?: number };
 
 /**
  * PAID_WIDENED_SCOPE: on (default) | off.
@@ -108,6 +130,11 @@ export type PaidScope = { leagueIds: ReadonlySet<number>; widened: boolean; core
  * ranking priority through leaguePriorityRank in qualifyVipPremiumTargets.
  * PAID_WIDENED_SCOPE=off restores thin-day-only widening with no deploy.
  */
+function clampEnvInt(raw: string | undefined, fallback: number, lo: number, hi: number): number {
+  const v = Number(raw);
+  return Number.isFinite(v) && raw?.trim() ? Math.min(hi, Math.max(lo, Math.floor(v))) : fallback;
+}
+
 export function paidWidenedScopeAlways(env: Record<string, string | undefined> = process.env): boolean {
   return (env.PAID_WIDENED_SCOPE ?? "").trim().toLowerCase() !== "off";
 }
@@ -118,11 +145,30 @@ export function paidScopeFor(
   now: Date,
   env: Record<string, string | undefined> = process.env,
 ): PaidScope {
-  const coreFixtures = ledger.filter(
-    (l) => l.status === "SUCCEEDED" && inVipPremiumWindow(l.kickoff, now, env) && PAID_CORE_LEAGUE_IDS.includes(l.leagueApiId ?? -1),
-  ).length;
+  // Count from now, not the 12h generation lead: today's covered fixtures
+  // are supply subscribers can still use, and excluding them would trigger
+  // the thin-day extension every healthy morning.
+  const covered = ledger.filter((l) => l.status === "SUCCEEDED" && l.kickoff.getTime() > now.getTime() && l.kickoff.getTime() <= now.getTime() + paidLookaheadHours(env) * 3_600_000);
+  const coreFixtures = covered.filter((l) => PAID_CORE_LEAGUE_IDS.includes(l.leagueApiId ?? -1)).length;
+  const paidScopeFixtures = covered.filter((l) => PAID_ANY_LEAGUE_IDS.includes(l.leagueApiId ?? -1)).length;
   const widened = paidWidenedScopeAlways(env) || coreFixtures < PAID_THIN_CORE_MIN;
-  return { leagueIds: new Set(widened ? PAID_ANY_LEAGUE_IDS : PAID_CORE_LEAGUE_IDS), widened, coreFixtures };
+  const base = widened ? PAID_ANY_LEAGUE_IDS : PAID_CORE_LEAGUE_IDS;
+  // Thin-day extension: thresholds env-tunable, defaults 12 / 5 covered
+  // paid-scope fixtures in the 72h window (normal day ~19+; 24–25 Dec 2026
+  // measured 7 and 2 in-scope fixtures on the whole slate).
+  const thinMin = clampEnvInt(env.PAID_THIN_SLATE_MIN, 12, 0, 60);
+  const veryThinMin = clampEnvInt(env.PAID_VERY_THIN_SLATE_MIN, 5, 0, 60);
+  const thinDayEnabled = (env.PAID_THIN_DAY_SCOPE ?? "").trim().toLowerCase() !== "off";
+  let thinDay: "fallback" | "deep" | null = null;
+  let leagueIds = base;
+  if (thinDayEnabled && paidScopeFixtures < veryThinMin) {
+    thinDay = "deep";
+    leagueIds = [...base, ...PAID_THIN_DAY_FALLBACK_LEAGUE_IDS, ...PAID_THIN_DAY_DEEP_LEAGUE_IDS];
+  } else if (thinDayEnabled && paidScopeFixtures < thinMin) {
+    thinDay = "fallback";
+    leagueIds = [...base, ...PAID_THIN_DAY_FALLBACK_LEAGUE_IDS];
+  }
+  return { leagueIds: new Set(leagueIds), widened, coreFixtures, thinDay, paidScopeFixtures };
 }
 
 /**
@@ -951,7 +997,7 @@ export function paidAutoPublishVerdict(
   // The widest scope the pass can ever target. Whether THIS day was thin is a
   // targeting decision, already taken; a pick generated on a thin day is not
   // un-published because the core filled up before its publish ran.
-  if (!PAID_ANY_LEAGUE_IDS.includes(row.leagueApiId ?? -1)) blocks.push("OUT_OF_SCOPE");
+  if (!PAID_WIDEST_LEAGUE_IDS.includes(row.leagueApiId ?? -1)) blocks.push("OUT_OF_SCOPE");
   if (!row.contextComplete) blocks.push("NO_MATCH_CONTEXT");
   if (!row.categories.includes("VIP")) blocks.push("NOT_TAGGED_VIP");
   const tier = paidTierFor(verdict, row.confidence, row.model);
