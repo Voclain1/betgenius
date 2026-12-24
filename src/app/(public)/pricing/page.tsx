@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
 import { trackEvent } from "@/lib/clientAnalytics";
 import { CurrencySwitcher, useDisplayCurrency } from "@/components/CurrencySwitcher";
+import dynamic from "next/dynamic";
+
+// Embedded Bachs checkout loads only when the payment panel opens, keeping
+// it (and the Bachs script) out of the pricing page first load.
+const BachsElementsCheckout = dynamic(() => import("@/components/BachsElementsCheckout"), { ssr: false });
 
 // Prices AND plan copy come from lib/pricing — the same table the checkout
 // charges from, so the page, the post-signup modal and the invoice cannot
@@ -43,6 +48,7 @@ export default function Pricing() {
   // assumed until it loads, so a disabled provider is never offered.
   const [methods, setMethods] = useState<Method[]>([]);
   const [usdtNetwork, setUsdtNetwork] = useState("TRC20");
+  const [bachsElements, setBachsElements] = useState(false);
   const [choosing, setChoosing] = useState<PaidTier | null>(null);
   const { currency, setCurrency, localEstimate } = useDisplayCurrency();
   // Bachs is the main processor: it gets the prominent panel, every other
@@ -61,9 +67,10 @@ export default function Pricing() {
   useEffect(() => {
     fetch("/api/payments/methods")
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { methods: Method[]; usdtNetwork: string } | null) => {
+      .then((j: { methods: Method[]; usdtNetwork: string; bachsElements?: boolean } | null) => {
         if (j?.methods?.length) setMethods(j.methods);
         if (j?.usdtNetwork) setUsdtNetwork(j.usdtNetwork);
+        if (j?.bachsElements) setBachsElements(true);
       })
       .catch(() => {});
   }, []);
@@ -305,7 +312,9 @@ export default function Pricing() {
               </div>
               <p className="mt-3 max-w-xl text-sm leading-6 text-gray-300">
                 {primaryMethod === "BACHS"
-                  ? "Pay by card, bank transfer, OPay, mobile money or crypto on Bachs' secure checkout — including mobile money in Kenya, Ghana and other supported countries, shown in your local currency where available. Your plan unlocks as soon as payment is confirmed, even if you close the page."
+                  ? bachsElements
+                    ? "Pay by card, bank transfer, OPay, mobile money or crypto right here — including mobile money in Kenya, Ghana and other supported countries, shown in your local currency where available. Your plan unlocks as soon as payment is confirmed, even if you close the page."
+                    : "Pay by card, bank transfer, OPay, mobile money or crypto on Bachs' secure checkout — including mobile money in Kenya, Ghana and other supported countries, shown in your local currency where available. Your plan unlocks as soon as payment is confirmed, even if you close the page."
                   : methodCopy(primaryMethod, choosing, usdtNetwork).detail}
               </p>
               {primaryMethod === "BACHS" && (
@@ -315,14 +324,18 @@ export default function Pricing() {
                   ))}
                 </ul>
               )}
-              <button
-                type="button"
-                disabled={busy === choosing}
-                onClick={() => pay(choosing, primaryMethod)}
-                className="btn btn-primary mt-6 w-full justify-center py-3.5 text-base font-bold disabled:opacity-50"
-              >
-                {busy === choosing ? "Opening secure checkout…" : `Pay ${primaryMethod === "BACHS" ? (localEstimate(PLAN_PRICING[choosing].ngn) ?? formatNgn(PLAN_PRICING[choosing].ngn)) : formatNgn(PLAN_PRICING[choosing].ngn)} with ${methodCopy(primaryMethod, choosing, usdtNetwork).title}`}
-              </button>
+              {primaryMethod === "BACHS" && bachsElements ? (
+                <BachsElementsCheckout tier={choosing} onFallback={() => pay(choosing, "BACHS")} />
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy === choosing}
+                  onClick={() => pay(choosing, primaryMethod)}
+                  className="btn btn-primary mt-6 w-full justify-center py-3.5 text-base font-bold disabled:opacity-50"
+                >
+                  {busy === choosing ? "Opening secure checkout…" : `Pay ${primaryMethod === "BACHS" ? (localEstimate(PLAN_PRICING[choosing].ngn) ?? formatNgn(PLAN_PRICING[choosing].ngn)) : formatNgn(PLAN_PRICING[choosing].ngn)} with ${methodCopy(primaryMethod, choosing, usdtNetwork).title}`}
+                </button>
+              )}
               <p className="mt-3 text-center text-xs text-gray-500">
                 BetGenius never sees your card or bank details.
               </p>

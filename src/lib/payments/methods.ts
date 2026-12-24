@@ -45,6 +45,16 @@ export function bachsConfig(env: Record<string, string | undefined> = process.en
   return { environment, apiKey, webhookSecret, checkoutEnabled: env.BACHS_CHECKOUT_ENABLED === "on" };
 }
 
+/**
+ * Bachs Elements (embedded checkout on our pricing page) is a separate,
+ * default-off switch on top of hosted Bachs: BACHS_ELEMENTS=on AND hosted
+ * Bachs enabled. Off = the hosted redirect exactly as before; flipping it
+ * off is the instant rollback. Never promoted by secret presence.
+ */
+export function bachsElementsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.BACHS_ELEMENTS === "on" && Boolean(bachsConfig(env)?.checkoutEnabled);
+}
+
 export function paystackNewCheckoutDisabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.PAYSTACK_NEW_CHECKOUT_DISABLED === "on";
 }
