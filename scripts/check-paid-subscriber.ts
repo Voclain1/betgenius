@@ -100,7 +100,10 @@ async function main() {
   eq("alert: a silent shadow log alerts in shadow mode", alert.paidOpsAlertsDue(snap([d("OK")], { shadow: { last24h: 0 } }), NOW, "shadow").map((a: Any) => a.cause), ["SHADOW_LOG_SILENT"]);
   eq("alert: ...but not in current mode", alert.paidOpsAlertsDue(snap([d("OK")], { shadow: { last24h: 0 } }), NOW, "current"), []);
   delete process.env.PAID_OPS_ALERT_EMAIL;
-  eq("alert: nothing is sent without PAID_OPS_ALERT_EMAIL", (await alert.sendPaidOpsAlerts(NOW)).skipped, "PAID_OPS_ALERT_EMAIL not set");
+  eq("alert: .local inboxes are never used", alert.cleanAlertEmails(["admin@betgenius.local", "Real@Example.com, admin@betgenius.local"]), ["real@example.com"]);
+  process.env.PAID_METALS = "off";
+  eq("alert: nothing is sent with no real inbox", (await alert.sendPaidOpsAlerts(NOW)).skipped, "No warning email inbox is set up");
+  delete process.env.PAID_METALS;
   check("alert: once per day and cause (AppLock claim before send)", /appLock[\s\S]{0,40}\.create\(/.test(read("src/lib/paidOpsAlert.ts")) && /if \(!claimed\) continue/.test(read("src/lib/paidOpsAlert.ts")));
   check("alert: the settle route runs the check", /await sendPaidOpsAlerts\(\)/.test(read("src/app/api/admin/settle/route.ts")));
 

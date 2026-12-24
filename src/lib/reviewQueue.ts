@@ -40,7 +40,7 @@ export type QueueItem = {
   matchPreview: string | null;
   reasoning: string;
   /** Paid near-miss hold: tier it would publish into + why it missed the gate. Null for ordinary picks. */
-  paidReview: { tier: "VIP" | "PREMIUM"; reasons: string[] } | null;
+  paidReview: { tier: "VIP" | "PREMIUM"; reasons: string[]; metal: string | null; howSure: number | null; bookmakersAgree: number | null; bookmakerCount: number | null; fairPrice: number | null } | null;
 };
 
 export function classifyQueueRow(row: QueueRow, odds: FixtureOdds | null, now: Date = new Date()): QueueItem {
@@ -72,10 +72,16 @@ export function classifyQueueRow(row: QueueRow, odds: FixtureOdds | null, now: D
 /** The paid near-miss hold recorded on a row, if any. */
 export function paidReviewOf(row: { provenance?: string | null; marketConfirmation?: unknown }): QueueItem["paidReview"] {
   if (row.provenance !== PAID_REVIEW_PROVENANCE) return null;
-  const mc = (row.marketConfirmation ?? {}) as { tier?: unknown; reasons?: Array<{ detail?: unknown }> };
+  const mc = (row.marketConfirmation ?? {}) as Record<string, unknown> & { reasons?: Array<{ detail?: unknown }> };
+  const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
   return {
     tier: mc.tier === "PREMIUM" ? "PREMIUM" : "VIP",
     reasons: Array.isArray(mc.reasons) ? mc.reasons.map((r) => String(r?.detail ?? "")).filter(Boolean) : [],
+    metal: typeof mc.metal === "string" ? mc.metal : null,
+    howSure: num(mc.calibratedConfidence) ?? num(mc.modelProbability),
+    bookmakersAgree: num(mc.marketProbability),
+    bookmakerCount: num(mc.bookmakers),
+    fairPrice: num(mc.fairOdds),
   };
 }
 
