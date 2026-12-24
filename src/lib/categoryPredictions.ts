@@ -13,6 +13,7 @@ import { goalsFeedRows } from "@/lib/goalsCategory";
 import { tagFeedHiddenLegExclusion } from "@/lib/comboLegs";
 import { PREMIUM_CONFIDENCE_FLOOR, VIP_CONFIDENCE_FLOOR } from "@/lib/geniusCuration";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
+import { paidMetalsEnabled } from "@/lib/paidMetals";
 
 /** Tag-based feeds that must not surface hidden combo legs. TODAY, SAME_GAME_DOUBLE and GOALS handle legs in their own filters. */
 /** The feeds a paid-only pick may appear in. */
@@ -178,9 +179,12 @@ export const getCategoryPredictions = cache(async (cat: PredictionCategory, day:
   const ordered = orderForDisplay(rows, { marquee: !PAID_FEEDS.has(cat) });
   // One pick per match in every category feed: the strongest call only
   // (src/lib/categoryDedupe.ts). Combo Bets rows are exempt there.
-  // aiJob was loaded only to calibrate confidence for that choice; it is
-  // not part of the feed row any surface renders.
-  return strongestPerFixture(ordered).slice(0, FEED_LIMIT).map(({ aiJob: _aiJob, ...row }) => row);
+  // Metals: paid feeds show EVERY qualified pick (multiple markets per
+  // fixture, no 60-row cut) — subscribers paid for the full card. Free
+  // feeds keep dedupe + FEED_LIMIT.
+  const paidUnlimited = PAID_FEEDS.has(cat) && paidMetalsEnabled();
+  const deduped = paidUnlimited ? ordered : strongestPerFixture(ordered);
+  return deduped.slice(0, paidUnlimited ? FEED_QUERY_CAP : FEED_LIMIT).map(({ aiJob: _aiJob, ...row }) => row);
 });
 
 

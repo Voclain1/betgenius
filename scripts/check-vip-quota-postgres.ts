@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 const react=require("react"); if(typeof react.cache!=="function")react.cache=(f:unknown)=>f;
 import { prisma } from "../src/lib/prisma";
 import { reserveExtraAttempt, runExtraAttempt } from "../src/lib/vipQuotaExperimentStore";
-import { quotaExperimentConfig, experimentScope, beforeExperimentalModel, PAID_BASE_DAILY_ATTEMPTS as B, PAID_DAILY_SPEND_CAP as S } from "../src/lib/vipQuotaExperiment";
+import { quotaExperimentConfig, experimentScope, beforeExperimentalModel, paidDailyAttempts, paidDailySpendCap } from "../src/lib/vipQuotaExperiment";
 import { recordCall, withPaidPriority, hasBudget } from "../src/lib/football/usage";
 import { autoPublishVipPremiumPrediction, selectVipPremiumTargets, loadVipPremiumAttempts } from "../src/lib/vipPremiumPipeline";
 import { lagosDateKey } from "../src/lib/lagosDate";
@@ -25,6 +25,7 @@ async function main(){
    return;
  }
  const now=new Date(), kickoff=new Date(now.getTime()+20*3600_000), day=lagosDateKey(kickoff);
+ const B=paidDailyAttempts(), S=paidDailySpendCap();
  const cfg=quotaExperimentConfig()!;
  await prisma.notificationEvent.deleteMany(); await prisma.prediction.deleteMany();
  await prisma.fixtureOddsCache.deleteMany(); await prisma.generationAttempt.deleteMany();
@@ -76,8 +77,16 @@ async function main(){
  // Daily model-call cap includes reservations with no AIJob (crashed request).
  await prisma.paidQuotaAttempt.deleteMany();
  Object.assign(process.env,{VIP_QUOTA_INCREMENTAL_DAILY_USD:"1"}); const larger=quotaExperimentConfig()!;
- const cap=await Promise.all(Array.from({length:S-B+4},(_,i)=>reserveExtraAttempt(target(300+i),larger,pool)));
- assert.equal(cap.filter(Boolean).length,S-B,"the calendar-day spend cap (S) bounds extras after B base attempts");
+ // Metals base: S-B (16) exceeds the experiment extra max (8), so extras
+ // alone can never reach the spend cap. Seed same-spend-day attempts for a
+ // different kickoff day so the calendar-day spend cap (S) is the binding
+ // bound, below the extra allowance, and prove it exactly.
+ const otherDaySpend=Math.max(0,S-B-larger.extra+4);
+ const otherDayJobs=[];
+ for(let i=0;i<otherDaySpend;i++)otherDayJobs.push(await prisma.aIJob.create({data:{userId:user.id,prompt:JSON.stringify({intent:"VIP_PREMIUM",fixtureApiId:1000+i,kickoff:new Date(kickoff.getTime()+86400_000).toISOString()}),model:"test",rawOutput:"{}"}}));
+ const cap=await Promise.all(Array.from({length:larger.extra+4},(_,i)=>reserveExtraAttempt(target(300+i),larger,pool)));
+ assert.equal(cap.filter(Boolean).length,S-B-otherDaySpend,"the calendar-day spend cap (S) bounds extras after B base attempts");
+ await prisma.aIJob.deleteMany({where:{id:{in:otherDayJobs.map(j=>j.id)}}});
  assert.ok((await prisma.paidQuotaAttempt.findMany()).every(r=>r.kickoffDay===day));
  // Real publish-time gate: an attributable extra can publish, but rollback,
  // missing usage, duplicates and kickoff checks still block it.

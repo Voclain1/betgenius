@@ -49,11 +49,12 @@ eq("off never triggers", supplyBelowTarget(0, 0, nearMissConfig({ PAID_REVIEW_QU
 const mk = (id: string, fixtureKey: string, conf: number, day = "2026-12-22"): NearMissCandidate =>
   ({ ...base, id, fixtureKey, calibratedConfidence: conf, marketProbability: conf + 1, kickoffDay: day });
 const many = Array.from({ length: 10 }, (_, i) => mk(`c${i}`, `fx${i}`, 70 + i));
-eq("cap 6 per day", selectNearMisses(many, cfg).length, 6);
+eq("cap 6 per day (metals off)", selectNearMisses(many, nearMissConfig({ PAID_METALS: "off" })).length, 6);
+eq("metals: review cap unlimited", selectNearMisses(many, cfg).length, 10);
 eq("best first", selectNearMisses(many, cfg)[0].candidate.id, "c9");
 eq("one per fixture", selectNearMisses([mk("x", "same", 74), mk("y", "same", 73)], cfg).length, 1);
 eq("already-queued fixture skipped", selectNearMisses([mk("x", "same", 74)], cfg, new Set(["same"])).length, 0);
-eq("cap is per day", selectNearMisses([...many, ...many.map((c) => ({ ...c, id: c.id + "b", fixtureKey: c.fixtureKey + "b", kickoffDay: "2026-12-23" }))], cfg).length, 12);
+eq("cap is per day (metals off)", selectNearMisses([...many, ...many.map((c) => ({ ...c, id: c.id + "b", fixtureKey: c.fixtureKey + "b", kickoffDay: "2026-12-23" }))], nearMissConfig({ PAID_METALS: "off" })).length, 12);
 
 // Provenance / never auto-publish wiring
 eq("provenance value", PAID_REVIEW_PROVENANCE, "PAID_REVIEW");

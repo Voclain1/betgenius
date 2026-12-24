@@ -13,6 +13,7 @@ import { lockedPredictionView, rowViewable } from "@/lib/lockedPrediction";
 import { NOT_PAID_ONLY } from "@/lib/paidOnly";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
+import { paidMetalsEnabled } from "@/lib/paidMetals";
 
 // The answer depends on who is asking: never cached by a shared cache or CDN.
 export const dynamic = "force-dynamic";
@@ -58,7 +59,8 @@ export async function GET(req: Request) {
   // One pick per match within the requested category (combos exempt);
   // the uncategorised list is every pick, not a category feed.
   const ranked = orderForDisplay(unordered, { marquee: category !== "VIP" && category !== "PREMIUM" });
-  const rows = (category ? strongestPerFixture(ranked) : ranked).slice(0, 60).map(({ aiJob: _aiJob, ...row }) => row);
+  const paidUnlimited = (category === "VIP" || category === "PREMIUM") && paidMetalsEnabled();
+  const rows = (category && !paidUnlimited ? strongestPerFixture(ranked) : ranked).slice(0, paidUnlimited ? 400 : 60).map(({ aiJob: _aiJob, ...row }) => row);
 
   const shaped = rows.map((r) => {
     // Gate on the requested category page when one is set; otherwise a row is

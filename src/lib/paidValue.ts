@@ -1,4 +1,5 @@
 import type { PricedPick } from "@/lib/paidSelection";
+import { paidMetalsEnabled } from "@/lib/paidMetals";
 
 /**
  * Value assessment for a paid pick. Pure: no database, no network.
@@ -195,7 +196,7 @@ export function combinePaidDecisions(
     verdicts,
     ordering: {
       rank: new Map(assessments.map((a) => [a.id, a.value.expectedValueLower ?? -Infinity])),
-      perMarketCap: Math.max(2, Math.ceil(admitted.length / 2)),
+      perMarketCap: paidMetalsEnabled() ? Number.POSITIVE_INFINITY : Math.max(2, Math.ceil(admitted.length / 2)), // metals: no per-market rationing
     },
     fallback: null,
   };

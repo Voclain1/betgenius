@@ -117,9 +117,9 @@ ok(compareFreeEditorialRank(real, minor) < 0 && compareFreeEditorialRank({ ...mi
 {
   const feeds = readFileSync("src/lib/categoryPredictions.ts", "utf8");
   ok(/orderForDisplay\(rows, \{ marquee: !PAID_FEEDS\.has\(cat\) \}\)/.test(feeds), "category feeds: marquee on free, off for VIP/PREMIUM");
-  ok(/take: FEED_QUERY_CAP/.test(feeds) && /\.slice\(0, FEED_LIMIT\)/.test(feeds), "category feeds are cut after ranking, not by kickoff");
+  ok(/take: FEED_QUERY_CAP/.test(feeds) && /paidUnlimited \? FEED_QUERY_CAP : FEED_LIMIT/.test(feeds), "category feeds are cut after ranking, not by kickoff; paid unlimited when metals on");
   const api = readFileSync("src/app/api/predictions/route.ts", "utf8");
-  ok(/marquee: category !== "VIP" && category !== "PREMIUM"/.test(api) && /\.slice\(0, 60\)/.test(api), "predictions API: same rules");
+  ok(/marquee: category !== "VIP" && category !== "PREMIUM"/.test(api) && /paidUnlimited \? 400 : 60/.test(api), "predictions API: same rules, paid unlimited when metals on");
   ok(/marquee: !rule\.paid/.test(readFileSync("src/lib/geniusCuration.ts", "utf8")), "curation: marquee for free tiers only");
   ok(/compareFreeEditorialRank/.test(readFileSync("src/lib/betOfTheDay.ts", "utf8")), "Bet of the Day uses the free ranking");
   ok(/compareAdminAndMarquee/.test(readFileSync("src/lib/heroSlides.ts", "utf8")), "hero slides: administrator, then marquee");

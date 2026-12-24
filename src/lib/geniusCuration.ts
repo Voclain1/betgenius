@@ -7,6 +7,7 @@ import { compareByEditorialRank } from "@/lib/predictionOrdering";
 import { marqueeRank } from "@/lib/marqueeClubs";
 import { matchKey } from "@/lib/slug";
 import { VIP_GENERATED_PROVENANCE, PREMIUM_GENERATED_PROVENANCE, isPaidOnlyProvenance } from "@/lib/paidOnly";
+import { paidMetalsEnabled } from "@/lib/paidMetals";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
 import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 import { dedupeKeys, strongestPerFixture } from "@/lib/categoryDedupe";
@@ -597,7 +598,9 @@ export function planCuration(
   // same 5-15 shape overall rather than 15 curated PLUS however many dedicated
   // picks happened to pass. GENIUS still tops up towards CURATION_MIN, counting
   // protected picks as already-filled slots; the paid tiers never do.
-  const remainingMax = Math.max(0, CURATION_MAX - protectedIds.size);
+  // Metals: paid feeds have NO count cap — every pick above the hard floor
+  // is tagged (quality gate unchanged). Free GENIUS keeps CURATION_MAX.
+  const remainingMax = rule.paid && paidMetalsEnabled() ? Number.POSITIVE_INFINITY : Math.max(0, CURATION_MAX - protectedIds.size);
   const remainingMin = Math.max(0, CURATION_MIN - protectedIds.size);
 
   const curatedIds = rule.paid && paidOrdering
@@ -611,7 +614,7 @@ export function planCuration(
           if (out.length >= remainingMax) break;
           if (floorConfidence(r) < rule.floor) continue;
           const n = perMarket.get(r.marketType) ?? 0;
-          if (n >= paidOrdering.perMarketCap) continue;
+          if (n >= paidOrdering.perMarketCap) continue; // explicit cap honoured; metals caller passes Infinity
           perMarket.set(r.marketType, n + 1);
           out.push(r.id);
         }

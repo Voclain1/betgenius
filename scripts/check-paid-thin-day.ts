@@ -11,15 +11,16 @@ eq("xmas deep",xmas.thinDay,"deep");
 eq("xmas includes fallback 41",xmas.leagueIds.has(41),true);
 eq("xmas includes deep 43",xmas.leagueIds.has(43),true);
 // 8 paid-scope -> fallback only
-const thin=paidScopeFor(Array.from({length:8},()=>row(206)),now,{});
+const thin=paidScopeFor(Array.from({length:8},()=>row(206)),now,{PAID_METALS:"off"});
 eq("thin fallback",thin.thinDay,"fallback");
 eq("thin excludes deep 43",thin.leagueIds.has(43),false);
 // healthy 20 -> no extension
-const healthy=paidScopeFor(Array.from({length:20},()=>row(39)),now,{});
+const healthy=paidScopeFor(Array.from({length:20},()=>row(39)),now,{PAID_METALS:"off"});
 eq("healthy none",healthy.thinDay,null);
 eq("healthy size",healthy.leagueIds.size,PAID_ANY_LEAGUE_IDS.length);
 // rollback
-eq("off rollback",paidScopeFor([row(301)],now,{PAID_THIN_DAY_SCOPE:"off"}).thinDay,null);
+eq("off rollback",paidScopeFor([row(301)],now,{PAID_METALS:"off",PAID_THIN_DAY_SCOPE:"off"}).thinDay,null);
+eq("metals always widest",paidScopeFor(Array.from({length:20},()=>row(39)),now,{}).leagueIds.size,new Set(PAID_WIDEST_LEAGUE_IDS).size);
 // women's excluded from extension
 eq("no women fallback",PAID_THIN_DAY_FALLBACK_LEAGUE_IDS.includes(525),false);
 eq("widest superset",PAID_WIDEST_LEAGUE_IDS.length>PAID_ANY_LEAGUE_IDS.length,true);
