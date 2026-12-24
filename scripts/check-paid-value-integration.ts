@@ -93,7 +93,7 @@ async function main() {
   const live = value.combinePaidDecisions(set, "value");
   eq("combine: value admits only rows passing both", [...live.verdicts.entries()].filter(([, v]) => v).map(([k]) => k), ["a", "d"]);
   check("combine: value ranks by lower-bound EV", live.ordering.rank.get("d") > live.ordering.rank.get("a"));
-  eq("combine: per-market cap is half the admitted rows, at least 2", live.ordering.perMarketCap, 2);
+  check("combine: metals removes per-market rationing (unlimited cap)", live.ordering.perMarketCap === Number.POSITIVE_INFINITY, live.ordering.perMarketCap);
   const outage = value.combinePaidDecisions([assess("x", { value: false, reasons: ["NO_EXECUTABLE_PRICE"] }), assess("y", { value: false, reasons: ["NO_EXECUTABLE_PRICE", "NO_CALIBRATION"] })], "value");
   check("combine: a pricing outage falls back to #175 and says so", outage.fallback === "NO_PRICING" && outage.verdicts.get("x") === true && !outage.ordering, outage);
   const sum = value.summarisePaidAssessments(set);

@@ -39,7 +39,7 @@ const categoriesForReviewTier = (tier: "VIP" | "PREMIUM") => (tier === "PREMIUM"
 export async function collectPaidNearMisses(now: Date = new Date()): Promise<NearMissQueueResult> {
   const cfg = nearMissConfig();
   const empty: NearMissQueueResult = { queued: [], daysBelowTarget: [], candidates: 0 };
-  if (!cfg.enabled || cfg.capPerDay === 0) return empty;
+  if (!cfg.enabled) return empty; // capPerDay 0 = unlimited under metals
 
   const until = new Date(now.getTime() + paidLookaheadHours() * 3_600_000);
   const window = { kickoff: { gt: now, lte: until } };
@@ -64,7 +64,11 @@ export async function collectPaidNearMisses(now: Date = new Date()): Promise<Nea
     const d = lagosDateKey(new Date(t));
     if (!days.includes(d)) days.push(d);
   }
-  const daysBelowTarget = days.filter((d) => {
+  // Metals: retain near-survivors every day, not only below-target days —
+  // a Bronze candidate on a rich day is still tomorrow's supply and the
+  // admin alert counts it. PAID_METALS=off restores below-target only.
+  const metalsOn = (process.env.PAID_METALS ?? "").trim().toLowerCase() !== "off";
+  const daysBelowTarget = metalsOn ? days : days.filter((d) => {
     const s = supply.get(d) ?? { vip: 0, premium: 0 };
     return supplyBelowTarget(s.vip, s.premium, cfg);
   });
@@ -100,7 +104,7 @@ export async function collectPaidNearMisses(now: Date = new Date()): Promise<Nea
       select: { id: true, fixtureApiId: true, homeTeamApiId: true, awayTeamApiId: true, kickoff: true },
     }),
   ]);
-  const claimedFixtures = new Set([...alreadyQueued, ...publishedPaid].map((r) => paidFixtureKey(r)));
+  const claimedFixtures = new Set((metalsOn ? alreadyQueued : [...alreadyQueued, ...publishedPaid]).map((r) => paidFixtureKey(r)));
 
   // Published rows in window, for repeat exclusion (free picks included).
   const livePublished = await prisma.prediction.findMany({
@@ -181,6 +185,7 @@ export async function collectPaidNearMisses(now: Date = new Date()): Promise<Nea
         provenance: PAID_REVIEW_PROVENANCE,
         marketConfirmation: {
           nearMiss: true,
+          metal: "BRONZE",
           tier: assessment.tier,
           reasons: assessment.reasons,
           modelProbability: candidate.row.confidence,

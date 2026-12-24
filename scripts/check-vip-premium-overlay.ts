@@ -20,6 +20,8 @@
  * Run: npx tsx scripts/check-vip-premium-overlay.ts
  */
 export {};
+process.env.PAID_DAILY_ATTEMPTS = "16"; // pin pre-metal quota for the 17th-attempt check
+process.env.PAID_METALS = "off"; // pin pre-metal gate behaviour; metals checked in check-paid-metals
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -218,7 +220,7 @@ async function main() {
       [...overlay.PAID_CORE_LEAGUE_IDS].filter((id: number) => !(VIP_PROXY_LEAGUE_IDS as number[]).includes(id)).sort((a: number, b: number) => a - b), [1, 2, 3, 4, 848]);
     const ucl = [fixture(41, { league: 2 }), fixture(42, { league: 3 }), fixture(43, { league: 848 })];
     eq("scope: a European club night is a healthy core, widened anyway by default", overlay.paidScopeFor(ucl.map((f) => f.ledger), NOW).widened, true);
-    eq("scope: ...and not widened with PAID_WIDENED_SCOPE=off", overlay.paidScopeFor(ucl.map((f) => f.ledger), NOW, { PAID_WIDENED_SCOPE: "off" }).widened, false);
+    eq("scope: ...and not widened with PAID_WIDENED_SCOPE=off", overlay.paidScopeFor(ucl.map((f) => f.ledger), NOW, { PAID_METALS: "off", PAID_WIDENED_SCOPE: "off" }).widened, false);
     eq("scope: covered core fixtures outside the window do not count", overlay.paidScopeFor([fixture(44, { kickoffIn: 80 }).ledger, fixture(45, { kickoffIn: 80 }).ledger, fixture(46, { kickoffIn: 80 }).ledger], NOW, { PAID_WIDENED_SCOPE: "off" }).widened, true);
     eq("scope: unclaimed (PENDING) core fixtures do not count", overlay.paidScopeFor([fixture(47, { status: "PENDING" }).ledger, fixture(48, { status: "PENDING" }).ledger, fixture(49, { status: "PENDING" }).ledger], NOW).widened, true);
     check("scope: the widened set holds no core league and no women's league",
@@ -691,7 +693,10 @@ async function main() {
     eq("verdict: only on an ordinary-covered fixture", blocks({}, pass, { ordinaryCovered: false }), ["NOT_ORDINARY_COVERED"]);
     eq("verdict: never beside another dedicated pick", blocks({}, pass, { conflictingDedicated: true }), ["CONFLICTING_DEDICATED_PICK"]);
     eq("verdict: never beyond the daily quota", blocks({}, pass, { withinDailyQuota: false }), ["OVER_DAILY_QUOTA"]);
-    eq("verdict: must carry the VIP tag", blocks({ categories: ["PREMIUM"] }), ["NOT_TAGGED_VIP"]);
+    process.env.PAID_METALS = "on";
+    eq("verdict: Premium-only tag is Platinum-exclusive, allowed", blocks({ categories: ["PREMIUM"] }), []);
+    process.env.PAID_METALS = "off";
+eq("verdict: must carry a paid tag", blocks({ categories: [] }), ["NOT_TAGGED_VIP"]);
     const dc = { value: "HOME_OR_DRAW" };
     const me = { id: "me", provenance: "VIP_GENERATED", marketType: "DOUBLE_CHANCE", selection: dc };
     const mw = { marketType: "MATCH_WINNER", selection: { value: "HOME" } };

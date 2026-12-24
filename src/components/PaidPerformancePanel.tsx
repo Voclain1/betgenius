@@ -43,6 +43,31 @@ export function PaidPerformancePanel({ tier, perf }: { tier: "VIP" | "Premium"; 
         ))}
       </dl>
 
+      {perf.byMetal.length > 0 && (
+        <div className="overflow-x-auto rounded-3xl border border-brand-border bg-brand-card">
+          <table className="w-full min-w-[30rem] text-sm">
+            <caption className="sr-only">{tier} record by metal</caption>
+            <thead>
+              <tr className="text-left text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">
+                <th className="px-4 py-3">Metal</th><th className="px-4 py-3 text-right">Settled</th><th className="px-4 py-3 text-right">Won–lost–void</th><th className="px-4 py-3 text-right">Win rate</th><th className="px-4 py-3 text-right">Return</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-brand-border">
+              {perf.byMetal.map((m) => (
+                <tr key={m.metal} className="tabular-nums text-gray-200">
+                  <td className="px-4 py-3 font-semibold">{m.label}</td>
+                  <td className="px-4 py-3 text-right">{m.record.total}</td>
+                  <td className="px-4 py-3 text-right">{m.record.won}–{m.record.lost}–{m.record.void}</td>
+                  <td className="px-4 py-3 text-right">{pct(m.record.rate)}</td>
+                  <td className="px-4 py-3 text-right">{m.entryReturnPct == null ? "—" : `${m.entryReturnPct >= 0 ? "+" : ""}${m.entryReturnPct.toFixed(1)}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="px-4 pb-3 text-xs text-gray-500">Platinum is Premium-only. Bronze picks are reviewed near-misses, labelled as such. Return is flat-stake at recorded entry prices, shown once 30 priced picks settle.</p>
+        </div>
+      )}
+
       {perf.byMarket.length > 0 && (
         <div className="overflow-x-auto rounded-3xl border border-brand-border bg-brand-card">
           <table className="w-full min-w-[30rem] text-sm">

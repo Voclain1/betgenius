@@ -1,4 +1,5 @@
 import { computeStat, type WinRateStat } from "@/lib/trackRecord";
+import { PAID_METALS, METAL_LABEL, type PaidMetal } from "@/lib/paidMetals";
 
 /**
  * The VIP / Premium performance record shown to subscribers. Pure.
@@ -38,6 +39,7 @@ export type PaidPerformanceRow = {
   entryPrice: number | null;
   /** Closing reference price, or null. */
   closingPrice: number | null;
+  metal?: PaidMetal | null;
 };
 
 export type PriceReturn = {
@@ -59,6 +61,8 @@ export type PaidPerformance = {
   entry: PriceReturn;
   closing: PriceReturn;
   byMarket: Array<{ marketType: string; label: string; record: WinRateStat; closingReturnPct: number | null }>;
+  /** Settled record per metal (Platinum/Gold/Silver/Bronze), prestige order. */
+  byMetal: Array<{ metal: PaidMetal; label: string; record: WinRateStat; entryReturnPct: number | null; averageOdds: number | null }>;
   recent: PaidPerformanceRow[];
 };
 
@@ -103,6 +107,11 @@ export function computePaidPerformance(rows: readonly PaidPerformanceRow[], sinc
       .filter(([, rs]) => rs.length >= PAID_MARKET_MIN_SAMPLE)
       .map(([m, rs]) => ({ marketType: m, label: MARKET_LABELS[m] ?? m, record: computeStat(rs.map((r) => r.outcome)), closingReturnPct: priceReturn(rs, (r) => r.closingPrice).returnPct }))
       .sort((a, b) => b.record.total - a.record.total),
+    byMetal: PAID_METALS.map((metal) => {
+      const rs = settled.filter((r) => r.metal === metal);
+      const entry = priceReturn(rs, (r) => r.entryPrice);
+      return { metal, label: METAL_LABEL[metal], record: computeStat(rs.map((r) => r.outcome)), entryReturnPct: entry.returnPct, averageOdds: entry.averageOdds };
+    }).filter((m) => m.record.total > 0),
     recent: [...settled].sort((a, b) => b.kickoff.getTime() - a.kickoff.getTime() || a.id.localeCompare(b.id)).slice(0, PAID_RECENT_LIMIT),
   };
 }

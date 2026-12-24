@@ -30,6 +30,7 @@ import { PREDICTION_CATEGORIES, type PredictionCategory, type SubscriptionStatus
 export const dynamic = "force-dynamic";
 import { tierFromCheckoutReference } from "@/lib/paystack/checkoutReference";
 import { PLAN_PRICING, type PaidTier } from "@/lib/pricing";
+import { groupByMetal, metalOf, paidMetalsEnabled, METAL_LABEL } from "@/lib/paidMetals";
 
 export const metadata: Metadata = {
   title: "My Account",
@@ -169,12 +170,23 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
     return perDay.flat().filter((r) => r.kickoff && r.kickoff > now && r.kickoff <= horizon);
   };
   const premiumRows = paidTier === "PREMIUM" ? await fetchTier("PREMIUM") : [];
-  const seen = new Set(premiumRows.map((r) => String(r.fixtureId ?? r.fixtureApiId ?? r.id)));
-  const vipRows = (await fetchTier("VIP")).filter((r) => !seen.has(String(r.fixtureId ?? r.fixtureApiId ?? r.id)));
-  const sections = [
-    ...(paidTier === "PREMIUM" ? [{ label: "Premium picks", href: "/predictions/premium", rows: premiumRows }] : []),
-    { label: "VIP picks", href: "/predictions/vip", rows: vipRows },
-  ];
+  // Dedupe by ROW, not fixture: metals allow several qualified markets on
+  // one match, and each is a pick the member paid for.
+  const seen = new Set(premiumRows.map((r) => r.id));
+  const vipRows = (await fetchTier("VIP")).filter((r) => !seen.has(r.id));
+  const allRows = [...premiumRows, ...vipRows];
+  // Metals: Platinum (Premium only) / Gold / Silver / Bronze sections.
+  // Unmetalled legacy rows fall under Silver so nothing vanishes.
+  const sections = paidMetalsEnabled()
+    ? groupByMetal(allRows, (r) => metalOf(r) ?? "SILVER").map((g) => ({
+        label: `${METAL_LABEL[g.metal]} picks`,
+        href: g.metal === "PLATINUM" ? "/predictions/premium" : "/predictions/vip",
+        rows: g.rows,
+      }))
+    : [
+        ...(paidTier === "PREMIUM" ? [{ label: "Premium picks", href: "/predictions/premium", rows: premiumRows }] : []),
+        { label: "VIP picks", href: "/predictions/vip", rows: vipRows },
+      ];
   const nav = [
     ...(paidTier === "PREMIUM" ? [{ href: "/predictions/premium", label: "Premium" }] : []),
     { href: "/predictions/vip", label: "VIP" },

@@ -16,6 +16,8 @@
  * Run: npx tsx scripts/check-paid-spare-quota.ts
  */
 export {};
+// Pin pre-metal scope/quota behaviour; metals scope is checked in check-paid-metals.
+process.env.PAID_METALS = "off";
 
 const react = require("react");
 if (typeof react.cache !== "function") react.cache = (fn: unknown) => fn;
@@ -90,7 +92,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
 {
   // A healthy window under thin-only scope (PAID_WIDENED_SCOPE=off): 4 core
   // fixtures, so paidScopeFor does not widen and the spare rule is isolated.
-  const thinOnly = (ledger: any[]) => paidScopeFor(ledger, NOW, { PAID_WIDENED_SCOPE: "off" });
+  const thinOnly = (ledger: any[]) => paidScopeFor(ledger, NOW, { PAID_METALS: "off", PAID_WIDENED_SCOPE: "off" });
   const core = [fx(1, CORE, 20), fx(2, CORE, 21), fx(3, CORE, 22), fx(4, CORE, 23)];
   const wide = fx(10, WIDE, 13);
   const outside = fx(11, OUTSIDE, 22);
@@ -194,7 +196,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
     check("6 Variable unset: settings file untouched", run("", base) === base);
     check("6 Variable with any other value fails the deploy", run("yes", base) === null);
   }
-  check("6 the daily caps are the shared constants", /export const VIP_PREMIUM_DAILY_SPEND_CAP = PAID_DAILY_SPEND_CAP;/.test(pipe) && /export const VIP_PREMIUM_DAILY_QUOTA = PAID_BASE_DAILY_ATTEMPTS;/.test(pipe));
+  check("6 the daily caps are the shared constants", /export const VIP_PREMIUM_DAILY_SPEND_CAP = paidDailySpendCap\(\);/.test(pipe) && /export const VIP_PREMIUM_DAILY_QUOTA = paidDailyAttempts\(\);/.test(pipe));
   const overlaySrc = src("src/lib/vipPremiumOverlay.ts");
   check("6 auto-publish scope is widest thin-day scope, gate unchanged", /if \(!PAID_WIDEST_LEAGUE_IDS\.includes\(row\.leagueApiId \?\? -1\)\) blocks\.push\("OUT_OF_SCOPE"\);/.test(overlaySrc));
 }
@@ -219,7 +221,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
   const far = fx(95, WIDE, 30), near = fx(96, WIDE, 13), early = fx(97, WIDE, 23.5);
   const all8 = [...core, far, near, early];
   const slots8 = new Map([[lagosDateKey(far.kickoff), 3], [lagosDateKey(near.kickoff), 3], [lagosDateKey(early.kickoff), 3]]);
-  const p8 = planVipPremiumCandidates({ ledger: all8.map((f) => f.ledger), rows: all8.map((f) => f.row), attempts: [], now: NOW, scope: paidScopeFor(all8.map((f) => f.ledger), NOW, { PAID_WIDENED_SCOPE: "off" }), spareQuota: { mode: "on", slots: slots8 } });
+  const p8 = planVipPremiumCandidates({ ledger: all8.map((f) => f.ledger), rows: all8.map((f) => f.row), attempts: [], now: NOW, scope: paidScopeFor(all8.map((f) => f.ledger), NOW, { PAID_METALS: "off", PAID_WIDENED_SCOPE: "off" }), spareQuota: { mode: "on", slots: slots8 } });
   check("8 a widened fixture more than 24h out is not admitted on spare quota (its day's core may not be discovered yet)", !p8.candidates.some((c) => c.matchKey === far.key) && !p8.spareQuota!.eligible.some((c) => c.matchKey === far.key));
   check("8 inside 24h, with its Lagos day ending within 30h, it is admitted", p8.candidates.some((c) => c.matchKey === near.key && c.viaSpareQuota));
   check("8 inside 24h but its Lagos day ends more than 30h away (an early fixture of a later day): not admitted", lagosDayEnd(early.kickoff) - NOW.getTime() > SPARE_QUOTA_DAY_END_LEAD_MS && !p8.candidates.some((c) => c.matchKey === early.key));
