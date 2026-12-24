@@ -141,7 +141,7 @@ export {
  * unchanged. scripts/measure-vip-premium.ts reports whether the extra attempts
  * convert.
  */
-export const VIP_PREMIUM_DAILY_QUOTA = PAID_BASE_DAILY_ATTEMPTS;
+export const VIP_PREMIUM_DAILY_QUOTA = paidDailyAttempts(); // metals default 32, PAID_METALS=off restores 16
 
 /**
  * Model calls the pass may make in one Lagos calendar day, whatever days their
@@ -153,7 +153,7 @@ export const VIP_PREMIUM_DAILY_QUOTA = PAID_BASE_DAILY_ATTEMPTS;
  * kickoff day still costs at most eight calls, so the daily spend averages what
  * it did; 12 only lets a day catch up after a quiet one.
  */
-export const VIP_PREMIUM_DAILY_SPEND_CAP = PAID_DAILY_SPEND_CAP;
+export const VIP_PREMIUM_DAILY_SPEND_CAP = paidDailySpendCap(); // metals default 48, off restores 24
 
 /**
  * NOT tightened, on purpose. Agreement is non-monotonic against outcome in the

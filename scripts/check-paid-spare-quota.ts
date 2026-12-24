@@ -196,7 +196,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
     check("6 Variable unset: settings file untouched", run("", base) === base);
     check("6 Variable with any other value fails the deploy", run("yes", base) === null);
   }
-  check("6 the daily caps are the shared constants", /export const VIP_PREMIUM_DAILY_SPEND_CAP = PAID_DAILY_SPEND_CAP;/.test(pipe) && /export const VIP_PREMIUM_DAILY_QUOTA = PAID_BASE_DAILY_ATTEMPTS;/.test(pipe));
+  check("6 the daily caps are the shared constants", /export const VIP_PREMIUM_DAILY_SPEND_CAP = paidDailySpendCap\(\);/.test(pipe) && /export const VIP_PREMIUM_DAILY_QUOTA = paidDailyAttempts\(\);/.test(pipe));
   const overlaySrc = src("src/lib/vipPremiumOverlay.ts");
   check("6 auto-publish scope is widest thin-day scope, gate unchanged", /if \(!PAID_WIDEST_LEAGUE_IDS\.includes\(row\.leagueApiId \?\? -1\)\) blocks\.push\("OUT_OF_SCOPE"\);/.test(overlaySrc));
 }

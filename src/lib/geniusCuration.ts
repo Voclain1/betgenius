@@ -614,7 +614,7 @@ export function planCuration(
           if (out.length >= remainingMax) break;
           if (floorConfidence(r) < rule.floor) continue;
           const n = perMarket.get(r.marketType) ?? 0;
-          if (!paidMetalsEnabled() && n >= paidOrdering.perMarketCap) continue; // metals: no per-market rationing
+          if (n >= paidOrdering.perMarketCap) continue; // explicit cap honoured; metals caller passes Infinity
           perMarket.set(r.marketType, n + 1);
           out.push(r.id);
         }
