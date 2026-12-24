@@ -1,5 +1,6 @@
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { formatNgn, type PaidTier } from "@/lib/pricing";
+import { METAL_LABEL, PAID_METALS, type PaidMetal } from "@/lib/paidMetals";
 
 /**
  * Every email BetGenius sends, as pure functions of their data.
@@ -227,6 +228,8 @@ export function accessEndedEmail(input: { tier: PaidTier }): RenderedEmail {
 export type PickLine = {
   /** Tier section this pick belongs to in a combined Premium+VIP email. */
   tier?: PaidTier;
+  /** Metal section (Platinum/Gold/Silver/Bronze) when metals are on. */
+  metal?: PaidMetal | null;
   /** Fixture identity for cross-tier dedupe (same match in both tiers). */
   fixtureKey?: string;
   home: string;
@@ -245,13 +248,21 @@ export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; pick
   // Premium includes VIP access, so its email carries both tiers in labelled
   // sections (Premium first). VIP email is VIP only. Picks arrive deduped by
   // fixture from the producer; sectioning here is presentation only.
-  const sections: Array<{ tier: PaidTier; picks: PickLine[] }> =
-    input.tier === "PREMIUM"
+  // Metals: section by Platinum/Gold/Silver/Bronze (unmetalled legacy rows
+  // under Silver). Platinum lines only ever reach Premium recipients — the
+  // producer never puts them in a VIP email.
+  const metalSections = PAID_METALS
+    .map((metal) => ({ label: `${METAL_LABEL[metal]} picks`, picks: input.picks.filter((p) => (p.metal ?? "SILVER") === metal) }))
+    .filter((s) => s.picks.length > 0);
+  const hasMetals = input.picks.some((p) => p.metal);
+  const sections: Array<{ label: string; picks: PickLine[] }> = hasMetals
+    ? metalSections
+    : input.tier === "PREMIUM"
       ? [
-          { tier: "PREMIUM", picks: input.picks.filter((p) => p.tier !== "VIP") },
-          { tier: "VIP", picks: input.picks.filter((p) => p.tier === "VIP") },
-         ].filter((s): s is { tier: PaidTier; picks: PickLine[] } => s.picks.length > 0)
-      : [{ tier: input.tier, picks: input.picks }];
+          { label: "Premium picks", picks: input.picks.filter((p) => p.tier !== "VIP") },
+          { label: "VIP picks", picks: input.picks.filter((p) => p.tier === "VIP") },
+         ].filter((s) => s.picks.length > 0)
+      : [{ label: `${name} picks`, picks: input.picks }];
   const rowHtml = (p: PickLine) => {
     const meta = [lagosTime.format(p.kickoff), p.league].filter(Boolean).join(" · ");
     const odds = p.odds != null ? ` @ ${p.odds.toFixed(2)}` : "";
@@ -263,18 +274,18 @@ export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; pick
   };
   const sectionHtml = sections
     .map((s) => {
-      const label = sections.length > 1 ? `<h2 style="font-size:17px;margin:20px 0 4px;color:${INK}">${TIER_NAME[s.tier]} picks (${s.picks.length})</h2>` : "";
+      const label = sections.length > 1 ? `<h2 style="font-size:17px;margin:20px 0 4px;color:${INK}">${s.label} (${s.picks.length})</h2>` : "";
       return label + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${s.picks.map(rowHtml).join("")}</table>`;
     })
     .join("");
   const footer = unsubscribeFooter(input.unsubscribeUrl, "daily picks emails");
   const textRows = sections
     .map((s) => {
-      const label = sections.length > 1 ? `${TIER_NAME[s.tier]} picks (${s.picks.length})\n\n` : "";
+      const label = sections.length > 1 ? `${s.label} (${s.picks.length})\n\n` : "";
       return label + s.picks.map((p) => `${lagosTime.format(p.kickoff)}  ${p.home} vs ${p.away}${p.league ? ` (${p.league})` : ""}\n  ${p.market}: ${p.pick}${p.odds != null ? ` @ ${p.odds.toFixed(2)}` : ""}\n  ${p.href}`).join("\n\n");
     })
     .join("\n\n");
-  const breakdown = sections.length > 1 ? ` (${sections.map((s) => `${s.picks.length} ${TIER_NAME[s.tier]}`).join(", ")})` : "";
+  const breakdown = sections.length > 1 ? ` (${sections.map((s) => `${s.picks.length} ${s.label.replace(/ picks$/, "")}`).join(", ")})` : "";
   const subjectName = sections.length > 1 ? "Premium + VIP" : name;
   return {
     subject: `Today's ${subjectName} picks — ${count} ${count === 1 ? "match" : "matches"}${breakdown}`,

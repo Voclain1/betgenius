@@ -20,6 +20,7 @@ import {
 } from "@/lib/geniusCuration";
 import { GOALS_GENERATED_PROVENANCE } from "@/lib/goalsGeneration";
 import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
+import { paidMetalsEnabled, assessMetal, marketFamily } from "@/lib/paidMetals";
 
 /**
  * The dedicated VIP/PREMIUM pass as a post-ordinary OVERLAY: pure rules. No
@@ -161,6 +162,15 @@ export function paidScopeFor(
   const thinDayEnabled = (env.PAID_THIN_DAY_SCOPE ?? "").trim().toLowerCase() !== "off";
   let thinDay: "fallback" | "deep" | null = null;
   let leagueIds = base;
+  // Paid metals (24 Dec 2026): paid tier gets the best pipeline from ALL
+  // leagues — top, medium and small — every day, not only thin days. The
+  // identical gate decides quality; league priority still ranks core first.
+  // Friendlies (experimental sides) and senior women's (thin books) remain
+  // out for data quality, as in PAID_WIDEST_LEAGUE_IDS. PAID_METALS=off
+  // restores thin-day-only extension.
+  if (paidMetalsEnabled(env)) {
+    return { leagueIds: new Set(PAID_WIDEST_LEAGUE_IDS), widened: true, coreFixtures, thinDay: "deep", paidScopeFixtures };
+  }
   if (thinDayEnabled && paidScopeFixtures < veryThinMin) {
     thinDay = "deep";
     leagueIds = [...base, ...PAID_THIN_DAY_FALLBACK_LEAGUE_IDS, ...PAID_THIN_DAY_DEEP_LEAGUE_IDS];
@@ -983,7 +993,7 @@ export type PaidPublishFixture = {
  */
 export function paidAutoPublishVerdict(
   row: PaidPublishRow,
-  verdict: { confirmed: boolean; marketProbability?: number | null },
+  verdict: { confirmed: boolean; marketProbability?: number | null; calibratedConfidence?: number; gapPP?: number | null; bookmakers?: number | null },
   fixture: PaidPublishFixture,
 ): { publish: boolean; blocks: PaidPublishBlock[] } {
   const blocks: PaidPublishBlock[] = [];
@@ -999,11 +1009,19 @@ export function paidAutoPublishVerdict(
   // un-published because the core filled up before its publish ran.
   if (!PAID_WIDEST_LEAGUE_IDS.includes(row.leagueApiId ?? -1)) blocks.push("OUT_OF_SCOPE");
   if (!row.contextComplete) blocks.push("NO_MATCH_CONTEXT");
-  if (!row.categories.includes("VIP")) blocks.push("NOT_TAGGED_VIP");
+  // Platinum is Premium-only, so either paid tag satisfies the tag check.
+  if (!row.categories.includes("VIP") && !row.categories.includes("PREMIUM")) blocks.push("NOT_TAGGED_VIP");
   const tier = paidTierFor(verdict, row.confidence, row.model);
   if (!verdict.confirmed) blocks.push("GATE_FAILED");
   else if (!tier) blocks.push("BELOW_VIP_FLOOR");
-  if (row.categories.includes("PREMIUM") && tier !== "PREMIUM") blocks.push("PREMIUM_NOT_EARNED");
+  // Metals: Gold/Silver/Bronze legitimately carry the PREMIUM tag (Premium
+  // includes VIP access, sectioned by metal). Only a Platinum claim — a
+  // PREMIUM tag with no VIP tag — must earn the Platinum band.
+  const metal = paidMetalsEnabled() && verdict.confirmed
+    ? assessMetal({ calibratedConfidence: verdict.calibratedConfidence ?? row.confidence, marketProbability: verdict.marketProbability ?? null, gapPP: verdict.gapPP ?? null, bookmakers: verdict.bookmakers ?? null, gateConfirmed: true })?.metal
+    : null;
+  if (row.categories.includes("PREMIUM") && tier !== "PREMIUM" && !(metal && metal !== "PLATINUM" && row.categories.includes("VIP"))) blocks.push("PREMIUM_NOT_EARNED");
+  if (metal === "PLATINUM" && row.categories.includes("VIP") && !row.categories.includes("PREMIUM")) blocks.push("PREMIUM_NOT_EARNED");
   if (fixture.conflictingDedicated) blocks.push("CONFLICTING_DEDICATED_PICK");
   if (fixture.repeatsExisting) blocks.push("REPEATS_EXISTING_PICK");
   if (!fixture.withinDailyQuota) blocks.push("OVER_DAILY_QUOTA");
@@ -1024,7 +1042,11 @@ export function paidPublishFixture(
   const others = rows.filter((r) => r.id !== self.id);
   return {
     ordinaryCovered: ledgerStatus === "SUCCEEDED" && others.some((r) => r.provenance !== GOALS_GENERATED_PROVENANCE && !isDedicatedPaid(r.provenance)),
-    conflictingDedicated: others.some((r) => isDedicatedPaid(r.provenance)),
+    // Metals: a second dedicated pick on the fixture conflicts only inside
+    // the same market family (win + double-chance twin). A result pick and
+    // a goals pick are two opinions subscribers can both use.
+    conflictingDedicated: others.some((r) => isDedicatedPaid(r.provenance)
+      && (!paidMetalsEnabled() || marketFamily(r.marketType) === marketFamily(self.marketType))),
     repeatsExisting: repeatsExistingPick(self, paidRepeatRows(others.map((r) => ({ ...r, status: r.status ?? "PUBLISHED" })))),
     withinDailyQuota,
   };

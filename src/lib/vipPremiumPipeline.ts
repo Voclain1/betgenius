@@ -23,6 +23,7 @@ import { matchKey } from "@/lib/slug";
 import { EARLY_FREE_GENERATION_INTENT } from "@/lib/ai/generationRisk";
 import { isPaidOnlyProvenance, PAID_REVIEW_PROVENANCE } from "@/lib/paidOnly";
 import { collectPaidNearMisses, type NearMissQueueResult } from "@/lib/paidNearMissQueue";
+import { assessMetal, categoriesForMetal, metalConfig, paidMetalsEnabled, selectFixtureSurvivors, type PaidMetal } from "@/lib/paidMetals";
 import { assessPaidCuration, pickPrice, usableCurationQuote } from "@/lib/paidSelection";
 import { calibratedPaidConfidence } from "@/lib/paidConfidenceCalibration";
 import { applyCalibration, providerOf, type CalibrationArtifact } from "@/lib/calibration";
@@ -688,6 +689,7 @@ export type GateOutcome = {
   market: string;
   pick: string;
   tier?: PaidTier;
+  metal?: PaidMetal;
   verdict: MarketConfirmedVerdict;
 };
 
@@ -722,6 +724,8 @@ export type GateRunResult = {
   ordinaryPaidTagsRemoved: number;
   /** Near-misses queued for admin review on below-target days (never auto-published). */
   nearMiss: NearMissQueueResult;
+  /** Benchmark survivors retained for admin review instead of archived (metals). */
+  retainedSurvivors: GateOutcome[];
 };
 
 /** The provenance and value fields frozen onto a dedicated pick at promotion. Never throws. */
@@ -1000,7 +1004,7 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
   const result: GateRunResult = {
     evaluated: mine.length, fixtures: byFixture.size,
     promotedVip: [], promotedPremium: [], rejected: [], runnersUp: [], duplicateFixture: [], repeatsExisting: [],
-    archived: 0, heldForRequote: 0, published: [], publishHeld: [], ordinaryPaidTagsRemoved: 0, heldForAdmin: [], nearMiss: { queued: [], daysBelowTarget: [], candidates: 0 },
+    archived: 0, heldForRequote: 0, published: [], publishHeld: [], ordinaryPaidTagsRemoved: 0, heldForAdmin: [], nearMiss: { queued: [], daysBelowTarget: [], candidates: 0 }, retainedSurvivors: [],
   };
 
   const archive = async (ids: string[]) => {
@@ -1052,67 +1056,121 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
     const tierOf = (s: (typeof scored)[number]) => (repeats.has(s.id) ? null : paidTierFor(s.verdict, s.row.confidence, s.row.aiJob?.model ?? null));
     for (const s of scored) if (!repeats.has(s.id) && !tierOf(s)) result.rejected.push(describe(s));
 
-    // At most ONE passing selection per fixture. Two picks on one match, both
-    // sold as market-confirmed, would read as two independent confirmations of
-    // the same thing.
+    // Metals (24 Dec 2026): every gate-passing selection is a benchmark
+    // survivor and is NEVER thrown away. Up to maxPerFixture promote (never
+    // two from one market family); the rest are retained for admin review.
+    // PAID_METALS=off restores one-winner-and-archive.
+    const metalsOn = paidMetalsEnabled();
     const passing = scored.filter((s) => tierOf(s)).sort(compareMarketConfirmed);
+    const metalOfScored = (x: (typeof scored)[number]) => assessMetal({
+      calibratedConfidence: x.verdict.calibratedConfidence,
+      marketProbability: x.verdict.marketProbability,
+      gapPP: x.verdict.gapPP,
+      bookmakers: x.verdict.bookmakers,
+      gateConfirmed: x.verdict.confirmed,
+      adminApproved: true, // benchmark test only; Bronze still needs a human to publish
+    });
+    const retainForReview = async (items: typeof scored, why: string) => {
+      for (const x of items) {
+        const m = metalOfScored(x);
+        result.retainedSurvivors.push({ ...describe(x, tierOf(x) ?? undefined), metal: m?.metal });
+        if (options.dryRun) continue;
+        await prisma.prediction.updateMany({
+          where: { id: x.id, status: "PENDING_REVIEW" },
+          data: {
+            provenance: PAID_REVIEW_PROVENANCE,
+            marketConfirmation: {
+              nearMiss: !x.verdict.confirmed,
+              retainedSurvivor: true,
+              retainedWhy: why,
+              tier: tierOf(x) ?? "VIP",
+              metal: m?.metal ?? null,
+              edgePP: m?.edgePP ?? null,
+              fairOdds: m?.fairOdds ?? null,
+              reasons: (m?.reasons ?? []).map((detail) => ({ code: "METAL", detail })),
+              modelProbability: x.verdict.modelProbability,
+              calibratedConfidence: x.verdict.calibratedConfidence,
+              marketProbability: x.verdict.marketProbability,
+              gapPP: x.verdict.gapPP,
+              bookmakers: x.verdict.bookmakers,
+              quoteFetchedAt: entry?.fetchedAt?.toISOString() ?? null,
+              queuedAt: now.toISOString(),
+            },
+          },
+        });
+        await setPredictionCategories(x.id, m ? categoriesForMetal(m.metal) : ["VIP"], undefined, undefined, { manual: true });
+      }
+    };
     if (passing.length === 0) {
       const retryable = scored.filter(
         (s) => !repeats.has(s.id) && (RETRYABLE_GATE_REASONS as readonly string[]).includes(s.verdict.reason ?? ""),
       );
       result.heldForRequote += retryable.length;
-      // Nothing cleared the gate. Unless a draft is already waiting for a fresh
-      // quote, keep the strongest non-repeat draft for an admin rather than
-      // archiving everything: strongest = highest model confidence, then the
-      // closest agreement with the market. The rest are archived as before.
       const rest = scored.filter((s) => !retryable.includes(s));
       const keep = retryable.length ? null : heldForAdminChoice(rest.filter((s) => !repeats.has(s.id)));
       if (keep) result.heldForAdmin.push(describe(keep));
-      await archive(rest.filter((s) => s !== keep).map((s) => s.id));
+      // Near-survivors (Bronze benchmark) are retained for a human, not archived.
+      const nearSurvivors = metalsOn ? rest.filter((x) => x !== keep && !repeats.has(x.id) && metalOfScored(x)?.metal === "BRONZE") : [];
+      if (nearSurvivors.length) await retainForReview(nearSurvivors, "bronze-benchmark");
+      const retainedIds = new Set(nearSurvivors.map((x) => x.id));
+      await archive(rest.filter((s) => s !== keep && !retainedIds.has(s.id)).map((s) => s.id));
       continue;
     }
 
-    const winner = passing[0];
-    const tier = tierOf(winner)!;
-    const existingDedicated = onFixture.find(
+    const existingDedicated = onFixture.filter(
       (r) => !groupIds.has(r.id) && (DEDICATED_PAID_PROVENANCES as readonly string[]).includes(r.provenance ?? ""),
     );
-    if (existingDedicated) {
+    if (existingDedicated.length && !metalsOn) {
       for (const s of passing) result.duplicateFixture.push(describe(s, tierOf(s)!));
       await archive(scored.map((s) => s.id));
       continue;
     }
 
-    for (const s of passing.slice(1)) result.runnersUp.push(describe(s));
-    (tier === "PREMIUM" ? result.promotedPremium : result.promotedVip).push(describe(winner, tier));
+    const scoredPassing = passing.map((x) => ({ ...x, marketType: x.row.marketType, score: metalOfScored(x)?.score ?? 0 }));
+    const { promote, retain } = metalsOn
+      ? selectFixtureSurvivors(scoredPassing, metalConfig())
+      : { promote: scoredPassing.slice(0, 1), retain: [] as typeof scoredPassing };
+    const promoteIds = new Set(promote.map((x) => x.id));
+    for (const s of passing.filter((x) => !promoteIds.has(x.id))) result.runnersUp.push(describe(s));
+    if (retain.length) await retainForReview(retain, existingDedicated.length ? "fixture-already-has-dedicated" : "per-fixture-family-cap");
 
-    if (!options.dryRun) {
-      await prisma.prediction.update({
-        where: { id: winner.id },
-        data: {
-          provenance: provenanceForTier(tier),
-          // Frozen at promotion time — see the note on the column. The badge
-          // reports what the market said when the pick was made, not now.
-          marketConfirmation: {
-            modelProbability: winner.verdict.modelProbability,
-            marketProbability: winner.verdict.marketProbability,
-            gapPP: winner.verdict.gapPP,
-            bookmakers: winner.verdict.bookmakers,
-            market: winner.verdict.market,
-            value: winner.verdict.value,
-            tier,
-            quoteFetchedAt: entry?.fetchedAt?.toISOString() ?? null,
-            confirmedAt: now.toISOString(),
-            // Point-in-time value record at the entry price (median of the
-            // quote the gate read), with the calibration version and provider
-            // that produced it. Raw confidence stays on the row, unchanged.
-            ...entryValueRecord(winner.row, odds),
+    for (const winner of promote) {
+      const tier = tierOf(winner)!;
+      const m = metalOfScored(winner);
+      (tier === "PREMIUM" ? result.promotedPremium : result.promotedVip).push({ ...describe(winner, tier), metal: m?.metal });
+      if (!options.dryRun) {
+        await prisma.prediction.update({
+          where: { id: winner.id },
+          data: {
+            provenance: m?.metal === "PLATINUM" ? PREMIUM_GENERATED_PROVENANCE : provenanceForTier(tier),
+            marketConfirmation: {
+              modelProbability: winner.verdict.modelProbability,
+              calibratedConfidence: winner.verdict.calibratedConfidence,
+              marketProbability: winner.verdict.marketProbability,
+              gapPP: winner.verdict.gapPP,
+              bookmakers: winner.verdict.bookmakers,
+              market: winner.verdict.market,
+              value: winner.verdict.value,
+              tier,
+              metal: m?.metal ?? null,
+              edgePP: m?.edgePP ?? null,
+              fairOdds: m?.fairOdds ?? null,
+              metalReasons: m?.reasons ?? [],
+              quoteFetchedAt: entry?.fetchedAt?.toISOString() ?? null,
+              confirmedAt: now.toISOString(),
+              ...entryValueRecord(winner.row, odds),
+            },
           },
-        },
-      });
-      await setPredictionCategories(winner.id, categoriesForTier(tier));
+        });
+        await setPredictionCategories(winner.id, metalsOn && m ? categoriesForMetal(m.metal) : categoriesForTier(tier));
+      }
     }
-    await archive(scored.filter((s) => s.id !== winner.id).map((s) => s.id));
+    // Archive only true rejects/repeats. Survivors promoted or retained above.
+    const survivorIds = new Set([...promoteIds, ...retain.map((x) => x.id)]);
+    const nearSurvivors = metalsOn ? scored.filter((x) => !survivorIds.has(x.id) && !repeats.has(x.id) && !tierOf(x) && metalOfScored(x)?.metal === "BRONZE") : [];
+    if (nearSurvivors.length) await retainForReview(nearSurvivors, "bronze-benchmark");
+    const keptIds = new Set([...survivorIds, ...nearSurvivors.map((x) => x.id)]);
+    await archive(scored.filter((s) => !keptIds.has(s.id)).map((s) => s.id));
   }
 
   // Publish every promoted pick still in review that now clears the full gate:

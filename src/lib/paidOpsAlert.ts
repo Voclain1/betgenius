@@ -3,6 +3,7 @@ import { sendEmail } from "@/lib/email";
 import { lagosDateKey } from "@/lib/lagosDate";
 import { PAID_DAY_ALERT_STATUSES } from "@/lib/paidOps";
 import { loadPaidOpsSnapshot, type PaidOpsSnapshot } from "@/lib/paidOpsData";
+import { loadPaidSupplyForecast, supplyAlertsDue } from "@/lib/paidSupplyForecast";
 
 /**
  * Operational alerts for the paid feeds, by email through the existing Resend
@@ -36,11 +37,21 @@ const LOCK_PREFIX = "paid-ops-alert:";
 
 /** Send due alerts once each. Never throws; returns what it did. */
 export async function sendPaidOpsAlerts(now: Date = new Date()): Promise<{ sent: string[]; skipped: string | null }> {
-  const to = process.env.PAID_OPS_ALERT_EMAIL?.trim();
+  // Metals: admin must be alerted a day ahead, so fall back to admin
+  // accounts when PAID_OPS_ALERT_EMAIL is unset instead of staying silent.
+  let to = process.env.PAID_OPS_ALERT_EMAIL?.trim();
+  if (!to && (process.env.PAID_METALS ?? "").trim().toLowerCase() !== "off") {
+    const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { email: true } }).catch(() => []);
+    to = admins.map((a) => a.email).filter(Boolean).join(",");
+  }
   if (!to) return { sent: [], skipped: "PAID_OPS_ALERT_EMAIL not set" };
   try {
     const snapshot = await loadPaidOpsSnapshot(3, now);
     const due = paidOpsAlertsDue(snapshot, now, (process.env.PAID_SELECTION_MODE ?? "shadow").toLowerCase());
+    // Day-ahead supply forecast (metals): tomorrow/day-after below target or
+    // retained candidates waiting. Failure never blocks ops alerts.
+    const forecast = await loadPaidSupplyForecast(now).catch(() => []);
+    due.push(...supplyAlertsDue(forecast));
     const sent: string[] = [];
     for (const a of due) {
       const key = `${LOCK_PREFIX}${a.key}`;

@@ -5,6 +5,7 @@ import type { FixtureOdds } from "@/lib/odds";
 import { pickPrice } from "@/lib/paidSelection";
 import { PAID_TIER_CUTOVER } from "@/lib/geniusCuration";
 import { computePaidPerformance, paidPickStatus, paidSelectionReason, PAID_STATUS_LABELS, type PaidPerformance, type PaidPickStatus } from "@/lib/paidPerformance";
+import { metalOf } from "@/lib/paidMetals";
 
 /**
  * Server-side data for the VIP / Premium feeds, for a reader who CAN view them.
@@ -89,7 +90,7 @@ export const getPaidPerformance = cache(async (tier: "VIP" | "PREMIUM", nowMs?: 
     },
     select: {
       id: true, kickoff: true, marketType: true, market: true, pick: true, homeTeam: true, awayTeam: true, leagueName: true,
-      outcome: true, selection: true, marketConfirmation: true, homeTeamApiId: true, awayTeamApiId: true,
+      outcome: true, selection: true, marketConfirmation: true, confidence: true, provenance: true, homeTeamApiId: true, awayTeamApiId: true,
     },
   });
   const keys = [...new Set(rows.map((r) => matchKey(r)).filter((k): k is string => !!k))];
@@ -109,6 +110,7 @@ export const getPaidPerformance = cache(async (tier: "VIP" | "PREMIUM", nowMs?: 
         outcome: r.outcome,
         entryPrice: mc && typeof mc.entryPrice === "number" ? mc.entryPrice : null,
         closingPrice: closing && !closing.derived ? closing.median : null,
+        metal: metalOf(r),
       };
     }),
     PAID_TIER_CUTOVER.toISOString().slice(0, 10),

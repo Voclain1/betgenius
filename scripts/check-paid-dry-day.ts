@@ -56,8 +56,8 @@ eq("widened always default", paidWidenedScopeAlways({}), true);
 eq("widened off switch", paidWidenedScopeAlways({ PAID_WIDENED_SCOPE: "off" }), false);
 const healthyCore = [1, 2, 3, 4].map((i) => ({ leagueApiId: PAID_CORE_LEAGUE_IDS[0], kickoff: new Date(now.getTime() + 20 * 3_600_000), status: "SUCCEEDED", fixtureApiId: i }));
 eq("4 covered fixtures is thin: widest scope", paidScopeFor(healthyCore, now, {}).leagueIds.size, PAID_WIDEST_LEAGUE_IDS.length);
-eq("healthy slate no thin extension", paidScopeFor(Array.from({length:20},(_,i)=>({leagueApiId:PAID_CORE_LEAGUE_IDS[0],kickoff:new Date(now.getTime()+20*3_600_000),status:"SUCCEEDED",fixtureApiId:i})), now, {}).leagueIds.size, PAID_ANY_LEAGUE_IDS.length);
-eq("healthy core not widened when off", paidScopeFor(healthyCore, now, { PAID_WIDENED_SCOPE: "off" }).widened, false);
+eq("healthy slate no thin extension", paidScopeFor(Array.from({length:20},(_,i)=>({leagueApiId:PAID_CORE_LEAGUE_IDS[0],kickoff:new Date(now.getTime()+20*3_600_000),status:"SUCCEEDED",fixtureApiId:i})), now, { PAID_METALS: "off" }).leagueIds.size, PAID_ANY_LEAGUE_IDS.length);
+eq("healthy core not widened when off", paidScopeFor(healthyCore, now, { PAID_METALS: "off", PAID_WIDENED_SCOPE: "off" }).widened, false);
 eq("curation widened default", paidCurationWidened([], {}), true);
 eq("curation widened off + healthy core", paidCurationWidened(healthyCore.map((r, i) => ({ id: String(i), leagueApiId: r.leagueApiId, fixtureApiId: i })), { PAID_WIDENED_SCOPE: "off" }), false);
 
@@ -73,11 +73,12 @@ eq("6h fixture out (publish lead side)", inVipPremiumWindow(new Date(now.getTime
 eq("spare quota default on", spareQuotaWideningMode({}), "on");
 eq("spare quota shadow explicit", spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: "shadow" }), "shadow");
 eq("spare quota off explicit", spareQuotaWideningMode({ PAID_SPARE_QUOTA_WIDENING: "off" }), "off");
-eq("attempts default 16", paidDailyAttempts({}), 16);
+eq("attempts default metals 32", paidDailyAttempts({}), 32);
+eq("attempts default metals-off 16", paidDailyAttempts({ PAID_METALS: "off" }), 16);
 eq("attempts env", paidDailyAttempts({ PAID_DAILY_ATTEMPTS: "24" }), 24);
 eq("attempts clamp", paidDailyAttempts({ PAID_DAILY_ATTEMPTS: "99" }), 32);
-eq("attempts invalid falls back", paidDailyAttempts({ PAID_DAILY_ATTEMPTS: "x" }), 16);
-eq("spend cap default 24", paidDailySpendCap({}), 24);
+eq("attempts invalid falls back", paidDailyAttempts({ PAID_DAILY_ATTEMPTS: "x" }), 32);
+eq("spend cap default metals 48", paidDailySpendCap({}), 48);
 eq("spend cap env", paidDailySpendCap({ PAID_DAILY_SPEND_CAP: "36" }), 36);
 
 console.log(`check-paid-dry-day: ${pass} passed, ${fail} failed`);

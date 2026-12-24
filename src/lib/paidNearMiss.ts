@@ -48,7 +48,8 @@ export function nearMissConfig(env: Record<string, string | undefined> = process
     enabled: (env.PAID_REVIEW_QUEUE ?? "").trim().toLowerCase() !== "off",
     vipTarget: num(env, "PAID_REVIEW_VIP_TARGET", 4, 0, 20),
     premiumTarget: num(env, "PAID_REVIEW_PREMIUM_TARGET", 2, 0, 20),
-    capPerDay: num(env, "PAID_REVIEW_CAP_PER_DAY", 6, 0, 20),
+    // Metals: no cap (0 = unlimited) — survivors are retained, not rationed.
+    capPerDay: num(env, "PAID_REVIEW_CAP_PER_DAY", (env.PAID_METALS ?? "").trim().toLowerCase() !== "off" ? 0 : 6, 0, 500),
     vipMinCalibrated: num(env, "PAID_REVIEW_VIP_MIN_CONFIDENCE", 70, 50, 90),
     vipMinMarket: num(env, "PAID_REVIEW_VIP_MIN_MARKET", 70, 50, 95),
     premiumMinCalibrated: num(env, "PAID_REVIEW_PREMIUM_MIN_CONFIDENCE", 75, 50, 95),
@@ -145,7 +146,7 @@ export function selectNearMisses<T extends NearMissCandidate>(
   for (const item of assessed) {
     if (seenFixture.has(item.candidate.fixtureKey)) continue;
     const dayCount = perDay.get(item.candidate.kickoffDay) ?? 0;
-    if (dayCount >= cfg.capPerDay) continue;
+    if (cfg.capPerDay > 0 && dayCount >= cfg.capPerDay) continue; // 0 = unlimited (metals)
     seenFixture.add(item.candidate.fixtureKey);
     perDay.set(item.candidate.kickoffDay, dayCount + 1);
     out.push(item);

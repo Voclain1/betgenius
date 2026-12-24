@@ -24,12 +24,21 @@ export const PAID_DAILY_SPEND_CAP = 24;
  * constants and is unaffected.
  */
 export function paidDailyAttempts(env: Record<string, string | undefined> = process.env): number {
+  // Paid metals (24 Dec 2026): no supply starvation, BUT no extra
+  // API-Football burn starving other processes (owner constraint). Attempts
+  // double to 32/kickoff-day — inside the previous env clamp — and every
+  // attempt targets a fixture ordinary generation already covered, reusing
+  // its cached context/odds. Odds warming stays capped at 12/run and the
+  // paid pass still refuses to run under PAID_PASS_MIN_QUOTA_HEADROOM.
+  // PAID_METALS=off restores 16.
+  const metals = (env.PAID_METALS ?? "").trim().toLowerCase() !== "off";
   const raw = Number(env.PAID_DAILY_ATTEMPTS);
-  return Number.isInteger(raw) && raw > 0 ? Math.min(32, raw) : PAID_BASE_DAILY_ATTEMPTS;
+  return Number.isInteger(raw) && raw > 0 ? Math.min(32, raw) : metals ? 32 : PAID_BASE_DAILY_ATTEMPTS;
 }
 export function paidDailySpendCap(env: Record<string, string | undefined> = process.env): number {
+  const metals = (env.PAID_METALS ?? "").trim().toLowerCase() !== "off";
   const raw = Number(env.PAID_DAILY_SPEND_CAP);
-  return Number.isInteger(raw) && raw > 0 ? Math.min(48, raw) : PAID_DAILY_SPEND_CAP;
+  return Number.isInteger(raw) && raw > 0 ? Math.min(48, raw) : metals ? 48 : PAID_DAILY_SPEND_CAP;
 }
 export const EXTRA_ATTEMPT_MAX = 8;
 export const EXPERIMENT_MAX_OUTPUT_TOKENS = 16_000;

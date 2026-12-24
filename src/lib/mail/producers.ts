@@ -19,6 +19,7 @@ import {
   type PickLine,
 } from "@/lib/mail/templates";
 import type { PaidTier } from "@/lib/pricing";
+import { metalOf, paidMetalsEnabled } from "@/lib/paidMetals";
 import { PROBLEM_CATEGORIES, REMINDER_LEAD_MS, inDailyPicksWindow, lagosHour, problemFor, problemsToEmail, type ProblemAttempt } from "@/lib/mail/rules";
 
 /**
@@ -195,7 +196,8 @@ function toPickLine(p: PickRow, fallbackHref: string, tier: PaidTier): PickLine 
   const slug = matchSlug({ homeTeam: home, awayTeam: away, kickoff: p.kickoff });
   return {
     tier,
-    fixtureKey: String(p.fixtureId ?? p.fixtureApiId ?? `${home}|${away}|${p.kickoff.toISOString()}`),
+    metal: paidMetalsEnabled() ? metalOf(p) : null,
+    fixtureKey: p.id,
     home,
     away,
     league: p.leagueName ?? p.fixture?.league?.name ?? null,
@@ -221,7 +223,9 @@ export async function queueDailyPicks(now: Date): Promise<number> {
 
   const upcoming = (rows: PickRow[], href: string, tier: PaidTier) =>
     rows.filter((r) => r.kickoff && r.kickoff > now).map((r) => toPickLine(r, href, tier)).filter((l): l is PickLine => l != null);
-  const vip = upcoming(await getCategoryPredictions("VIP", "today"), "/predictions/vip", "VIP");
+  // Platinum is Premium-exclusive: it is tagged PREMIUM only, so the VIP
+  // feed cannot contain it; filter again here as belt-and-braces.
+  const vip = upcoming(await getCategoryPredictions("VIP", "today"), "/predictions/vip", "VIP").filter((l) => l.metal !== "PLATINUM");
   const premiumOnly = todo.some((s) => s.tier === "PREMIUM") ? upcoming(await getCategoryPredictions("PREMIUM", "today"), "/predictions/premium", "PREMIUM") : [];
   // Premium can read VIP too (lib/access), so its email carries both tiers in
   // labelled sections. Same fixture in both tiers appears once, in the
