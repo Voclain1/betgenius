@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 const react=require("react"); if(typeof react.cache!=="function")react.cache=(f:unknown)=>f;
 import { prisma } from "../src/lib/prisma";
 import { reserveExtraAttempt, runExtraAttempt } from "../src/lib/vipQuotaExperimentStore";
-import { quotaExperimentConfig, experimentScope, beforeExperimentalModel, PAID_BASE_DAILY_ATTEMPTS as B, PAID_DAILY_SPEND_CAP as S } from "../src/lib/vipQuotaExperiment";
+import { quotaExperimentConfig, experimentScope, beforeExperimentalModel, paidDailyAttempts, paidDailySpendCap } from "../src/lib/vipQuotaExperiment";
 import { recordCall, withPaidPriority, hasBudget } from "../src/lib/football/usage";
 import { autoPublishVipPremiumPrediction, selectVipPremiumTargets, loadVipPremiumAttempts } from "../src/lib/vipPremiumPipeline";
 import { lagosDateKey } from "../src/lib/lagosDate";
@@ -25,6 +25,7 @@ async function main(){
    return;
  }
  const now=new Date(), kickoff=new Date(now.getTime()+20*3600_000), day=lagosDateKey(kickoff);
+ const B=paidDailyAttempts(), S=paidDailySpendCap();
  const cfg=quotaExperimentConfig()!;
  await prisma.notificationEvent.deleteMany(); await prisma.prediction.deleteMany();
  await prisma.fixtureOddsCache.deleteMany(); await prisma.generationAttempt.deleteMany();

@@ -96,7 +96,7 @@ export function experimentalDays(used: readonly RichnessFixture[], eligibleDays:
   const usedIds = new Set(used.filter(c => Number.isSafeInteger(c.fixtureApiId) && c.fixtureApiId! > 0).map(c => c.fixtureApiId));
   const eligibleDaysWithIds = new Set(eligibleDays.filter(c => Number.isSafeInteger(c.fixtureApiId) && c.fixtureApiId! > 0 && !usedIds.has(c.fixtureApiId)).map(c => c.day));
   for (const [day, ids] of fixtureRichnessByDay(used, eligibleDays)) {
-    if (eligibleDaysWithIds.has(day) && ids.size >= PAID_BASE_DAILY_ATTEMPTS + 2) quotas.set(day, PAID_BASE_DAILY_ATTEMPTS + extra);
+    if (eligibleDaysWithIds.has(day) && ids.size >= paidDailyAttempts() + 2) quotas.set(day, paidDailyAttempts() + extra);
   }
   return quotas;
 }

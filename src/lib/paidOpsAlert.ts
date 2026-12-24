@@ -39,13 +39,13 @@ const LOCK_PREFIX = "paid-ops-alert:";
 export async function sendPaidOpsAlerts(now: Date = new Date()): Promise<{ sent: string[]; skipped: string | null }> {
   // Metals: admin must be alerted a day ahead, so fall back to admin
   // accounts when PAID_OPS_ALERT_EMAIL is unset instead of staying silent.
-  let to = process.env.PAID_OPS_ALERT_EMAIL?.trim();
-  if (!to && (process.env.PAID_METALS ?? "").trim().toLowerCase() !== "off") {
-    const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { email: true } }).catch(() => []);
-    to = admins.map((a) => a.email).filter(Boolean).join(",");
-  }
-  if (!to) return { sent: [], skipped: "PAID_OPS_ALERT_EMAIL not set" };
   try {
+    let to = process.env.PAID_OPS_ALERT_EMAIL?.trim();
+    if (!to && (process.env.PAID_METALS ?? "").trim().toLowerCase() !== "off") {
+      const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { email: true } }).catch(() => []);
+      to = admins.map((a) => a.email).filter(Boolean).join(",");
+    }
+    if (!to) return { sent: [], skipped: "PAID_OPS_ALERT_EMAIL not set" };
     const snapshot = await loadPaidOpsSnapshot(3, now);
     const due = paidOpsAlertsDue(snapshot, now, (process.env.PAID_SELECTION_MODE ?? "shadow").toLowerCase());
     // Day-ahead supply forecast (metals): tomorrow/day-after below target or

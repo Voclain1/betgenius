@@ -47,6 +47,7 @@ const sentMail: string[] = [];
 stub("../src/lib/prisma", {
   prisma: {
     apiUsage: { aggregate: async () => ({ _sum: { count: used } }) },
+    user: { findMany: async () => [] },
     appLock: {
       create: async ({ data }: Any) => { if (locks.has(data.key)) throw new Error("unique"); locks.add(data.key); return data; },
       delete: async ({ where }: Any) => { locks.delete(where.key); },
