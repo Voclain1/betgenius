@@ -202,7 +202,8 @@
     "check:paid-dry-day": "tsx scripts/check-paid-dry-day.ts",
     "check:paid-near-miss": "tsx scripts/check-paid-near-miss.ts",
     "check:paid-dashboard": "tsx scripts/check-paid-dashboard.ts",
-    "check:odds-capture": "tsx scripts/check-odds-capture.ts"
+    "check:odds-capture": "tsx scripts/check-odds-capture.ts",
+    "check:paid-thin-day": "tsx scripts/check-paid-thin-day.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

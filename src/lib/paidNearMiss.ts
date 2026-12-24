@@ -152,3 +152,28 @@ export function selectNearMisses<T extends NearMissCandidate>(
   }
   return out;
 }
+
+/**
+ * Severe thin-day review bands (24 Dec 2026: VIP 2 / Premium 0, queue 0).
+ * When a day is severely under target, the REVIEW queue — human decides,
+ * never auto-published — may look slightly wider and at slightly older
+ * quotes (age is frozen into the review reasons). Defaults: VIP 68/68,
+ * Premium 72/72, quote ≤6h; gap/books unchanged. Env-tunable;
+ * PAID_REVIEW_THIN_DAY=off disables. The real paid gate never moves.
+ */
+export function severeThinDayConfig(cfg: NearMissConfig, env: Record<string, string | undefined> = process.env): NearMissConfig {
+  if ((env.PAID_REVIEW_THIN_DAY ?? "").trim().toLowerCase() === "off") return cfg;
+  return {
+    ...cfg,
+    vipMinCalibrated: Math.min(cfg.vipMinCalibrated, num(env, "PAID_REVIEW_THIN_VIP_MIN_CONFIDENCE", 68, 50, 90)),
+    vipMinMarket: Math.min(cfg.vipMinMarket, num(env, "PAID_REVIEW_THIN_VIP_MIN_MARKET", 68, 50, 95)),
+    premiumMinCalibrated: Math.min(cfg.premiumMinCalibrated, num(env, "PAID_REVIEW_THIN_PREMIUM_MIN_CONFIDENCE", 72, 50, 95)),
+    premiumMinMarket: Math.min(cfg.premiumMinMarket, num(env, "PAID_REVIEW_THIN_PREMIUM_MIN_MARKET", 72, 50, 95)),
+    maxQuoteAgeMs: Math.max(cfg.maxQuoteAgeMs, num(env, "PAID_REVIEW_THIN_MAX_QUOTE_AGE_HOURS", 6, 0.25, 24) * 3_600_000),
+  };
+}
+
+/** Severe = a day with no Premium at all or under half the VIP target. */
+export function severeSupplyDay(vip: number, premium: number, cfg: NearMissConfig): boolean {
+  return cfg.enabled && (premium === 0 || vip < Math.ceil(cfg.vipTarget / 2));
+}
