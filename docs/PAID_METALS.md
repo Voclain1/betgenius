@@ -21,7 +21,7 @@ not by lowering the bar.
 
 | Metal | Who sees it | Bar |
 |---|---|---|
-| **Platinum** | Premium only | Gate-clearing, calibrated ≥82, market ≥80%, gap ≤6pp, ≥8 books, edge (calibrated − market) ≥−2pp |
+| **Platinum** | Premium only | Gate-clearing, calibrated ≥80, market ≥80%, gap ≤6pp, ≥8 books, edge (calibrated − market) ≥−2pp |
 | **Gold** | VIP + Premium | Gate-clearing, calibrated ≥78, market ≥78%, gap ≤8pp |
 | **Silver** | VIP + Premium | Every other gate-clearing pick, unlimited |
 | **Bronze** | VIP + Premium | Near-miss benchmark (≥68/≥68, gap ≤15pp, ≥3 books) **and admin-approved**. Never auto-published, always labelled |

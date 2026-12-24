@@ -19,7 +19,7 @@
  *
  * BANDS (calibrated confidence + de-vigged market + gap + books + edge).
  * Edge = calibrated − market (pp). Fair odds = 100 / market.
- *   PLATINUM  Premium-exclusive. Gate-clearing, calibrated ≥82, market ≥80,
+ *   PLATINUM  Premium-exclusive. Gate-clearing, calibrated ≥80, market ≥80,
  *             gap ≤6, ≥8 books, edge ≥−2 (market not far stronger than the
  *             model). Scarce by design: prestige + the 80+ band is the only
  *             segment with measured positive ROI.
@@ -83,7 +83,7 @@ const num = (env: Record<string, string | undefined>, key: string, fallback: num
 
 export function metalConfig(env: Record<string, string | undefined> = process.env): MetalConfig {
   return {
-    platinumMinCalibrated: num(env, "PAID_METAL_PLATINUM_MIN_CONFIDENCE", 82, 75, 95),
+    platinumMinCalibrated: num(env, "PAID_METAL_PLATINUM_MIN_CONFIDENCE", 80, 75, 95),
     platinumMinMarket: num(env, "PAID_METAL_PLATINUM_MIN_MARKET", 80, 75, 95),
     platinumMaxGapPP: num(env, "PAID_METAL_PLATINUM_MAX_GAP_PP", 6, 0, 20),
     platinumMinBookmakers: num(env, "PAID_METAL_PLATINUM_MIN_BOOKMAKERS", 8, 1, 30),

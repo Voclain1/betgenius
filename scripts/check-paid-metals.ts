@@ -22,7 +22,7 @@ const ok = (name: string, cond: boolean) => eq(name, cond, true);
 const gate = { gateConfirmed: true, bookmakers: 9 };
 // Bands
 eq("84/82 gap2 9books = Platinum", assessMetal({ ...gate, calibratedConfidence: 84, marketProbability: 82, gapPP: 2 })?.metal, "PLATINUM");
-eq("82/84 edge-2 = Platinum boundary", assessMetal({ ...gate, calibratedConfidence: 82, marketProbability: 84, gapPP: 2 })?.metal, "PLATINUM");
+eq("80/82 edge-2 = Platinum boundary (80 threshold)", assessMetal({ ...gate, calibratedConfidence: 80, marketProbability: 82, gapPP: 2 })?.metal, "PLATINUM");
 eq("82/86 edge-4 = Gold not Platinum", assessMetal({ ...gate, calibratedConfidence: 82, marketProbability: 86, gapPP: 4 })?.metal, "GOLD");
 eq("84/82 thin books = Gold", assessMetal({ gateConfirmed: true, bookmakers: 5, calibratedConfidence: 84, marketProbability: 82, gapPP: 2 })?.metal, "GOLD");
 eq("79/78 = Gold", assessMetal({ ...gate, calibratedConfidence: 79, marketProbability: 78, gapPP: 1 })?.metal, "GOLD");
