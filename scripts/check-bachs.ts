@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 process.env.NEXTAUTH_SECRET ||= "check-bachs";
 
 async function main() {
-  const { bachsConfig, enabledMethods } = await import("../src/lib/payments/methods");
+  const { bachsConfig, bachsElementsEnabled, enabledMethods } = await import("../src/lib/payments/methods");
   const {
-    bachsMismatches, bachsRequest, decimalToMinor, newBachsReference,
+    bachsElementsScriptUrl, bachsMismatches, bachsRequest, bachsSessionBody,
+    decimalToMinor, newBachsReference,
     refundDecision, tierFromBachsReference, validCheckoutUrl, BachsError,
   } = await import("../src/lib/payments/bachs");
   const { PLAN_PRICING } = await import("../src/lib/pricing");
@@ -39,6 +40,32 @@ async function main() {
     ["BACHS"],
     "cutover: Bachs on, Paystack new checkouts off",
   );
+
+  // --- Elements flag: default off, needs hosted Bachs on, instant rollback.
+  assert.equal(bachsElementsEnabled({}), false);
+  assert.equal(bachsElementsEnabled({ ...sandbox, BACHS_ELEMENTS: "on" }), false, "Elements alone never enables checkout");
+  assert.equal(bachsElementsEnabled({ ...sandbox, BACHS_CHECKOUT_ENABLED: "on", BACHS_ELEMENTS: "on" }), true);
+  assert.equal(bachsElementsEnabled({ ...sandbox, BACHS_CHECKOUT_ENABLED: "on" }), false, "hosted stays default");
+  assert.equal(bachsElementsScriptUrl("live"), "https://checkout.bachs.io/v1/bachs.js");
+  assert.equal(bachsElementsScriptUrl("sandbox"), "https://sandbox-checkout.bachs.io/v1/bachs.js");
+
+  // --- Session body: server pricing identical hosted vs embedded.
+  for (const [tier, ngn] of [["VIP", 14900], ["PREMIUM", 29900]] as const) {
+    const base = { tier, email: "a@x.com", userId: "u1", reference: `bc_${tier}_p2_${"0".repeat(32)}`, site: "https://www.betgenius.ng" };
+    const hosted: any = bachsSessionBody({ ...base, uiMode: "hosted" });
+    const embedded: any = bachsSessionBody({ ...base, uiMode: "embedded" });
+    assert.equal(hosted.pricing.amount, `${ngn}.00`);
+    assert.equal(hosted.pricing.currency, "NGN");
+    assert.equal(hosted.ui_mode, undefined);
+    assert.equal(embedded.ui_mode, "embedded");
+    assert.deepEqual(embedded.pricing, hosted.pricing, "embedded never changes the price");
+    assert.equal(embedded.customer_bears_fee, false);
+    assert.equal(embedded.metadata.uiMode, "embedded");
+    assert.match(embedded.success_url, /dashboard\?paid=1&provider=bachs&reference=/);
+    const withProduct: any = bachsSessionBody({ ...base, uiMode: "embedded", productId: "prod_x" });
+    assert.equal(withProduct.product_cart[0].pricing.amount, `${ngn}.00`, "catalog product cannot override server price");
+    assert.equal(withProduct.pricing, undefined, "exactly one pricing source");
+  }
 
   // --- References / amounts / URLs.
   const ref = newBachsReference("PREMIUM");
@@ -119,7 +146,7 @@ async function main() {
     "definitive refusal is not ambiguous and not retried blindly",
   );
 
-  console.log("Bachs checks passed: flags/config isolation, references, amount/URL rules, session verification, refund policy, idempotent bounded client.");
+  console.log("Bachs checks passed: Elements flag/body, flags/config isolation, references, amount/URL rules, session verification, refund policy, idempotent bounded client.");
 }
 
 main().catch((error) => {

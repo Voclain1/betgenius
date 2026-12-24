@@ -36,6 +36,9 @@ MODES = {
     # promoted by an incoming secret. Enabling Bachs and disabling new
     # Paystack checkouts are separate, independently reversible decisions.
     "BACHS_CHECKOUT_ENABLED": {"off", "on"},
+    # Embedded Bachs Elements on /pricing: preserved on VPS, default off;
+    # off restores the hosted redirect instantly.
+    "BACHS_ELEMENTS": {"off", "on"},
     # Bachs environment is a host cutover decision like the flags above:
     # preserved from the VPS so a deploy can never silently drop live back
     # to sandbox (or promote sandbox to live via the incoming secret).

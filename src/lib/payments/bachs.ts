@@ -4,7 +4,7 @@ import { PLAN_PRICING, CHECKOUT_PRICE_VERSION, koboFor, type PaidTier } from "@/
 import { classifyPaymentAttempt } from "@/lib/paystack/failureCategory";
 import { PAID_PERIOD_MS } from "@/lib/paystack/entitlement";
 import { grantPayment } from "@/lib/payments/grant";
-import { bachsConfig, type BachsEnvironment } from "@/lib/payments/methods";
+import { bachsConfig, bachsElementsEnabled, type BachsEnvironment } from "@/lib/payments/methods";
 import { verifyBachsWebhook } from "@/lib/payments/bachs-signature";
 
 /**
@@ -207,9 +207,77 @@ function requireConfig() {
   return config;
 }
 
-export async function initializeBachs(input: { tier: PaidTier; userId: string; email: string }) {
+export type BachsUiMode = "hosted" | "embedded";
+
+/** Elements script host per environment (docs: never mix with /bachs.js). */
+export function bachsElementsScriptUrl(environment: BachsEnvironment): string {
+  return environment === "live"
+    ? "https://checkout.bachs.io/v1/bachs.js"
+    : "https://sandbox-checkout.bachs.io/v1/bachs.js";
+}
+
+function bachsProductId(tier: PaidTier, environment: BachsEnvironment): string | undefined {
+  return (
+    process.env[tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ??
+    (environment === "live"
+      ? tier === "PREMIUM"
+        ? "prod_fd7f7f171ebb4c08a30a"
+        : "prod_7c1dc1916e844453837c"
+      : undefined)
+  );
+}
+
+/**
+ * The checkout-session request body. Pure and asserted in check-bachs.ts:
+ * the amount always comes from PLAN_PRICING (VIP 14900 / Premium 29900 NGN),
+ * never the browser; embedded mode only adds ui_mode — pricing, reference,
+ * metadata and success/cancel URLs are identical to hosted, so webhook
+ * verification and exactly-once granting do not change.
+ */
+export function bachsSessionBody(input: {
+  tier: PaidTier;
+  email: string;
+  userId: string;
+  reference: string;
+  site: string;
+  uiMode: BachsUiMode;
+  productId?: string;
+}) {
+  const amount = `${PLAN_PRICING[input.tier].ngn}.00`;
+  return {
+    ...(input.productId
+      ? {
+          product_cart: [
+            {
+              product_id: input.productId,
+              quantity: 1,
+              pricing: { price_type: "fixed", amount },
+            },
+          ],
+        }
+      : { pricing: { amount, currency: "NGN" } }),
+    ...(input.uiMode === "embedded" ? { ui_mode: "embedded" } : {}),
+    customer_bears_fee: false,
+    customer: { email: input.email },
+    reference: input.reference,
+    metadata: { userId: input.userId, tier: input.tier, reference: input.reference, uiMode: input.uiMode },
+    // Embedded: success_url is the 3DS/issuer return page (redirect_status
+    // is a display hint only; the dashboard verify + webhook grant).
+    success_url: `${input.site}/dashboard?paid=1&provider=bachs&reference=${input.reference}`,
+    cancel_url: `${input.site}/pricing?checkout=cancelled`,
+    expires_in_minutes: 60,
+  };
+}
+
+async function createBachsSession(
+  input: { tier: PaidTier; userId: string; email: string },
+  uiMode: BachsUiMode,
+) {
   const config = requireConfig();
   if (!config.checkoutEnabled) throw new BachsError("Bachs checkout is not enabled", null, false);
+  if (uiMode === "embedded" && !bachsElementsEnabled()) {
+    throw new BachsError("Bachs embedded checkout is not enabled", null, false);
+  }
   const reference = newBachsReference(input.tier);
   const site = (process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "");
   // Reserve the immutable intent BEFORE the external request.
@@ -228,35 +296,25 @@ export async function initializeBachs(input: { tier: PaidTier; userId: string; e
       source: "CHECKOUT",
     },
   });
-  let created: { checkout_id?: string; checkout_url?: string; reference?: string | null };
+  let created: {
+    checkout_id?: string;
+    checkout_url?: string | null;
+    client_secret?: string;
+    reference?: string | null;
+  };
   try {
     created = await bachsRequest(config, "/checkout-sessions", {
       method: "POST",
       idempotencyKey: reference,
-      body: {
-        // Named catalog product when configured, so checkout shows
-        // "BetGenius VIP — 30 days" instead of a bare amount. The pricing
-        // override keeps the server amount authoritative; without product
-        // IDs we fall back to the raw-amount session.
-        ...((process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (config.environment === "live" ? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c") : undefined))
-          ? {
-              product_cart: [
-                {
-                  product_id: process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c"),
-                  quantity: 1,
-                  pricing: { price_type: "fixed", amount: `${PLAN_PRICING[input.tier].ngn}.00` },
-                },
-              ],
-            }
-          : { pricing: { amount: `${PLAN_PRICING[input.tier].ngn}.00`, currency: "NGN" } }),
-        customer_bears_fee: false,
-        customer: { email: input.email },
+      body: bachsSessionBody({
+        tier: input.tier,
+        email: input.email,
+        userId: input.userId,
         reference,
-        metadata: { userId: input.userId, tier: input.tier, reference },
-        success_url: `${site}/dashboard?paid=1&provider=bachs&reference=${reference}`,
-        cancel_url: `${site}/pricing?checkout=cancelled`,
-        expires_in_minutes: 60,
-      },
+        site,
+        uiMode,
+        productId: bachsProductId(input.tier, config.environment),
+      }),
     });
   } catch (error) {
     if (error instanceof BachsError && !error.ambiguous) {
@@ -270,7 +328,14 @@ export async function initializeBachs(input: { tier: PaidTier; userId: string; e
     // never reused (Bachs references are unique for good).
     throw error;
   }
-  if (!validCheckoutUrl(created.checkout_url) || !created.checkout_id || created.reference !== reference) {
+  const valid =
+    uiMode === "embedded"
+      ? Boolean(created.checkout_id) &&
+        typeof created.client_secret === "string" &&
+        created.client_secret.length > 0 &&
+        created.reference === reference
+      : validCheckoutUrl(created.checkout_url) && Boolean(created.checkout_id) && created.reference === reference;
+  if (!valid) {
     await prisma.paymentAttempt
       .update({ where: { reference }, data: { verifyError: "INVALID_CHECKOUT_RESPONSE" } })
       .catch(() => null);
@@ -280,7 +345,29 @@ export async function initializeBachs(input: { tier: PaidTier; userId: string; e
     where: { reference },
     data: { providerCheckoutId: created.checkout_id },
   });
-  return { link: created.checkout_url, reference };
+  return { created, reference, environment: config.environment };
+}
+
+export async function initializeBachs(input: { tier: PaidTier; userId: string; email: string }) {
+  const { created, reference } = await createBachsSession(input, "hosted");
+  return { link: created.checkout_url as string, reference };
+}
+
+/**
+ * Embedded (Bachs Elements) session: returns only the client_secret the
+ * browser needs to mount the Payment Element for THIS session, plus the
+ * environment-matched script URL. The secret key never leaves the server;
+ * granting still happens only via webhook/verify re-fetch, never from the
+ * browser confirm result.
+ */
+export async function initializeBachsElements(input: { tier: PaidTier; userId: string; email: string }) {
+  const { created, reference, environment } = await createBachsSession(input, "embedded");
+  return {
+    clientSecret: created.client_secret as string,
+    checkoutId: created.checkout_id as string,
+    reference,
+    scriptUrl: bachsElementsScriptUrl(environment),
+  };
 }
 
 export type BachsOutcome =

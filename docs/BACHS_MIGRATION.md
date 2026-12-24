@@ -134,3 +134,30 @@ analysis subscriptions to the provider; corridors depend on actual approval.
 Merchant approval + enabled corridors; sandbox qualification evidence;
 additive schema push; live keys/webhook as GitHub secrets; live smoke
 authorisation; merge and deploy approval. Until then Bachs stays off.
+
+## Bachs Elements (embedded checkout)
+
+`BACHS_ELEMENTS=on` (plus `BACHS_CHECKOUT_ENABLED=on`) mounts the Bachs
+Payment Element on `/pricing` instead of redirecting to hosted checkout:
+card, bank transfer, OPay, mobile money and crypto in one widget, brand
+appearance (night theme, `#00c853` primary, `#111820` background), our Pay
+button. Default off; flipping off restores the hosted redirect instantly
+(the hosted button also remains as an in-panel fallback, and Paystack /
+manual methods are untouched). The flag is preserved across deploys via
+`deploy/ops/merge-rollout-env.py`, default off, never promoted by the
+incoming secret.
+
+Server contract is unchanged: the session is created server-side with the
+`PLAN_PRICING` amount (VIP ₦14,900 / Premium ₦29,900), the immutable
+pending intent is reserved first, and only the session `client_secret`
+reaches the browser. `ui_mode: "embedded"` is the only request difference.
+Granting still happens only via the signed webhook / verify re-fetch
+exactly once — never from `confirmPayment` or the 3DS `redirect_status`.
+Script host follows `BACHS_ENVIRONMENT` (sandbox/live); never load the old
+`/bachs.js` overlay on the same page.
+
+Before enabling live: qualify in sandbox end to end (card + PIN/OTP,
+bank transfer, mobile money, decline, cancel, tab-close webhook grant,
+3DS return), confirm no CSP blocks `checkout.bachs.io` script/frames,
+then enable on the VPS and watch the first real payments in
+`/admin/payments`.
