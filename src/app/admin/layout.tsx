@@ -19,6 +19,7 @@ const groups: Array<{ title: string; items: Array<{ href: string; label: string 
   { title: "Every day", items: [
     { href: "/admin", label: "Overview" },
     { href: "/admin/review", label: "Review queue" },
+    { href: "/admin/paid-picks", label: "Paid Picks Review" },
     { href: "/admin/full-matches", label: "Full matches" },
     { href: "/admin/updates", label: "Published picks to re-check" },
     { href: "/admin/predictions", label: "All predictions" },

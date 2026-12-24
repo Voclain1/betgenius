@@ -35,17 +35,38 @@ export function paidOpsAlertsDue(s: PaidOpsSnapshot, now: Date, mode: string): P
 
 const LOCK_PREFIX = "paid-ops-alert:";
 
+/** Real inboxes only: a .local address can never receive a warning. */
+export function cleanAlertEmails(values: Array<string | null | undefined>): string[] {
+  return [...new Set(values.flatMap((v) => (v ?? "").split(",")).map((v) => v.trim().toLowerCase())
+    .filter((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && !v.endsWith(".local")))];
+}
+
+/** Where warnings go: the named inbox, else real admin accounts. */
+export async function paidAlertRecipients(): Promise<string[]> {
+  const named = cleanAlertEmails([process.env.PAID_OPS_ALERT_EMAIL]);
+  if (named.length) return named;
+  if ((process.env.PAID_METALS ?? "").trim().toLowerCase() === "off") return [];
+  const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { email: true } }).catch(() => []);
+  return cleanAlertEmails(admins.map((a) => a.email));
+}
+
+/** One plain test warning to the same inboxes. Never throws. */
+export async function sendPaidAlertTest(): Promise<{ ok: boolean; to: string[] }> {
+  const to = await paidAlertRecipients().catch(() => []);
+  if (!to.length) return { ok: false, to };
+  const r = await sendEmail({ to: to.join(","), subject: "BetGenius: warning emails are working",
+    text: "This is a test. Warning emails about VIP and Premium picks will come to this inbox.\n\nOpen Paid Picks Review in the admin area to decide waiting picks.",
+    html: "<p>This is a test. Warning emails about VIP and Premium picks will come to this inbox.</p><p>Open <strong>Paid Picks Review</strong> in the admin area to decide waiting picks.</p>" }).catch(() => ({ delivered: false }));
+  return { ok: r.delivered, to };
+}
+
 /** Send due alerts once each. Never throws; returns what it did. */
 export async function sendPaidOpsAlerts(now: Date = new Date()): Promise<{ sent: string[]; skipped: string | null }> {
   // Metals: admin must be alerted a day ahead, so fall back to admin
   // accounts when PAID_OPS_ALERT_EMAIL is unset instead of staying silent.
   try {
-    let to = process.env.PAID_OPS_ALERT_EMAIL?.trim();
-    if (!to && (process.env.PAID_METALS ?? "").trim().toLowerCase() !== "off") {
-      const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { email: true } }).catch(() => []);
-      to = admins.map((a) => a.email).filter(Boolean).join(",");
-    }
-    if (!to) return { sent: [], skipped: "PAID_OPS_ALERT_EMAIL not set" };
+    const to = (await paidAlertRecipients()).join(",");
+    if (!to) return { sent: [], skipped: "No warning email inbox is set up" };
     const snapshot = await loadPaidOpsSnapshot(3, now);
     const due = paidOpsAlertsDue(snapshot, now, (process.env.PAID_SELECTION_MODE ?? "shadow").toLowerCase());
     // Day-ahead supply forecast (metals): tomorrow/day-after below target or
@@ -61,8 +82,8 @@ export async function sendPaidOpsAlerts(now: Date = new Date()): Promise<{ sent:
         .then(() => true, () => false);
       if (!claimed) continue;
       const subject = `BetGenius paid feeds: ${a.cause.replace(/_/g, " ").toLowerCase()} (${a.day})`;
-      const text = `${a.detail}\n\nSee /admin/paid-ops for the day-by-day picture.`;
-      const r = await sendEmail({ to, subject, text, html: `<p>${escapeHtml(a.detail)}</p><p>See <code>/admin/paid-ops</code> for the day-by-day picture.</p>` });
+      const text = `${a.detail}\n\nOpen Paid Picks Review in the admin area to decide.`;
+      const r = await sendEmail({ to, subject, text, html: `<p>${escapeHtml(a.detail)}</p><p>Open <strong>Paid Picks Review</strong> in the admin area to decide.</p>` });
       if (r.delivered) sent.push(a.key);
       else await prisma.appLock.delete({ where: { key } }).catch(() => {}); // let the next run retry
     }
