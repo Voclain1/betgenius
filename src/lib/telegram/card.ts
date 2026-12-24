@@ -2,7 +2,7 @@ import sharp from "sharp";
 
 
 /** Daily-post card graphics, rendered server-side from the approved payload. */
-export type CardTemplate = "genius" | "goals" | "best" | "banker" | "straight" | "weekend" | "longshot" | "betday";
+export type CardTemplate = "genius" | "goals" | "best" | "banker" | "straight" | "weekend" | "longshot" | "midweek" | "midweeklongshot" | "betday";
 export interface CardPick { time: string; match: string; pick: string }
 export interface CardPayload {
   template: CardTemplate;
@@ -20,6 +20,8 @@ const THEMES: Record<CardTemplate, { bg: string; accent: string; kicker: string;
   banker: { bg: "#181204", accent: "#f5c518", kicker: "BANKER CARD", title: "Today's Banker Card", footer: "Full Banker card free with an account" },
   weekend: { bg: "#f7fbf7", accent: "#00a651", kicker: "WEEKEND BANKER", title: "Weekend Banker", footer: "Full card: betgenius.ng/predictions/weekend" },
   longshot: { bg: "#ffffff", accent: "#007c33", kicker: "WEEKEND LONGSHOT", title: "Weekend Longshot", footer: "Full card: betgenius.ng/predictions/weekend" },
+  midweek: { bg: "#f7fbf7", accent: "#00a651", kicker: "MIDWEEK BANKER", title: "Midweek Banker", footer: "Full card: betgenius.ng/predictions/midweek" },
+  midweeklongshot: { bg: "#ffffff", accent: "#007c33", kicker: "MIDWEEK LONGSHOT", title: "Midweek Longshot", footer: "Full card: betgenius.ng/predictions/midweek" },
   betday: { bg: "#ffffff", accent: "#007c33", kicker: "BET OF THE DAY", title: "Bet of the Day", footer: "betgenius.ng/predictions/bet-of-the-day" },
 };
 
@@ -49,7 +51,7 @@ function esc(s: string) {
 function clip(s: string, n: number) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
 
-/** Weekend/longshot: picks grouped by day label (time), club + short pick
+/** Weekend/longshot/midweek: picks grouped by day label (time), club + short pick
  * only, two columns under a full-width day header (Voclain, Dec 18, 2026). */
 function groupedRows(card: CardPayload, accent: string): string {
   const groups: { day: string; picks: CardPick[] }[] = [];
@@ -122,7 +124,7 @@ async function fetchCrest(url: string): Promise<Buffer | null> {
 export function renderCardSvg(card: CardPayload): string {
   if (card.template === "betday") return betdaySvg(card);
   const t = THEMES[card.template];
-  const grouped = card.template === "weekend" || card.template === "longshot";
+  const grouped = ["weekend","longshot","midweek","midweeklongshot"].includes(card.template);
   const picks = card.picks.slice(0, 8);
   const rowH = picks.length > 6 ? 80 : picks.length > 4 ? 96 : 118;
   const startY = 516;

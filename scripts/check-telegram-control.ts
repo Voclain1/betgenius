@@ -71,8 +71,8 @@ async function main() {
   const png = await renderCardPng({ template: "banker", dateLabel: "Thu 17 Dec",
     picks: [{ time: "20:00", match: "PSV vs Vitesse", pick: "Home win" }] });
   assert.equal(png.subarray(1, 4).toString(), "PNG");
-  // Weekend/longshot: day-grouped two-column club+pick cards.
-  for (const template of ["weekend", "longshot"] as const) {
+  // Weekend/longshot/midweek: day-grouped two-column club+pick cards.
+  for (const template of ["weekend", "longshot", "midweek", "midweeklongshot"] as const) {
     const grouped = await renderCardPng({ template, dateLabel: "Fri 18 - Sun 20 Dec", picks: [
       { time: "Fri 18 Dec", match: "Bayern", pick: "win either half" },
       { time: "Sat 19 Dec", match: "PSG", pick: "win" },
