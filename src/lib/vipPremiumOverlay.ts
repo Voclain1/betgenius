@@ -851,14 +851,20 @@ export function spareQuotaSlotsByDay(input: {
  * paid core and either
  *
  *   - it has not been attempted and is still more than GENERATE_FROM_HOURS
- *     from kickoff, i.e. inside (or ahead of) the pass's window; or
+ *     from kickoff; or
  *   - a dedicated draft for it is still in review (held for a fresh quote, or
  *     promoted and waiting to publish) and kickoff is more than
  *     SAME_DAY_GENERATE_FROM_HOURS away.
  *
- * After that — attempted with nothing promoted, or the window simply closed
- * because the market never priced a qualifying selection — ordinary curation
- * may fill the slot under its own floors, as before.
+ * The release point deliberately stays at GENERATE_FROM_HOURS even though
+ * the dedicated pass may now attempt inside it (paidMinLeadHours, 3h):
+ * holding the ordinary fallback until 3h would leave the paid feed empty
+ * all day on fixtures the market never qualifies for an attempt. Inside
+ * 12h ordinary curation fills the slot, and a late dedicated attempt can
+ * still run — if it promotes, the gate removes the ordinary paid tag.
+ *
+ * After that — attempted with nothing promoted, or inside the release
+ * point — ordinary curation may fill the slot under its own floors.
  */
 export function fixturesAwaitingDedicated(input: {
   rows: ReadonlyArray<{ id: string; leagueApiId: number | null; kickoff: Date | null; fixtureApiId: number | null; homeTeamApiId: number | null; awayTeamApiId: number | null }>;
@@ -873,7 +879,7 @@ export function fixturesAwaitingDedicated(input: {
     const key = paidFixtureKey(r);
     const untilKickoff = r.kickoff.getTime() - input.now.getTime();
     const attempted = r.fixtureApiId != null && input.attemptedFixtureApiIds.has(r.fixtureApiId);
-    if (!attempted && untilKickoff > paidMinLeadHours() * 3_600_000) awaiting.add(key);
+    if (!attempted && untilKickoff > GENERATE_FROM_HOURS * 3_600_000) awaiting.add(key);
     else if (input.openDraftKeys.has(key) && untilKickoff > SAME_DAY_GENERATE_FROM_HOURS * 3_600_000) awaiting.add(key);
   }
   return awaiting;

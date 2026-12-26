@@ -408,8 +408,8 @@ async function main() {
       const far = r("far", 20), near = r("near", 6), farBig = r("fb", 20, { league: 79 });
       eq("fallback: an unattempted core fixture still inside the pass's window waits for it", [...awaiting([far])], [curation.paidFixtureKey(far)]);
       eq("fallback: ...once attempted, ordinary curation may fill it", [...awaiting([far], [far.fixtureApiId])], []);
-      eq("fallback: ...still waiting inside 12h since the 3h lead (26 Dec 2026)", [...awaiting([near])], [curation.paidFixtureKey(near)]);
-      eq("fallback: ...or once the window closed (under 3h)", [...awaiting([r("closed", 2)])], []);
+      eq("fallback: ...released inside 12h even though attempts now run to 3h (26 Dec 2026)", [...awaiting([near])], []);
+      eq("fallback: ...and under 3h", [...awaiting([r("closed", 2)])], []);
       eq("fallback: a dedicated draft still in review keeps it waiting, even when near", [...awaiting([near], [near.fixtureApiId], [curation.paidFixtureKey(near)])], [curation.paidFixtureKey(near)]);
       eq("fallback: ...but never inside the last 2h", [...awaiting([r("last", 1)], [], [curation.paidFixtureKey(r("last", 1))])], []);
       eq("fallback: outside the paid core nothing waits", [...awaiting([farBig])], []);
