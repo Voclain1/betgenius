@@ -206,6 +206,7 @@
     "check:paid-thin-day": "tsx scripts/check-paid-thin-day.ts",
     "check:confidence-blend": "tsx scripts/check-confidence-blend.ts",
     "check:paid-metals": "tsx scripts/check-paid-metals.ts",
+    "check:narrative-reasoning": "tsx scripts/check-narrative-reasoning.ts",
     "check:paid-funnel": "tsx scripts/check-paid-funnel.ts",
     "check:paid-admin-controls": "tsx scripts/check-paid-admin-controls.ts"
   },

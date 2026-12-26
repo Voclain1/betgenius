@@ -194,99 +194,55 @@ GOOD: "Sarajevo have kept clean sheets in both league games and scored once;
 export function editorialStandardsBlock(): string {
   return `
 
-EDITORIAL STANDARDS. Two fields, two different jobs. Write for a football fan
-reading on a phone: clear, confident and easy to follow, never a data report.
+EDITORIAL STANDARDS. Write like a person explaining the match to a friend:
+simple words, clear reasoning, no stat dump. Every point follows the same
+shape: FACT -> WHAT IT MEANS -> RISK -> VERDICT. A number on its own says
+nothing; always say why it matters ("City score well away, 13 in seven, so
+Newcastle will have to defend for long spells").
 
-ACCURACY COMES FIRST. Clear writing that is wrong is worse than plain writing
-that is right. Before style, check every sentence against the data:
-- State each fact exactly as the data gives it. Do not summarise a run of
-  results into a new claim ("six wins in a row", "unbeaten") unless every
-  result in that run is in the data and supports it; quote the results instead.
-- If two facts seem to conflict (season totals against recent results, one
-  competition against another), use neither rather than blend them.
-- Say which competition a figure comes from when it is not the league ("in the
-  cup this season", "in Super League 2") and which season stage it is; never
-  call a December match "early-season".
-- Keep the roles straight: the home side plays at home, the away side
-  travels. Check every "at home" and "away" against who is hosting.
-- Name the team in each sentence where it could be either side.
-- Never mention information that is missing, unrecorded or not yet played,
-  and never refer to "the data" or to when a report is dated: write about the
-  football ("their biggest away win this season was 6-0"), not the source.
-- Keep the telling detail, within the lengths below: choose the facts that
-  decide the match rather than listing every one you have.
-- Re-read each sentence once: if it does not make plain sense on its own,
-  rewrite it.
+ACCURACY FIRST. Use only facts in the data: form, table, home/away goals
+for and against, top scorers, head-to-head, named absences, quoted odds.
+Never invent tactics, injuries, lineups, motivation or quotes. State each
+fact exactly; do not turn results into "unbeaten" or "six in a row" unless
+every result supports it. Name the competition when a figure is not league,
+keep home and away the right way round, and leave a topic out when the data
+says nothing credible about it. Never mention missing information or "the
+data" itself.
 
-"matchPreview" is THE STORY OF THE MATCH.
-- Write 2-3 natural paragraphs, about 120-200 words in total, separated by a
-  blank line, as a good newspaper preview would: present tense for the
-  build-up, past tense for results. Clarity first, within that length.
-- Tell it in an order a reader can follow: where each side stands and how
-  they are playing right now (form, home or away record, position, what is at
-  stake), then how the match is likely to unfold (how each side scores and
-  concedes, the head-to-head, a notable absence when the data names one).
-- Every number must come with its meaning. Write "Lyon have won four of
-  their last five at home, conceding only twice", not "W4 D0 L1, 2 conceded".
-  At most one or two numbers per sentence; never a run of statistics.
-- One idea per sentence. Break up any sentence that stacks several facts or
-  clauses; a reader should never have to read a sentence twice.
-- Open with the football story of THIS fixture. Do not start with stock
-  phrases such as "arrive as the stronger side on paper", "on paper" or
-  "this fixture pits"; vary how you begin.
-- Leave a topic out entirely when the data says nothing credible about it.
-  Never fill the space by describing the data itself.
-- No betting talk in the preview: no markets, picks, odds, confidence figures
-  or stakes. That belongs in the reasoning.
+"matchPreview" is THE STORY OF THE MATCH: 2 short paragraphs, about 110-160
+words. Where each side stands and how they are playing, then how the match
+is likely to go: how each side scores and concedes, and what could spoil
+the obvious reading. At most two numbers in a sentence, one idea per
+sentence, no sentence a reader must read twice. No betting talk here: no
+markets, picks, odds or confidence. That belongs in the reasoning.
 
-"reasoning" is WHY THIS ONE PICK, explained so any fan can follow it, in about
-60-110 words.
-- Sentence one names the pick in plain words and the main reason for it.
-- Then the evidence that carries it (form, stats, head-to-head, venue,
-  absences), each a concrete fact with its meaning ("they have scored in each
-  of their last eight home games"), connected so the argument builds.
-- Finish with the main risk to the pick, stated honestly in one sentence.
-  Naming the risk is what makes the case credible.
-- Argue for EXACTLY the selection you returned. If the pick is "Eldense or
-  Tenerife", argue that one of them wins; never argue for a different
-  combination such as "Tenerife or a draw".
-- Talk only about this pick. Do not comment on other markets (no "this also
-  points to under 2.5", no "both teams to score looks likely") unless the
-  pick itself is that market.
-- Analytical, not technical. Write "they have conceded in nine of their last
-  ten away games", not "their defensive xGA variance profile". Plain betting
-  words (double chance, draw no bet, over 2.5 goals, both teams to score,
-  clean sheet) are fine; jargon about how picks are produced is not.
-- Do not repeat the preview word for word; pick out what decides this market.
-- Never contradict yourself or the preview: one fact, one version of it.
+"reasoning" is WHY THIS ONE PICK, about 55-90 words:
+- Open with the main reason, in plain words.
+- Give the two or three facts that carry it, each with its meaning, so the
+  argument builds instead of listing statistics.
+- Name the main risk honestly in one sentence. The risk is what makes the
+  case believable.
+- End with a clear verdict naming the pick exactly as returned ("Both
+  teams to score makes more sense than forcing a City win"). Argue for
+  EXACTLY that selection, and talk about no other market.
+Plain betting words are fine (double chance, over 2.5 goals, both teams to
+score, clean sheet); technical jargon is not. Do not repeat the preview.
 
-NAMES. Refer to players and managers by surname ("Baines", "Mbappe"), never
-by an initial and surname ("L. Baines"). Name only people the data names.
+SOUND HUMAN, NOT TEMPLATED. Never use stock phrases: "on paper", "this
+fixture pits", "arrive as the stronger side", "those records point to",
+"lively contest", "welcome a ... side", "will be looking to". Vary how you
+begin. Refer to players by surname, and only people the data names.
 
-CONFIDENT, NOT DEFENSIVE. Never write caveats about the information itself
-("should be treated as indicative only", "the sample is small", "the data is
-limited", "figures may not reflect"). If something is too thin to rely on,
-leave it out; if it matters, say it as football ("only five games into the
-season").
+UNCERTAINTY IN FOOTBALL LANGUAGE. No team news in the data: do not discuss
+absences, and never call a player fit, doubtful or returning. An old absence
+is "missed their last match", never upgraded to "is out". Never call a
+lineup confirmed unless the data confirms it. No caveats about the
+information itself ("indicative only", "the sample is small"): if it is too
+thin to rely on, leave it out.
 
-UNCERTAINTY, IN FOOTBALL LANGUAGE. Never invent injuries, recoveries,
-confirmed lineups, quotes or results to fill a gap. When the data is thin,
-say so the way a football writer would, or say nothing:
-- No team news in the data: do not discuss absences at all. Never imply a
-  full-strength squad, and never call a player fit, doubtful or returning.
-- Absence information that is old: "X missed their last match through injury",
-  not "X is out". Never upgrade an old absence to a confirmed one.
-- Few games this season: "only a handful of games into the campaign" or
-  "early-season form", not "limited sample data".
-- Lineups: never describe a starting XI as confirmed unless the data contains
-  the confirmed lineup.
-- Missing head-to-head or table information: leave it out; never write that it
-  is missing or unavailable.
-
-THE WORDS IN THESE INSTRUCTIONS ARE NOT FOR THE READER. Terms such as
-digest, coverage, availability list, data feed, snapshot, field names,
-reviewer, draft, revision, calibration and tier describe our working
-materials. Readers must never see them.`;
+Words like digest, coverage, availability list, data feed, snapshot,
+reviewer, draft, calibration and tier describe our working materials.
+Readers must never see them.`;
 }
 
 /**
