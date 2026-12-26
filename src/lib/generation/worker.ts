@@ -48,7 +48,7 @@ import { autoPublishGoalsPrediction, backOffGoalsFixture, selectGoalsTargets } f
 import { COMBO_PASS_RUN_LIMIT, backOffComboFixture, comboPassMayFetch, comboPassMode, selectComboTargets, type ComboPlan } from "@/lib/comboPass";
 import { doublesQuotaRemaining } from "@/lib/doublesTargeting";
 import { BANKER_PASS_INTENT, BANKER_PASS_RUN_LIMIT, backOffBankerFixture, bankerPassMode, selectBankerTargets, settleBankerDraft, type BankerPlan } from "@/lib/bankerPass";
-import { VIP_PREMIUM_INTENT, VIP_PREMIUM_RUN_LIMIT } from "@/lib/vipPremiumOverlay";
+import { VIP_PREMIUM_INTENT, VIP_PREMIUM_RUN_LIMIT_MAX, paidRunLimit } from "@/lib/vipPremiumOverlay";
 import { backOffVipPremiumFixture, existingPicksOnFixture, selectVipPremiumTargets, type TargetSelection } from "@/lib/vipPremiumPipeline";
 import { EUROPEAN_CLUB_INTENT, EUROPEAN_LANE_POLICY } from "@/lib/europeanClubs";
 import {
@@ -881,7 +881,7 @@ export async function runEuropeanClubGeneration(opts: { authorId: string; now?: 
 }
 
 export type VipPremiumRunReport = RunReport & { vipPremium: Omit<TargetSelection, "targets"> & { targets: VipPremiumRunTarget[] } };
-type VipPremiumRunTarget = { fixture: string; kickoff: string; market: string; selection: string; marketProbability: number; bookmakers: number; quoteAgeMinutes: number };
+type VipPremiumRunTarget = { fixture: string; kickoff: string; market: string; selection: string; marketProbability: number; bookmakers: number; quoteAgeMinutes: number; lateAdd: boolean };
 
 /**
  * The dedicated VIP/PREMIUM pass, as an overlay on covered fixtures. See
@@ -924,8 +924,10 @@ async function runVipPremiumGenerationInner(opts: { authorId: string; limit?: nu
       return { ...base, ok: false, reason: `api-football daily budget nearly exhausted (${usage.remaining} left)`, elapsedMs: Date.now() - startedAt, vipPremium };
     }
 
-    const runLimit = Math.min(opts.limit ?? VIP_PREMIUM_RUN_LIMIT, VIP_PREMIUM_RUN_LIMIT);
-    const selection = await selectVipPremiumTargets(now, runLimit + batchLookahead(), { warmOdds: true });
+    // Up to 3 attempts, only when 3+ qualified fixtures are waiting
+    // (paidRunLimit); a thin queue keeps the old one-per-run behaviour.
+    const selection = await selectVipPremiumTargets(now, VIP_PREMIUM_RUN_LIMIT_MAX + batchLookahead(), { warmOdds: true });
+    const runLimit = Math.min(opts.limit ?? VIP_PREMIUM_RUN_LIMIT_MAX, paidRunLimit(selection.qualified));
     Object.assign(vipPremium, {
       ...selection,
       targets: selection.targets.map((t) => ({
@@ -936,6 +938,7 @@ async function runVipPremiumGenerationInner(opts: { authorId: string; limit?: nu
         marketProbability: Number(t.marketProbability.toFixed(1)),
         bookmakers: t.bookmakers,
         quoteAgeMinutes: Math.round(t.quoteAgeMs / 60000),
+        lateAdd: !!t.lateAdd,
       })),
     });
     base.claimed = selection.targets.length;

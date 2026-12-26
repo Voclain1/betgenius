@@ -224,11 +224,46 @@ export const PREMIUM_MARKET_FLOOR = 80;
 
 /**
  * Fixtures generated per run. A multi-market paid job takes ~25s (measured
- * 23.6–26.8s), which is the whole of cron-job.org's 30s client budget, so one
- * per run — the same reason the Goals pass takes one. At a run every 15 minutes
- * the daily quota (VIP_PREMIUM_DAILY_QUOTA) is still reachable within hours.
+ * 23.6–26.8s). One per run was sized for a 30s scheduler client budget, but
+ * on Boxing Day 2026 it was the artificial ceiling: quota 32/48 went mostly
+ * unspent (13 model calls that day) while qualified fixtures left the
+ * attempt window unattempted. So a run may now attempt up to
+ * VIP_PREMIUM_RUN_LIMIT_MAX fixtures, but ONLY when at least that many are
+ * qualified and waiting — a thin day still attempts one, exactly as before.
+ * Attempts run sequentially inside the worker's soft deadline, and the
+ * per-kickoff-day quota and daily spend cap are unchanged.
+ * PAID_RUN_LIMIT=1 rolls back with no deploy (clamp 1..3).
  */
 export const VIP_PREMIUM_RUN_LIMIT = 1;
+export const VIP_PREMIUM_RUN_LIMIT_MAX = 3;
+
+export function paidRunLimit(qualified: number, env: Record<string, string | undefined> = process.env): number {
+  const cap = clampEnvInt(env.PAID_RUN_LIMIT, VIP_PREMIUM_RUN_LIMIT_MAX, 1, VIP_PREMIUM_RUN_LIMIT_MAX);
+  return qualified >= cap ? cap : VIP_PREMIUM_RUN_LIMIT;
+}
+
+/**
+ * How close to kickoff the dedicated pass may still attempt a fixture.
+ * PAID_MIN_LEAD_HOURS, default 3, clamped 3..12. The old edge was
+ * GENERATE_FROM_HOURS (12): books price ~24h out, so the usable window was
+ * roughly 12-24h before kickoff and qualified fixtures died unattempted at
+ * the 12h edge. Inside 12h prices are firmer and more books quote; the
+ * fresh-quote gate, books floor, market band and model floors are
+ * unchanged, and auto-publication still refuses under
+ * PAID_MIN_PUBLISH_LEAD_MS. Picks attempted inside 12h are flagged as late
+ * adds (isLateAdd) so subscribers and admin can see they landed late.
+ * PAID_MIN_LEAD_HOURS=12 restores the old window with no deploy.
+ */
+export function paidMinLeadHours(env: Record<string, string | undefined> = process.env): number {
+  return clampEnvInt(env.PAID_MIN_LEAD_HOURS, 3, 3, GENERATE_FROM_HOURS);
+}
+
+/** A pick attempted/published inside the old 12h window edge is a late add. */
+export const PAID_LATE_ADD_WITHIN_HOURS = GENERATE_FROM_HOURS;
+export function isLateAdd(kickoff: Date, at: Date): boolean {
+  const lead = kickoff.getTime() - at.getTime();
+  return lead >= 0 && lead < PAID_LATE_ADD_WITHIN_HOURS * 3_600_000;
+}
 
 /**
  * Most fixtures one run will price itself. One api-football call each. The
@@ -342,6 +377,8 @@ export type OverlayCandidate = {
    * generates, and its own draft must be contextComplete to be published.
    */
   refreshesEarlyEvidence?: true;
+  /** Kickoff is inside the old 12h window edge: a late add if it promotes. */
+  lateAdd?: true;
 };
 
 /**
@@ -420,11 +457,11 @@ export function paidLookaheadHours(env: Record<string, string | undefined> = pro
   return Math.min(96, Math.max(GENERATE_UNTIL_HOURS, Math.round(raw)));
 }
 
-/** The paid-generation window: GENERATE_FROM_HOURS..paidLookaheadHours before kickoff. */
+/** The paid-generation window: paidMinLeadHours..paidLookaheadHours before kickoff. */
 export function inVipPremiumWindow(kickoff: Date, now: Date, env: Record<string, string | undefined> = process.env): boolean {
   const k = kickoff.getTime();
   if (Number.isNaN(k)) return false;
-  return k >= now.getTime() + GENERATE_FROM_HOURS * 3_600_000 && k <= now.getTime() + paidLookaheadHours(env) * 3_600_000;
+  return k >= now.getTime() + paidMinLeadHours(env) * 3_600_000 && k <= now.getTime() + paidLookaheadHours(env) * 3_600_000;
 }
 
 /**
@@ -511,6 +548,7 @@ export function planVipPremiumCandidates(input: {
       kickoff: l.kickoff, round: l.round,
       ...(viaSpare ? { viaSpareQuota: true as const } : {}),
       ...(refreshesEarlyEvidence ? { refreshesEarlyEvidence: true as const } : {}),
+      ...(isLateAdd(l.kickoff, input.now) ? { lateAdd: true as const } : {}),
     };
     if (viaSpare) spareEligible.push(candidate);
     if (!viaSpare || spareMode === "on") candidates.push(candidate);
@@ -774,7 +812,7 @@ export function spareQuotaSlotsByDay(input: {
   now: Date;
 }): Map<string, number> {
   const reserved = new Map<string, number>();
-  const earliest = input.now.getTime() + GENERATE_FROM_HOURS * 3_600_000;
+  const earliest = input.now.getTime() + paidMinLeadHours() * 3_600_000;
   // One reservation per real fixture: a rescheduled fixture can hold two ledger
   // rows (matchKey carries the UTC day) under one provider id. The later
   // kickoff wins; rows without an id are each reserved (conservative).
@@ -835,7 +873,7 @@ export function fixturesAwaitingDedicated(input: {
     const key = paidFixtureKey(r);
     const untilKickoff = r.kickoff.getTime() - input.now.getTime();
     const attempted = r.fixtureApiId != null && input.attemptedFixtureApiIds.has(r.fixtureApiId);
-    if (!attempted && untilKickoff > GENERATE_FROM_HOURS * 3_600_000) awaiting.add(key);
+    if (!attempted && untilKickoff > paidMinLeadHours() * 3_600_000) awaiting.add(key);
     else if (input.openDraftKeys.has(key) && untilKickoff > SAME_DAY_GENERATE_FROM_HOURS * 3_600_000) awaiting.add(key);
   }
   return awaiting;

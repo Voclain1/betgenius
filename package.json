@@ -205,7 +205,8 @@
     "check:odds-capture": "tsx scripts/check-odds-capture.ts",
     "check:paid-thin-day": "tsx scripts/check-paid-thin-day.ts",
     "check:confidence-blend": "tsx scripts/check-confidence-blend.ts",
-    "check:paid-metals": "tsx scripts/check-paid-metals.ts"
+    "check:paid-metals": "tsx scripts/check-paid-metals.ts",
+    "check:paid-funnel": "tsx scripts/check-paid-funnel.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

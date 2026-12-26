@@ -227,7 +227,8 @@ async function main() {
       overlay.PAID_WIDENED_LEAGUE_IDS.every((id: number) => !overlay.PAID_CORE_LEAGUE_IDS.includes(id) && ![44, 82, 142, 254].includes(id)));
     eq("overlay: paid scope is still the same 12 competitions",
       [...VIP_PROXY_LEAGUE_IDS].sort((a: number, b: number) => a - b), [39, 40, 45, 48, 61, 66, 78, 81, 135, 137, 140, 143]);
-    eq("overlay: under 12h to kickoff is outside the window", plan([fixture(4, { kickoffIn: 6 })]).skipped, { OUTSIDE_WINDOW: 1 });
+    eq("overlay: 6h to kickoff is inside the window since the 3h lead (26 Dec 2026), flagged late", plan([fixture(4, { kickoffIn: 6 })]).candidates.map((c: Any) => c.lateAdd), [true]);
+    eq("overlay: under 3h to kickoff is outside the window", plan([fixture(4, { kickoffIn: 2 })]).skipped, { OUTSIDE_WINDOW: 1 });
     eq("overlay: 50h to kickoff is inside the 72h look-ahead", plan([fixture(5, { kickoffIn: 50 })]).candidates.length, 1);
     eq("overlay: over 72h to kickoff is outside the window", plan([fixture(5, { kickoffIn: 80 })]).skipped, { OUTSIDE_WINDOW: 1 });
     eq("overlay: needs live match context on an ordinary row", plan([fixture(6, { context: false })]).skipped, { NO_MATCH_CONTEXT: 1 });
@@ -407,7 +408,8 @@ async function main() {
       const far = r("far", 20), near = r("near", 6), farBig = r("fb", 20, { league: 79 });
       eq("fallback: an unattempted core fixture still inside the pass's window waits for it", [...awaiting([far])], [curation.paidFixtureKey(far)]);
       eq("fallback: ...once attempted, ordinary curation may fill it", [...awaiting([far], [far.fixtureApiId])], []);
-      eq("fallback: ...or once the window closed with no qualifying market (under 12h)", [...awaiting([near])], []);
+      eq("fallback: ...still waiting inside 12h since the 3h lead (26 Dec 2026)", [...awaiting([near])], [curation.paidFixtureKey(near)]);
+      eq("fallback: ...or once the window closed (under 3h)", [...awaiting([r("closed", 2)])], []);
       eq("fallback: a dedicated draft still in review keeps it waiting, even when near", [...awaiting([near], [near.fixtureApiId], [curation.paidFixtureKey(near)])], [curation.paidFixtureKey(near)]);
       eq("fallback: ...but never inside the last 2h", [...awaiting([r("last", 1)], [], [curation.paidFixtureKey(r("last", 1))])], []);
       eq("fallback: outside the paid core nothing waits", [...awaiting([farBig])], []);

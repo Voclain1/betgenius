@@ -67,7 +67,8 @@ eq("lookahead clamp low", paidLookaheadHours({ PAID_LOOKAHEAD_HOURS: "24" }), 48
 eq("lookahead clamp high", paidLookaheadHours({ PAID_LOOKAHEAD_HOURS: "200" }), 96);
 eq("60h fixture in window", inVipPremiumWindow(new Date(now.getTime() + 60 * 3_600_000), now, {}), true);
 eq("80h fixture out of window", inVipPremiumWindow(new Date(now.getTime() + 80 * 3_600_000), now, {}), false);
-eq("6h fixture out (publish lead side)", inVipPremiumWindow(new Date(now.getTime() + 6 * 3_600_000), now, {}), false);
+eq("6h fixture in window since 3h lead (26 Dec 2026)", inVipPremiumWindow(new Date(now.getTime() + 6 * 3_600_000), now, {}), true);
+eq("2h fixture out (under 3h lead)", inVipPremiumWindow(new Date(now.getTime() + 2 * 3_600_000), now, {}), false);
 
 // Spare quota + quota env
 eq("spare quota default on", spareQuotaWideningMode({}), "on");
