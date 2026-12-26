@@ -3,6 +3,8 @@ import { loadPaidSupplyForecast } from "@/lib/paidSupplyForecast";
 import { paidAlertRecipients } from "@/lib/paidOpsAlert";
 import { loadPaidFunnel } from "@/lib/paidFunnelData";
 import PaidPicksClient from "./PaidPicksClient";
+import { vipPremiumQuotaRemaining, VIP_PREMIUM_DAILY_SPEND_CAP } from "@/lib/vipPremiumPipeline";
+import { paidAdminFixNote } from "@/lib/paidAdminControls";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +12,9 @@ const DAY = ["Today", "Tomorrow", "Day after tomorrow"];
 const MEDALS = [["PLATINUM", "Platinum"], ["GOLD", "Gold"], ["SILVER", "Silver"], ["BRONZE", "Bronze"]] as const;
 
 export default async function PaidPicksPage() {
-  const [queue, days, warningEmails, funnel] = await Promise.all([
+  const [queue, days, warningEmails, funnel, quotaRemaining] = await Promise.all([
     loadReviewQueue(), loadPaidSupplyForecast().catch(() => []), paidAlertRecipients().catch(() => []),
-    loadPaidFunnel().catch(() => null),
+    loadPaidFunnel().catch(() => null), vipPremiumQuotaRemaining().catch(() => 0),
   ]);
   return (
     <div className="space-y-8">
@@ -55,7 +57,7 @@ export default async function PaidPicksPage() {
           )}
         </section>
       )}
-      <PaidPicksClient picks={queue.paidReview} warningEmails={warningEmails} />
+      <PaidPicksClient picks={queue.paidReview} warningEmails={warningEmails} controls={{ quotaRemaining, spendCap: VIP_PREMIUM_DAILY_SPEND_CAP, fixNote: paidAdminFixNote(funnel?.stoppedBecause.map((r) => r.label) ?? []) }} />
     </div>
   );
 }
