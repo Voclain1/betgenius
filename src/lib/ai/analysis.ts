@@ -13,6 +13,7 @@ import { beforeExperimentalModel } from "@/lib/vipQuotaExperiment";
 import { AUTO_MARKET_TYPES, type MarketType, type Selection } from "@/lib/markets";
 import { certaintyProhibitionBlock } from "@/lib/certaintyLanguage";
 import { applyReaderClarity } from "@/lib/ai/readerClarity";
+import { applyNarrativeLint, narrativeIssues, verdictKeywords } from "@/lib/ai/narrativeLint";
 import { internalTerminologyProhibitionBlock, editorialStandardsBlock, reviewerDirectionBlock, mandatoryDirectionBlock, evidenceUpdateBlock } from "@/lib/houseVoice";
 import { stripUnsupportedClaims } from "@/lib/ai/evidenceClaims";
 import { isModelUnavailable, isQuotaExhausted } from "@/lib/ai/retry";
@@ -237,7 +238,7 @@ Rules:
 7. Output STRICT JSON matching this TypeScript type — no markdown fences, no commentary:
 
 {
-  "matchPreview": string,          // 2-3 PLAIN-TEXT paragraphs, about 120-200 words, telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
+  "matchPreview": string,          // 2 short PLAIN-TEXT paragraphs, about 90-150 words, telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
   "predictions": [
     {
       "marketType": "MATCH_WINNER" | "DOUBLE_CHANCE" | "OVER_UNDER" | "BTTS" | "CORRECT_SCORE" | "WIN_EITHER_HALF" | "DRAW_NO_BET" | "HT_FT" | "TEAM_TOTAL",
@@ -245,7 +246,7 @@ Rules:
       "overUnderLine": number,
       "overUnderDirection": "OVER" | "UNDER",
       "confidence": number,
-      "reasoning": string        // why THIS pick, about 60-110 words, explained clearly from the evidence (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
+      "reasoning": string        // why THIS pick, about 55-90 words, ending in a clear verdict naming the pick, explained clearly from the evidence (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
     }
   ],
   "keyFactors": string[]           // 3-6 bullet points
@@ -975,7 +976,21 @@ export function checkPredictionOutput(d: MatchDigest, label: string, result: AIP
     });
   }
   if (clear.removed.length || clear.dropped.length) console.warn(`[ai] ${label}: reader clarity removed ${clear.removed.length} sentence(s), dropped ${clear.dropped.length} pick(s) arguing a different selection`);
-  return { ...result, output: clear.output };
+  // Narrative lint (src/lib/ai/narrativeLint.ts): fact -> meaning -> risk ->
+  // verdict, no stat dump. Local and deterministic; it removes dump/stock
+  // sentences only when enough prose remains and NEVER rejects or retries —
+  // a retry would cost a second model call for a style fault.
+  const linted = applyNarrativeLint(clear.output);
+  if (linted.removed.length) console.warn(`[ai] ${label}: narrative lint removed ${linted.removed.length} stat-dump/stock sentence(s)`);
+  const first = linted.output.predictions?.[0];
+  const issues = narrativeIssues({
+    matchPreview: linted.output.matchPreview,
+    reasoning: first?.reasoning,
+    evidenceText: JSON.stringify(d),
+    verdictWords: first ? verdictKeywords(String(first.marketType ?? ""), first.selection, d.fixture.home, d.fixture.away) : [],
+  });
+  if (issues.length) console.warn(`[ai] ${label}: narrative lint ${issues.map((i) => `${i.code} (${i.field})`).join(", ")}`);
+  return { ...result, output: linted.output };
 }
 
 /**
