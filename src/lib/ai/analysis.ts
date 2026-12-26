@@ -238,7 +238,7 @@ Rules:
 7. Output STRICT JSON matching this TypeScript type — no markdown fences, no commentary:
 
 {
-  "matchPreview": string,          // 2 short PLAIN-TEXT paragraphs, about 90-150 words, telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
+  "matchPreview": string,          // 2 short PLAIN-TEXT paragraphs, about 110-160 words, telling the story of the match (see EDITORIAL STANDARDS), separated by a blank line
   "predictions": [
     {
       "marketType": "MATCH_WINNER" | "DOUBLE_CHANCE" | "OVER_UNDER" | "BTTS" | "CORRECT_SCORE" | "WIN_EITHER_HALF" | "DRAW_NO_BET" | "HT_FT" | "TEAM_TOTAL",

@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { editorialStandardsBlock } from "../src/lib/houseVoice";
-import { applyNarrativeLint, narrativeIssues, verdictKeywords, wordCount } from "../src/lib/ai/narrativeLint";
+import { applyNarrativeLint, narrativeIssues, PREVIEW_WORDS, verdictKeywords, wordCount } from "../src/lib/ai/narrativeLint";
 import { buildSystemPrompt } from "../src/lib/ai/analysis";
 
 let n = 0;
@@ -66,8 +66,9 @@ ok(!narrativeIssues({ reasoning: afterReasoning, evidenceText: evidence }).some(
 // ── 4. Prompt: standard present, shorter than before, no extra call ─────────
 {
   const block = editorialStandardsBlock();
+  ok(PREVIEW_WORDS.min === 80 && PREVIEW_WORDS.max === 180, "preview lint bounds track the 110-160 target");
   ok(block.length < 5756, `editorial block shorter than the old 5,756 chars (now ${block.length})`);
-  for (const phrase of ["FACT -> WHAT IT MEANS -> RISK -> VERDICT", "90-150", "55-90", "Never invent tactics, injuries, lineups", "clear verdict naming the pick", "on paper"])
+  for (const phrase of ["FACT -> WHAT IT MEANS -> RISK -> VERDICT", "110-160", "55-90", "Never invent tactics, injuries, lineups", "clear verdict naming the pick", "on paper"])
     ok(block.includes(phrase), "prompt carries: " + phrase);
   ok(!/\bAI\b|artificial intelligence/i.test(block), "no AI wording in the public-copy brief");
   const sys = buildSystemPrompt(["GENIUS"]);

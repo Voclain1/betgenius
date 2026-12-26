@@ -37,7 +37,7 @@ for (const mode of ["off", "tiered", "margin"] as const) {
   ok(sys.includes('"reasoning" is WHY THIS ONE PICK'), `distinct reasoning brief (${mode})`);
 }
 const sys = norm(buildSystemPrompt(["VIP"], "margin"));
-for (const topic of ["2 short paragraphs, about 90-150", "FACT -> WHAT IT MEANS -> RISK -> VERDICT", "how the match", "always say why it matters", "one idea per", "Vary how you"])
+for (const topic of ["2 short paragraphs, about 110-160", "FACT -> WHAT IT MEANS -> RISK -> VERDICT", "how the match", "always say why it matters", "one idea per", "Vary how you"])
   ok(sys.includes(topic), "preview brief covers: " + topic);
 ok(/No betting talk here/.test(sys), "preview carries no betting talk");
 ok(/simple words, clear reasoning/.test(sys) && /technical jargon is not/.test(sys) && /about 55-90 words/.test(sys), "reasoning is clear and non-technical, with a length ceiling (model spend, Dec 2026)");

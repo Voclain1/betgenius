@@ -209,7 +209,7 @@ keep home and away the right way round, and leave a topic out when the data
 says nothing credible about it. Never mention missing information or "the
 data" itself.
 
-"matchPreview" is THE STORY OF THE MATCH: 2 short paragraphs, about 90-150
+"matchPreview" is THE STORY OF THE MATCH: 2 short paragraphs, about 110-160
 words. Where each side stands and how they are playing, then how the match
 is likely to go: how each side scores and concedes, and what could spoil
 the obvious reading. At most two numbers in a sentence, one idea per

@@ -43,7 +43,7 @@ export const numberDensity = (text: string) =>
 
 export type NarrativeIssue = { code: string; field: string; detail: string };
 
-export const PREVIEW_WORDS = { min: 60, max: 170 } as const;
+export const PREVIEW_WORDS = { min: 80, max: 180 } as const;
 export const REASONING_WORDS = { min: 35, max: 105 } as const;
 const MAX_SENTENCE_WORDS = 34;
 const MAX_NUMBERS_PER_SENTENCE = 3;
@@ -120,7 +120,7 @@ export function narrativeIssues(input: {
 
 /**
  * Remove stat-dump and forced-phrase sentences when enough prose remains
- * (preview >= 50 words, reasoning >= 35). Never empties a field, never
+ * (preview >= 80 words, reasoning >= 35). Never empties a field, never
  * rejects: a thin-but-honest draft beats a paid retry.
  */
 export function applyNarrativeLint<T extends { matchPreview?: string; predictions?: Array<{ reasoning?: string }> }>(
@@ -141,7 +141,7 @@ export function applyNarrativeLint<T extends { matchPreview?: string; prediction
   return {
     output: {
       ...output,
-      ...(output.matchPreview !== undefined ? { matchPreview: clean(output.matchPreview, 50) } : {}),
+      ...(output.matchPreview !== undefined ? { matchPreview: clean(output.matchPreview, PREVIEW_WORDS.min) } : {}),
       ...(output.predictions
         ? { predictions: output.predictions.map((p) => ({ ...p, reasoning: clean(p.reasoning, REASONING_WORDS.min) })) }
         : {}),
