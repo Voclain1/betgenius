@@ -229,7 +229,7 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
                   <>
                     <div className="text-xs text-gray-500">{r.kickoff ? timeFmt.format(r.kickoff) : ""}{r.leagueName ? ` · ${r.leagueName}` : ""}</div>
                     <div className="mt-0.5 font-semibold">{home} vs {away}</div>
-                    <div className="mt-0.5 text-sm text-gray-300">{r.market}: <span className="font-semibold text-brand">{r.pick}</span>{r.odds != null ? ` @ ${r.odds.toFixed(2)}` : ""}</div>
+                    <div className="mt-0.5 text-sm text-gray-300">{r.market}: <span className="font-semibold text-brand">{r.pick}</span>{r.odds != null ? ` @ ${r.odds.toFixed(2)}` : ""}{r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000 ? <span className="text-amber-300"> · Added late</span> : null}</div>
                   </>
                 );
                 return slug ? (
