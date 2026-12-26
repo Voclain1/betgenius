@@ -12,7 +12,7 @@ import { lagosDateKey, lagosTodayBounds } from "@/lib/lagosDate";
 import { publishPaidPredictionAtomically, KickoffPassedError, PaidPublicationEvidenceError, setPredictionCategories } from "@/lib/predictions";
 import { findSelection, toBookmakerSelection, type FixtureOdds } from "@/lib/odds";
 import type { Selection } from "@/lib/markets";
-import { GENERATE_FROM_HOURS } from "@/lib/generation/window";
+
 import {
   devigProbability,
   evaluateMarketConfirmed,
@@ -67,6 +67,7 @@ import {
   spareQuotaSlotsByDay,
   spareQuotaWideningMode,
   paidLookaheadHours,
+  paidMinLeadHours,
   PAID_CORE_LEAGUE_IDS,
   type SpareQuotaMode,
   type OddsSkipReason,
@@ -85,6 +86,7 @@ export {
   PREMIUM_MARKET_FLOOR,
   VIP_PREMIUM_ODDS_WARM_LIMIT,
   VIP_PREMIUM_RUN_LIMIT,
+  VIP_PREMIUM_RUN_LIMIT_MAX,
   PAID_MIN_PUBLISH_LEAD_MS,
   type PaidTier,
   type VipPremiumTarget,
@@ -533,7 +535,7 @@ export async function selectVipPremiumTargets(
     anyLeague?: boolean;
   } = {},
 ): Promise<TargetSelection> {
-  const from = new Date(now.getTime() + GENERATE_FROM_HOURS * 3_600_000);
+  const from = new Date(now.getTime() + paidMinLeadHours() * 3_600_000);
   const until = new Date(now.getTime() + paidLookaheadHours() * 3_600_000);
   const [ledger, rows, attempts, backoffs] = await Promise.all([
     prisma.generationAttempt.findMany({

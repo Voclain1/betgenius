@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { QueueItem } from "@/lib/reviewQueue";
+import { paidAdminConfirmText, type PaidAdminAction } from "@/lib/paidAdminControls";
 
 const MEDAL: Record<string, string> = {
   PLATINUM: "Platinum — our strongest picks. Premium members only.",
@@ -17,11 +18,12 @@ async function post(body: unknown) {
   if (!res.ok || r.failed?.length) throw new Error(r.failed?.[0]?.error || r.error || "That did not work. Nothing was changed.");
 }
 
-export default function PaidPicksClient({ picks, warningEmails }: { picks: QueueItem[]; warningEmails: string[] }) {
+export default function PaidPicksClient({ picks, warningEmails, controls }: { picks: QueueItem[]; warningEmails: string[]; controls: { quotaRemaining: number; spendCap: number; fixNote: string } }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState<{ pick: QueueItem; action: "VIP" | "PREMIUM" | "REJECT" } | null>(null);
+  const [manual, setManual] = useState<PaidAdminAction | null>(null);
 
   async function run() {
     if (!confirm) return;
@@ -41,6 +43,20 @@ export default function PaidPicksClient({ picks, warningEmails }: { picks: Queue
     finally { setBusy(""); }
   }
 
+
+  async function runManual() {
+    if (!manual) return;
+    setBusy("manual"); setNote("");
+    try {
+      const res = await fetch("/api/admin/paid-picks/actions", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: manual, confirm: true, idempotencyKey: crypto.randomUUID() }) });
+      const r = await res.json().catch(() => ({}));
+      setNote(r.message || r.error || "That did not work. Nothing was forced through.");
+      setManual(null); router.refresh();
+    } catch { setNote("That did not work. Nothing was forced through."); }
+    finally { setBusy(""); }
+  }
+
   async function testEmail() {
     setBusy("email"); setNote("");
     const res = await fetch("/api/admin/paid-picks/test-email", { method: "POST" });
@@ -52,6 +68,18 @@ export default function PaidPicksClient({ picks, warningEmails }: { picks: Queue
   return (
     <div className="space-y-8">
       {note && <p className="rounded-xl border border-brand-border bg-brand-card p-3 text-sm text-gray-100" role="status">{note}</p>}
+
+      <section className="card space-y-3">
+        <h2 className="text-xl font-bold text-gray-100">Generate, retry or fix</h2>
+        <p className="text-sm text-gray-300">You can run the paid-pick check yourself at any time. It refreshes bookmaker prices and tries again through the normal route. <strong className="text-gray-100">The quality bar does not move</strong> — same checks, same medals, Bronze still waits for your decision, published picks are never changed.</p>
+        <p className="text-sm text-gray-400">{controls.fixNote} Tries left today: <strong className="text-gray-100">{controls.quotaRemaining} of {controls.spendCap}</strong>. One manual run every 10 minutes.</p>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={!!busy} onClick={() => setManual("generate")} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Generate now</button>
+          <button disabled={!!busy} onClick={() => setManual("retry")} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100 disabled:opacity-50">Retry last check</button>
+          <button disabled={!!busy} onClick={() => setManual("fix")} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100 disabled:opacity-50">Fix and re-check</button>
+        </div>
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-xl font-bold text-gray-100">Picks waiting for your decision ({picks.length})</h2>
         {!picks.length && <p className="card text-sm text-gray-300">Nothing is waiting. Every paid pick has been decided.</p>}
@@ -88,6 +116,20 @@ export default function PaidPicksClient({ picks, warningEmails }: { picks: Queue
           : <p className="text-sm text-gray-300"><span className="font-bold text-red-300">Not set up.</span> No real admin inbox was found, so warnings cannot be sent.</p>}
         <button disabled={!!busy || !warningEmails.length} onClick={testEmail} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100 disabled:opacity-50">Send me a test email</button>
       </section>
+
+
+      {manual && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-brand-border bg-brand-card p-5">
+            <h2 className="text-lg font-bold text-gray-100">Are you sure?</h2>
+            <p className="text-sm text-gray-300">{paidAdminConfirmText(manual, controls.quotaRemaining, controls.spendCap)}</p>
+            <div className="flex gap-2">
+              <button disabled={!!busy} onClick={runManual} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-black disabled:opacity-50">{busy ? "Working…" : "Yes, do it"}</button>
+              <button disabled={!!busy} onClick={() => setManual(null)} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirm && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true">

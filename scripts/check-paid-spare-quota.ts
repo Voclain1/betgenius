@@ -79,7 +79,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
   check("2 8 quota - 4 attemptable core = 4", slots() === 4);
   check("2 attempts already used are subtracted", slots({ used: new Map([[day, 3]]) }) === 1);
   check("2 an attempted core fixture is not reserved twice", slots({ used: new Map([[day, 1]]), attempted: new Set([core[0].fixtureApiId]) }) === 4);
-  check("2 a core fixture inside 12h of kickoff is no longer reserved", spareQuotaSlotsByDay({ days: [lagosDateKey(new Date(NOW.getTime() + 6 * H))], coreLedger: [fx(5, CORE, 6).ledger], attempted: new Set(), used: new Map(), quota: 8, now: NOW }).get(lagosDateKey(new Date(NOW.getTime() + 6 * H))) === 8);
+  check("2 a core fixture 6h out is still reserved since the 3h lead (26 Dec 2026)", spareQuotaSlotsByDay({ days: [lagosDateKey(new Date(NOW.getTime() + 6 * H))], coreLedger: [fx(5, CORE, 6).ledger], attempted: new Set(), used: new Map(), quota: 8, now: NOW }).get(lagosDateKey(new Date(NOW.getTime() + 6 * H))) === 7);
   check("2 PENDING core rows are reserved too (they may still be covered)", slots({ coreLedger: [...core.map((c) => c.ledger), fx(6, CORE, 34, { status: "PENDING" }).ledger] }) === 3);
   check("2 ABANDONED core rows are not reserved", slots({ coreLedger: [...core.map((c) => c.ledger), fx(7, CORE, 34, { status: "ABANDONED" }).ledger] }) === 4);
   check("2 non-core rows never reserve", slots({ coreLedger: [...core.map((c) => c.ledger), fx(8, WIDE, 34).ledger] }) === 4);
@@ -238,7 +238,7 @@ check("1 anything else is the default on", ["yes", "true", "1", "enabled", ""].e
   check("8 rows without a provider id are each reserved (conservative)", slots([row(null, "2026-11-06T15:00:00Z"), row(null, "2026-11-06T16:00:00Z")], ["2026-11-06"]).get("2026-11-06") === 6);
   check("8 a 23:30 UTC kickoff counts on the next Lagos day", (() => { const m = slots([row(3, "2026-11-06T23:30:00Z")], ["2026-11-06", "2026-11-07"]); return m.get("2026-11-06") === 8 && m.get("2026-11-07") === 7; })());
   check("8 exactly 12h before kickoff is still attemptable, so reserved", slots([row(4, "2026-11-05T20:00:00Z")], ["2026-11-05"]).get("2026-11-05") === 7);
-  check("8 one minute inside 12h is no longer reserved", slots([row(5, "2026-11-05T19:59:00Z")], ["2026-11-05"]).get("2026-11-05") === 8);
+  check("8 one minute inside 12h is still reserved since the 3h lead (26 Dec 2026)", slots([row(5, "2026-11-05T19:59:00Z")], ["2026-11-05"]).get("2026-11-05") === 7);
   check("8 PENDING and FAILED rows are reserved, ABANDONED are not", slots([row(6, "2026-11-06T15:00:00Z", "PENDING"), row(7, "2026-11-06T16:00:00Z", "FAILED"), row(8, "2026-11-06T17:00:00Z", "ABANDONED")], ["2026-11-06"]).get("2026-11-06") === 6);
   check("8 an attempt on a reserved fixture is counted once (in used, not reserved)", slots([row(9, "2026-11-06T15:00:00Z")], ["2026-11-06"], new Map([["2026-11-06", 1]]), new Set([9])).get("2026-11-06") === 7);
   check("8 limitation pinned: a core fixture not yet in the ledger is not reserved", slots([], ["2026-11-06"]).get("2026-11-06") === 8);
