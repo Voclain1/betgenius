@@ -30,7 +30,8 @@ import { PREDICTION_CATEGORIES, type PredictionCategory, type SubscriptionStatus
 export const dynamic = "force-dynamic";
 import { tierFromCheckoutReference } from "@/lib/paystack/checkoutReference";
 import { PLAN_PRICING, type PaidTier } from "@/lib/pricing";
-import { groupByMetal, metalOf, paidMetalsEnabled, METAL_LABEL } from "@/lib/paidMetals";
+import { metalOf, paidMetalsEnabled, METAL_LABEL } from "@/lib/paidMetals";
+import { rankPaidSlate } from "@/lib/paidSlate";
 
 export const metadata: Metadata = {
   title: "My Account",
@@ -177,15 +178,17 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
   const allRows = [...premiumRows, ...vipRows];
   // Metals: Platinum (Premium only) / Gold / Silver / Bronze sections.
   // Unmetalled legacy rows fall under Silver so nothing vanishes.
-  const sections = paidMetalsEnabled()
-    ? groupByMetal(allRows, (r) => metalOf(r) ?? "SILVER").map((g) => ({
-        label: `${METAL_LABEL[g.metal]} picks`,
+  const slate = rankPaidSlate(allRows, (r) => metalOf(r) ?? "SILVER");
+  const sections: Array<{label:string;body:string;href:string;rows:typeof allRows}> = paidMetalsEnabled()
+    ? slate.sections.map((g) => ({
+        label: `${METAL_LABEL[g.metal]} — ${g.title}`,
+        body: `${g.body} ${g.stake}.`,
         href: g.metal === "PLATINUM" ? "/predictions/premium" : "/predictions/vip",
         rows: g.rows,
       }))
     : [
-        ...(paidTier === "PREMIUM" ? [{ label: "Premium picks", href: "/predictions/premium", rows: premiumRows }] : []),
-        { label: "VIP picks", href: "/predictions/vip", rows: vipRows },
+        ...(paidTier === "PREMIUM" ? [{ label: "Premium picks", body: "", href: "/predictions/premium", rows: premiumRows }] : []),
+        { label: "VIP picks", body: "", href: "/predictions/vip", rows: vipRows },
       ];
   const nav = [
     ...(paidTier === "PREMIUM" ? [{ href: "/predictions/premium", label: "Premium" }] : []),
@@ -218,7 +221,7 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
       </nav>
       {sections.map((section) => (
         <div key={section.label} className="space-y-3">
-          <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />
+          <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />{section.body ? <p className="text-sm text-gray-400">{section.body}</p> : null}
           {section.rows.length ? (
             <div className="divide-y divide-brand-border overflow-hidden rounded-xl border border-brand-border bg-brand-card">
               {section.rows.map((r) => {

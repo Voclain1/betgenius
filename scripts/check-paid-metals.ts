@@ -51,8 +51,8 @@ const surv = selectFixtureSurvivors([
   { id: "c", marketType: "OVER_UNDER", score: 80 },
   { id: "d", marketType: "BTTS", score: 70 },
 ], metalConfig({}));
-eq("promote result+goals families", surv.promote.map((x) => x.id), ["a", "c"]);
-eq("retain twin + third family, discard none", surv.retain.map((x) => x.id), ["b", "d"]);
+eq("one pick per game", surv.promote.map((x) => x.id), ["a"]);
+eq("retain others, discard none", surv.retain.map((x) => x.id), ["b", "c", "d"]);
 eq("unlimited per fixture env", selectFixtureSurvivors([
   { id: "a", marketType: "MATCH_WINNER", score: 90 },
   { id: "c", marketType: "OVER_UNDER", score: 80 },
@@ -81,7 +81,7 @@ const conflict = paidPublishFixture(
    { id: "z", provenance: "STANDARD_CURATED", marketType: "MATCH_WINNER", selection: { value: "AWAY" }, status: "PUBLISHED" }],
   true,
 );
-eq("goals pick beside result pick: no conflict", conflict.conflictingDedicated, false);
+eq("one pick per game: conflict", conflict.conflictingDedicated, true);
 // Day-ahead alerts
 const fc: PaidDayForecast[] = [
   { day: "2026-12-24", offset: 0, publishedVip: 2, publishedPremium: 0, byMetal: { PLATINUM: 0, GOLD: 1, SILVER: 1, BRONZE: 0 }, awaitingReview: 3, coveredFixtures: 40 },

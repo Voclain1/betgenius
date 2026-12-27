@@ -95,7 +95,7 @@ export function metalConfig(env: Record<string, string | undefined> = process.en
     bronzeMinMarket: num(env, "PAID_METAL_BRONZE_MIN_MARKET", 68, 50, 95),
     bronzeMaxGapPP: num(env, "PAID_METAL_BRONZE_MAX_GAP_PP", 15, 0, 40),
     bronzeMinBookmakers: num(env, "PAID_METAL_BRONZE_MIN_BOOKMAKERS", 3, 1, 20),
-    maxPerFixture: num(env, "PAID_METAL_MAX_PER_FIXTURE", 2, 0, 10),
+    maxPerFixture: num(env, "PAID_METAL_MAX_PER_FIXTURE", 1, 0, 10),
   };
 }
 
