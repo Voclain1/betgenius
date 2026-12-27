@@ -96,7 +96,7 @@ export function formatPaidAmount(amountMinor: number, currency: string | null): 
   return formatNgn(Math.round(amountMinor / 100));
 }
 
-export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountLabel?: string; reference: string; paidAt: Date; accessUntil: Date | null }): RenderedEmail {
+export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountLabel?: string; reference: string; paidAt: Date; accessUntil: Date | null; paidTelegramInviteUrl?: string | null }): RenderedEmail {
   const name = TIER_NAME[input.tier];
   const until = input.accessUntil ? formatLagosDate(input.accessUntil) : null;
   const rows: [string, string][] = [
@@ -118,12 +118,18 @@ export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountL
         paragraphsHtml(`Thank you. Your payment went through and your ${name} picks are unlocked now.`) +
         table +
         button(`Open ${name} picks`, absoluteUrl(input.tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip")) +
+        (input.paidTelegramInviteUrl
+          ? paragraphsHtml("Your picks also post in our private Telegram channel for active members. Please don't share the invite link.") +
+            button("Join BetGenius VIP & Premium on Telegram", input.paidTelegramInviteUrl)
+          : "") +
         paragraphsHtml("This is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends."),
     }),
     text:
       `Payment received. ${name} is active.\n\n` +
       rows.map(([k, v]) => `${k}: ${v}`).join("\n") +
-      `\n\nOpen your picks: ${absoluteUrl(input.tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip")}\n\nThis is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends.` +
+      `\n\nOpen your picks: ${absoluteUrl(input.tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip")}` +
+      (input.paidTelegramInviteUrl ? `\n\nJoin the private Telegram channel for active members (please don't share the invite): ${input.paidTelegramInviteUrl}` : "") +
+      `\n\nThis is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends.` +
       TEXT_FOOTER,
   };
 }
@@ -242,7 +248,7 @@ export type PickLine = {
   href: string;
 };
 
-export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; picks: PickLine[]; unsubscribeUrl: string | null; feedHref: string }): RenderedEmail {
+export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; picks: PickLine[]; unsubscribeUrl: string | null; feedHref: string; paidTelegramInviteUrl?: string | null }): RenderedEmail {
   const name = TIER_NAME[input.tier];
   const count = input.picks.length;
   // Premium includes VIP access, so its email carries both tiers in labelled
@@ -295,10 +301,14 @@ export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; pick
       bodyHtml:
         paragraphsHtml("Kickoff times are Lagos time. Picks can be updated or added during the day — the site always has the latest.") +
         sectionHtml +
-        button(`See all ${name} picks`, input.feedHref),
+        button(`See all ${name} picks`, input.feedHref) +
+        (input.paidTelegramInviteUrl
+          ? paragraphsHtml("These picks also post in the private Telegram channel for active members. Please don't share the invite link.") +
+            button("Open BetGenius VIP & Premium on Telegram", input.paidTelegramInviteUrl)
+          : ""),
       footerHtml: footer.html,
     }),
-    text: `${subjectName} picks for ${input.dateLabel}\n\nKickoff times are Lagos time. The site always has the latest.\n\n${textRows}\n\nAll picks: ${input.feedHref}${TEXT_FOOTER}${footer.text}`,
+    text: `${subjectName} picks for ${input.dateLabel}\n\nKickoff times are Lagos time. The site always has the latest.\n\n${textRows}\n\nAll picks: ${input.feedHref}` + (input.paidTelegramInviteUrl ? `\n\nPrivate Telegram channel for active members (please don't share the invite): ${input.paidTelegramInviteUrl}` : "") + `${TEXT_FOOTER}${footer.text}`,
   };
 }
 

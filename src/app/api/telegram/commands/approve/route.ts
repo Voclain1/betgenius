@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { telegramChannel, telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
+import { telegramControlAuth, telegramTargetChannel, telegramTargetConfig, type TelegramTarget } from "@/lib/telegram/control";
 import { renderCardPng, renderLogoPng, type CardPayload } from "@/lib/telegram/card";
 import { fetchPhotoUrl } from "@/lib/telegram/photoUrl";
 
@@ -37,8 +37,15 @@ export async function POST(request: Request) {
   const parsed = ApprovalBody.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
-  let config: ReturnType<typeof telegramControlConfig>;
-  try { config = telegramControlConfig(); } catch {
+  // Resolve named target from the previewed payload; destination id is
+  // server-env only and must match the channel recorded at preview time.
+  const previewed = await prisma.telegramCommand.findUnique({
+    where: { id: parsed.data.commandId }, select: { payload: true },
+  });
+  const target: TelegramTarget =
+    (previewed?.payload as { target?: string } | null)?.target === "paid" ? "paid" : "free";
+  let config: ReturnType<typeof telegramTargetConfig>;
+  try { config = telegramTargetConfig(target); } catch {
     return NextResponse.json({ error: "Telegram control is unavailable" }, { status: 503 });
   }
 
@@ -81,10 +88,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Command integrity or destination check failed" }, { status: 409 });
   }
 
-  const payload = command.payload as unknown as { action: string; text?: string; messageId?: number; card?: CardPayload; photoUrl?: string; buttons?: Array<{ label: string; url: string }> };
-  let outcome: Awaited<ReturnType<ReturnType<typeof telegramChannel>["sendText"]>>;
+  const payload = command.payload as unknown as { target?: TelegramTarget; action: string; text?: string; messageId?: number; card?: CardPayload; photoUrl?: string; buttons?: Array<{ label: string; url: string }> };
+  let outcome: Awaited<ReturnType<ReturnType<typeof telegramTargetChannel>["sendText"]>>;
   try {
-    const bot = telegramChannel();
+    const bot = telegramTargetChannel(target);
     switch (payload.action) {
       case "send": outcome = await bot.sendText(payload.text ?? "", payload.buttons); break;
       case "sendPhoto": outcome = await bot.sendPhoto(payload.photoUrl ? await fetchPhotoUrl(payload.photoUrl) : await renderCardPng(payload.card!), payload.text ?? "", payload.buttons); break;

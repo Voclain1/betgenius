@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { telegramControlAuth, telegramControlConfig } from "@/lib/telegram/control";
+import { telegramControlAuth, telegramTargetChannel, telegramTargetConfig } from "@/lib/telegram/control";
+import { assessPaidChannel } from "@/lib/paidTelegram";
 import { isAllowedPhotoUrl } from "@/lib/telegram/photoUrl";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PreviewBody = z.object({
+  // Named server-env target only; never a caller-supplied chat id.
+  target: z.enum(["free", "paid"]).default("free"),
   action: z.enum(["send", "sendPhoto", "edit", "delete", "pin", "unpin", "setTitle", "setDescription", "setPhoto"]),
   idempotencyKey: z.string().uuid(),
   text: z.string().min(1).max(4096).optional(),
@@ -96,8 +99,8 @@ export async function POST(request: Request) {
   const parsed = PreviewBody.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
-  let config: ReturnType<typeof telegramControlConfig>;
-  try { config = telegramControlConfig(); } catch { return unavailable(); }
+  let config: ReturnType<typeof telegramTargetConfig>;
+  try { config = telegramTargetConfig(parsed.data.target); } catch { return unavailable(); }
 
   const { idempotencyKey, ...payload } = parsed.data;
   const payloadHash = hashPayload(payload);
@@ -141,6 +144,16 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   if (!telegramControlAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const url = new URL(request.url);
+  if (url.searchParams.get("check") === "paid-channel") {
+    // Read-only getChat branding/protection check; sends nothing.
+    try {
+      const outcome = await telegramTargetChannel("paid").getChat();
+      if (outcome.status !== "ok") {
+        return NextResponse.json({ target: "paid", reachable: false, status: outcome.status }, { status: 502 });
+      }
+      return NextResponse.json({ target: "paid", reachable: true, check: assessPaidChannel(outcome.result) });
+    } catch { return unavailable(); }
+  }
   const rawLimit = Number(url.searchParams.get("limit") ?? "20");
   const take = Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 50)) : 20;
   const commands = await prisma.telegramCommand.findMany({
