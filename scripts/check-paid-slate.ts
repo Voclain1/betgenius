@@ -1,0 +1,13 @@
+import assert from "node:assert";
+import { rankPaidSlate } from "../src/lib/paidSlate";
+import { metalConfig, selectFixtureSurvivors } from "../src/lib/paidMetals";
+import { vipPremiumOddsToWarm } from "../src/lib/vipPremiumOverlay";
+const rows=[{id:"a",homeTeam:"Genk",awayTeam:"Lommel",kickoff:new Date("2026-12-27T16:00Z"),confidence:76,odds:1.2},{id:"b",homeTeam:"Genk",awayTeam:"Lommel",kickoff:new Date("2026-12-27T16:00Z"),confidence:79,odds:1.25},{id:"c",homeTeam:"A",awayTeam:"B",kickoff:new Date("2026-12-27T18:00Z"),confidence:72,odds:1.6}];
+const slate=rankPaidSlate(rows,r=>r.id==="b"?"GOLD":r.id==="a"?"SILVER":"BRONZE");
+assert.equal(slate.games,2);assert.deepEqual(slate.sections.map(s=>s.metal),["GOLD","BRONZE"]);assert.equal(slate.sections[0].rows[0].id,"b");
+assert.equal(metalConfig({}).maxPerFixture,1);
+assert.equal(selectFixtureSurvivors([{id:"a",marketType:"MATCH_WINNER",score:90},{id:"c",marketType:"OVER_UNDER",score:80}]).promote.length,1);
+const now=new Date("2026-12-27T08:00Z");const cand=(id:string,h:number)=>({matchKey:id,kickoff:new Date(now.getTime()+h*3600000)} as any);
+const due=vipPremiumOddsToWarm([cand("t1",2),cand("t2",3),cand("t3",4),cand("t4",5),cand("m1",30),cand("m2",40)],new Map(),now,4);
+assert.equal(due.filter(c=>c.kickoff.getTime()-now.getTime()>86400000).length,2);
+console.log("check-paid-slate PASS");

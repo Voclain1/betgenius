@@ -278,7 +278,7 @@ async function main() {
     const [c20, c30] = cands([[20, 20], [21, 30]]);
     const q = (entries: Array<[Any, Any]>) => new Map(entries.map(([c, v]) => [c.matchKey, v]));
     eq("warm: an unpriced candidate inside 24h is priced", overlay.vipPremiumOddsToWarm([c20], q([]), NOW).length, 1);
-    eq("warm: 24–48h out is never priced (books do not quote paid scope that early)", overlay.vipPremiumOddsToWarm([c30], q([]), NOW).length, 0);
+    eq("warm: 24–72h out is priced early so tomorrow banks (27 Dec)", overlay.vipPremiumOddsToWarm([c30], q([]), NOW).length, 1);
     eq("warm: a quote the gate can already read costs nothing", overlay.vipPremiumOddsToWarm([c20], q([[c20, { oddsJson: oddsFor(82), fetchedAt: new Date(NOW.getTime() - 60 * 60_000), lastAttemptAt: null }]]), NOW).length, 0);
     eq("warm: a stale quote is re-priced", overlay.vipPremiumOddsToWarm([c20], q([[c20, { oddsJson: oddsFor(82), fetchedAt: new Date(NOW.getTime() - 3 * H), lastAttemptAt: new Date(NOW.getTime() - 3 * H) }]]), NOW).length, 1);
     eq("warm: an empty fetch 30m ago is not re-asked", overlay.vipPremiumOddsToWarm([c20], q([[c20, { oddsJson: null, fetchedAt: null, lastAttemptAt: new Date(NOW.getTime() - 30 * 60_000) }]]), NOW).length, 0);
@@ -320,7 +320,7 @@ async function main() {
     eq("warm-band record: targets are never listed", r.warmBandSkips.some((s: Any) => r.targets.some((t: Any) => t.matchKey === s.matchKey)), false);
     const [far] = cands([[35, 30]]);
     const rf = overlay.qualifyVipPremiumTargets([far], q([]), NOW, 6);
-    eq("warm-band record: a candidate 24-48h out is counted but not recorded", [rf.skipped.NO_FRESH_QUOTE, rf.warmBandSkips.length], [1, 0]);
+    eq("warm-band record: a candidate 24-72h out is counted and recorded", [rf.skipped.NO_FRESH_QUOTE, rf.warmBandSkips.length], [1, 1]);
     const lots = cands(Array.from({ length: 30 }, (_, i) => [200 + i, 13 + i * 0.3] as [number, number]));
     const rl = overlay.qualifyVipPremiumTargets(lots, q([]), NOW, 6);
     eq("warm-band record: bounded to WARM_BAND_SKIP_RECORD_LIMIT, soonest first", [rl.warmBandSkips.length, rl.skipped.NO_FRESH_QUOTE, rl.warmBandSkips[0].kickoff <= rl.warmBandSkips[19].kickoff], [overlay.WARM_BAND_SKIP_RECORD_LIMIT, 30, true]);
@@ -550,8 +550,8 @@ async function main() {
     const sel = await pipeline.selectVipPremiumTargets(NOW, 6, { warmOdds: true });
     // f3 is a 70% favourite: its derived Draw No Bet (83.8%) is sellable, so it is a target too (sellable targeting).
     eq("select: targets the covered fixtures with a sellable selection, strongest first", sel.targets.map((t: Any) => t.matchKey), [f1.key, f3.key]);
-    eq("select: one odds call — the unpriced fixture inside 24h, nothing for the 30h one or the fresh one", oddsCalls, [f1.key]);
-    eq("select: funnel counts", [sel.considered, sel.inScope, sel.freshlyPriced, sel.qualified, sel.oddsCalls, sel.warmed], [3, 3, 2, 2, 1, 1]);
+    eq("select: odds calls for unpriced today + tomorrow fixtures, nothing for fresh one", oddsCalls, [f1.key, f2.key]);
+    eq("select: funnel counts", [sel.considered, sel.inScope, sel.freshlyPriced, sel.qualified, sel.oddsCalls, sel.warmed], [3, 3, 2, 2, 2, 1]);
     eq("select: never writes the generation ledger", writes.filter((w) => w.startsWith("generationAttempt")), []);
 
     writes.length = 0;

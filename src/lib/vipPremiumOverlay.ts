@@ -284,7 +284,7 @@ export const VIP_PREMIUM_ODDS_WARM_LIMIT = 12;
  * Eligibility is NOT narrowed: a fixture 24–48h out that already carries a
  * fresh qualifying quote is still a target.
  */
-export const VIP_PREMIUM_WARM_WITHIN_MS = 24 * 3_600_000;
+export const VIP_PREMIUM_WARM_WITHIN_MS = 72 * 3_600_000;
 
 /**
  * A fixture whose last on-demand fetch came back empty is not re-asked sooner
@@ -625,12 +625,15 @@ export function vipPremiumOddsToWarm(
   now: Date,
   limit = VIP_PREMIUM_ODDS_WARM_LIMIT,
 ): OverlayCandidate[] {
-  return candidates
-    .filter(c => vipPremiumOddsWarmReason(c, quotes.get(c.matchKey), now) === "DUE")
-    // Spare-quota candidates are priced only after every in-scope candidate, so
-    // they can never take a core fixture's place in the warm budget.
-    .sort((a, b) => Number(!!a.viaSpareQuota) - Number(!!b.viaSpareQuota) || a.kickoff.getTime() - b.kickoff.getTime() || a.matchKey.localeCompare(b.matchKey))
-    .slice(0, Math.max(0, limit));
+  const due = candidates.filter(c => vipPremiumOddsWarmReason(c, quotes.get(c.matchKey), now) === "DUE")
+    .sort((a, b) => Number(!!a.viaSpareQuota) - Number(!!b.viaSpareQuota) || a.kickoff.getTime() - b.kickoff.getTime() || a.matchKey.localeCompare(b.matchKey));
+  // Same warm budget, split today/tomorrow+ so tomorrow banks instead of 0/0.
+  const soon = due.filter(c => c.kickoff.getTime() - now.getTime() <= 24 * 3_600_000);
+  const later = due.filter(c => c.kickoff.getTime() - now.getTime() > 24 * 3_600_000);
+  const laterQuota = Math.floor(Math.max(0, limit) / 2);
+  const picked = [...soon.slice(0, Math.max(0, limit) - laterQuota), ...later.slice(0, laterQuota)];
+  if (picked.length < limit) for (const c of due) if (!picked.includes(c) && picked.length < limit) picked.push(c);
+  return picked;
 }
 
 export type VipPremiumTarget = OverlayCandidate & {
@@ -1089,8 +1092,7 @@ export function paidPublishFixture(
     // Metals: a second dedicated pick on the fixture conflicts only inside
     // the same market family (win + double-chance twin). A result pick and
     // a goals pick are two opinions subscribers can both use.
-    conflictingDedicated: others.some((r) => isDedicatedPaid(r.provenance)
-      && (!paidMetalsEnabled() || marketFamily(r.marketType) === marketFamily(self.marketType))),
+    conflictingDedicated: others.some((r) => isDedicatedPaid(r.provenance)), // one pick per game in paid slate
     repeatsExisting: repeatsExistingPick(self, paidRepeatRows(others.map((r) => ({ ...r, status: r.status ?? "PUBLISHED" })))),
     withinDailyQuota,
   };

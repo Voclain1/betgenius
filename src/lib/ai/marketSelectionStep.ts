@@ -31,7 +31,7 @@ import { selectPrimary, selectionRecord, type CandidateInput, type MarketSelecti
 
 type Draft = AIPredictionOutput["predictions"][number];
 type Alternative = NonNullable<AIPredictionOutput["alternatives"]>[number];
-const EXCLUDED = new Set(["CORRECT_SCORE", "HT_FT", "SAME_GAME_DOUBLE", "OTHER", "EUROPEAN_HANDICAP"]);
+const EXCLUDED = new Set(["CORRECT_SCORE", "HT_FT", "SAME_GAME_DOUBLE", "OTHER", "EUROPEAN_HANDICAP", "ASIAN_HANDICAP"]);
 
 const ROLE = String.raw`(?:striker|forward|centre-forward|winger|midfielder|playmaker|defender|centre-back|full-back|goalkeeper|keeper|captain|top scorer|talisman)`;
 const NAME = String.raw`([A-Z][\p{L}'’-]+(?:\s+(?:van|de|der|da|di|dos|[A-Z][\p{L}'’-]+)){0,2})`;

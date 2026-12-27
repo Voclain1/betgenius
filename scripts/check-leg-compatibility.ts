@@ -174,7 +174,7 @@ check(
 );
 // Exactly the two deliberate exclusions — no more. A new market type that is
 // silently missing from the editor, or a stray extra entry, fails here.
-const ADMIN_EXCLUDED = new Set(["SAME_GAME_DOUBLE", "EUROPEAN_HANDICAP"]);
+const ADMIN_EXCLUDED = new Set(["SAME_GAME_DOUBLE", "EUROPEAN_HANDICAP", "ASIAN_HANDICAP"]);
 const expectedAdmin = MARKET_TYPES.filter((m) => !ADMIN_EXCLUDED.has(m));
 const missingFromAdmin = expectedAdmin.filter((m) => !(ADMIN_MARKET_TYPES as readonly string[]).includes(m));
 const unexpectedInAdmin = ADMIN_MARKET_TYPES.filter((m) => !(expectedAdmin as readonly string[]).includes(m));

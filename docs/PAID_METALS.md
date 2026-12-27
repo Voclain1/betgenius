@@ -117,3 +117,13 @@ sections and alert behaviour with no deploy. Band thresholds are
   forecast/alert makes that visible a day ahead instead of surprising.
 - Platinum supply will be small on many days. That is the design: Gold and
   Silver carry volume, Platinum carries prestige and ROI.
+
+## Ranked slate (27 Dec 2026)
+Platinum/Gold = best quality, consistent winning. Silver/Bronze = more games, bigger prices/ROI, clearly labelled risk. One pick per game always; count is games. Odds shown on paid picks. Warming budget unchanged (12/run) but window 72h and split half today / half tomorrow+ so tomorrow banks. Bronze still admin-approved in Phase 0+1; auto-Bronze/value shadow next.
+
+## Admin-curated top games
+Paid Picks Review suggests top games 2-5 days out with no qualified paid pick.
+Admin can create a tip (incl. Asian handicap +0.5/+1, DC, DNB, winner, goals, BTTS)
+with real odds required. Curated picks are Silver/Bronze only, audited, and wait
+for final approve/reject before subscribers see them. Whole-line Asian handicap
+push settles VOID; quarter lines are refused (half-win/loss not supported).

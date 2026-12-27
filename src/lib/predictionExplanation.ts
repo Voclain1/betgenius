@@ -23,6 +23,8 @@ export const MARKET_MEANINGS: Record<string, string> = {
     "Compare the named team's regulation-time goals with the stated line.",
   EUROPEAN_HANDICAP:
     "Apply the stated goal adjustment, then resolve home, draw or away. An adjusted draw is a separate selection.",
+  ASIAN_HANDICAP:
+    "Add the stated goal start to the backed team. Whole lines refund if the adjusted score is level.",
   SAME_GAME_DOUBLE:
     "Both selections on this fixture must succeed; a single winning leg does not win the double.",
 };

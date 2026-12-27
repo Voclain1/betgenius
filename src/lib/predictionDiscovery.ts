@@ -16,6 +16,7 @@ export const MARKET_LABELS: Record<string, string> = {
   HT_FT: "Half-time / full-time",
   TEAM_TOTAL: "Team goals",
   EUROPEAN_HANDICAP: "European handicap",
+  ASIAN_HANDICAP: "Asian handicap",
   SAME_GAME_DOUBLE: "Combo Bet",
   OTHER: "Other markets",
 };

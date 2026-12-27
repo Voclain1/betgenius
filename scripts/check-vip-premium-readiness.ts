@@ -22,7 +22,7 @@ assert.equal(vipPremiumOddsDiagnostic(c(),undefined,now).cacheState,'MISSING_CAC
 assert.equal(vipPremiumOddsDiagnostic(c(),{oddsJson:null,fetchedAt:null,lastAttemptAt:null},now).cacheState,'NO_SUCCESSFUL_QUOTE');
 assert.equal(vipPremiumOddsDiagnostic(c(),q(2.01),now).cacheState,'STALE');
 assert.equal(vipPremiumOddsDiagnostic(c(),q(2),now).cacheState,'FRESH');
-assert.equal(vipPremiumOddsWarmReason(c(1,24.01),q(3),now),'OUTSIDE_WARMING_WINDOW');
+assert.equal(vipPremiumOddsWarmReason(c(1,72.01),q(3),now),'OUTSIDE_WARMING_WINDOW');
 assert.equal(vipPremiumOddsWarmReason(c(),q(3,.99),now),'FETCH_BACKOFF');
 assert.equal(vipPremiumOddsWarmReason(c(),q(3,1),now),'DUE');
 assert.equal(vipPremiumOddsWarmReason(c(),q(.5,.1),now),'FRESH');
