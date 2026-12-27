@@ -51,7 +51,8 @@ export const HANDICAP_MARKET = "Handicap Result" as const;
 export type HandicapMarket = typeof HANDICAP_MARKET;
 
 /** Everything trimOdds retains: the display four, plus handicap for its line. */
-export const TRIMMED_MARKETS = [...HEADLINE_MARKETS, HANDICAP_MARKET] as const;
+export const ASIAN_HANDICAP_MARKET = "Asian Handicap" as const;
+export const TRIMMED_MARKETS = [...HEADLINE_MARKETS, HANDICAP_MARKET, ASIAN_HANDICAP_MARKET] as const;
 export type TrimmedMarket = (typeof TRIMMED_MARKETS)[number];
 
 /**
@@ -285,6 +286,12 @@ export function toBookmakerSelection(
       const side = sel?.value === "HOME" ? "Home" : sel?.value === "AWAY" ? "Away" : sel?.value === "DRAW" ? "Draw" : null;
       if (!side || typeof sel?.line !== "number" || !Number.isInteger(sel.line) || sel.line === 0) return null;
       return { market: HANDICAP_MARKET, value: `${side} ${sel.line > 0 ? "+" : ""}${sel.line}` };
+    }
+    case "ASIAN_HANDICAP": {
+      const sel = selection as { value?: string; line?: number } | undefined;
+      const side = sel?.value === "HOME" ? "Home" : sel?.value === "AWAY" ? "Away" : null;
+      if (!side || typeof sel?.line !== "number" || sel.line === 0) return null;
+      return { market: ASIAN_HANDICAP_MARKET, value: `${side} ${sel.line > 0 ? "+" : ""}${sel.line}` };
     }
     case "DOUBLE_CHANCE": {
       const v = (selection as DoubleChanceSelection)?.value;

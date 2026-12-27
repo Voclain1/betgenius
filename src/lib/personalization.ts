@@ -40,6 +40,7 @@ const MARKET_COPY: Record<PreferenceMarket, { label: string; hint: string; order
   WIN_EITHER_HALF: { label: "Win either half", hint: "A side wins at least one half", order: 7 },
   HT_FT: { label: "Half-time / full-time", hint: "Both results in one pick", order: 8 },
   EUROPEAN_HANDICAP: { label: "Handicap", hint: "Three-way goal handicap", order: 9 },
+  ASIAN_HANDICAP: { label: "Asian handicap", hint: "Goal start for one side; whole lines can refund", order: 9 },
   CORRECT_SCORE: { label: "Correct score", hint: "The exact final score", order: 10 },
 };
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { QueueItem } from "@/lib/reviewQueue";
 import { paidAdminConfirmText, type PaidAdminAction } from "@/lib/paidAdminControls";
+import type { TopGameSuggestion } from "@/lib/paidTopGames";
 
 const MEDAL: Record<string, string> = {
   PLATINUM: "Platinum — our strongest picks. Premium members only.",
@@ -18,12 +19,30 @@ async function post(body: unknown) {
   if (!res.ok || r.failed?.length) throw new Error(r.failed?.[0]?.error || r.error || "That did not work. Nothing was changed.");
 }
 
-export default function PaidPicksClient({ picks, warningEmails, controls }: { picks: QueueItem[]; warningEmails: string[]; controls: { quotaRemaining: number; spendCap: number; fixNote: string } }) {
+export default function PaidPicksClient({ picks, suggestions, warningEmails, controls }: { picks: QueueItem[]; suggestions: TopGameSuggestion[]; warningEmails: string[]; controls: { quotaRemaining: number; spendCap: number; fixNote: string } }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState<{ pick: QueueItem; action: "VIP" | "PREMIUM" | "REJECT" } | null>(null);
   const [manual, setManual] = useState<PaidAdminAction | null>(null);
+  const [cur, setCur] = useState<{ game: TopGameSuggestion; market: string; odds: string; books: string; conf: string; reason: string; metal: "SILVER" | "BRONZE" } | null>(null);
+  async function createCurated() {
+    if (!cur) return;
+    const [kind, side, line] = cur.market.split(":");
+    const selection = kind === "ASIAN_HANDICAP" ? { value: side, line: Number(line) }
+      : kind === "DOUBLE_CHANCE" ? { value: side === "HOME" ? "HOME_OR_DRAW" : "AWAY_OR_DRAW" }
+      : kind === "OVER_UNDER" ? { direction: side, line: Number(line) }
+      : kind === "BTTS" ? { value: side } : { value: side };
+    if (!window.confirm(`Create ${cur.metal.toLowerCase()} pick for ${cur.game.homeTeam} v ${cur.game.awayTeam} at odds ${cur.odds}? It will wait below for your final approval — subscribers see nothing yet.`)) return;
+    setBusy("curated"); setNote("");
+    try {
+      const res = await fetch("/api/admin/paid-picks/curated", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sourcePredictionId: cur.game.id, marketType: kind, selection, odds: Number(cur.odds), bookmakers: Number(cur.books),
+          confidence: Number(cur.conf), reasoning: cur.reason, metal: cur.metal, confirm: true, idempotencyKey: crypto.randomUUID() }) });
+      const r = await res.json().catch(() => ({}));
+      setNote(r.message || r.error || "That did not work."); if (r.ok) setCur(null); router.refresh();
+    } catch { setNote("That did not work. Nothing was posted."); } finally { setBusy(""); }
+  }
 
   async function run() {
     if (!confirm) return;
@@ -78,6 +97,39 @@ export default function PaidPicksClient({ picks, warningEmails, controls }: { pi
           <button disabled={!!busy} onClick={() => setManual("retry")} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100 disabled:opacity-50">Retry last check</button>
           <button disabled={!!busy} onClick={() => setManual("fix")} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100 disabled:opacity-50">Fix and re-check</button>
         </div>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="text-xl font-bold text-gray-100">Top games with no paid pick (next 2–5 days)</h2>
+        <p className="text-sm text-gray-300">Big games the system has not qualified for paid yet. You can create a tip yourself — for example Chelsea +0.5 or +1 — with real odds. It becomes Silver or Bronze and waits for your final approval below. Nothing posts automatically.</p>
+        {!suggestions.length && <p className="text-sm text-gray-400">No gaps right now — every top game in the next 2–5 days already has a paid pick, or none are scheduled yet.</p>}
+        {suggestions.map((g) => (
+          <article key={g.id} className="space-y-2 rounded-xl border border-brand-border p-3">
+            <p className="font-bold text-gray-100">{g.homeTeam} v {g.awayTeam}</p>
+            <p className="text-sm text-gray-400">{g.leagueName} · {when(g.kickoff)} · {g.why}</p>
+            {cur?.game.id !== g.id
+              ? <button disabled={!!busy} onClick={() => setCur({ game: g, market: "ASIAN_HANDICAP:AWAY:0.5", odds: "", books: "3", conf: "70", reason: "", metal: "BRONZE" })} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Create paid tip</button>
+              : <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="text-sm text-gray-300">Market / pick
+                    <select value={cur.market} onChange={(e) => setCur({ ...cur, market: e.target.value })} className="mt-1 w-full rounded-lg border border-brand-border bg-brand-bg px-3 py-2 text-gray-100">
+                      <option value="ASIAN_HANDICAP:HOME:0.5">{g.homeTeam} +0.5</option><option value="ASIAN_HANDICAP:HOME:1">{g.homeTeam} +1</option>
+                      <option value="ASIAN_HANDICAP:AWAY:0.5">{g.awayTeam} +0.5</option><option value="ASIAN_HANDICAP:AWAY:1">{g.awayTeam} +1</option>
+                      <option value="ASIAN_HANDICAP:HOME:-0.5">{g.homeTeam} -0.5</option><option value="ASIAN_HANDICAP:AWAY:-0.5">{g.awayTeam} -0.5</option>
+                      <option value="DOUBLE_CHANCE:HOME">{g.homeTeam} or Draw</option><option value="DOUBLE_CHANCE:AWAY">{g.awayTeam} or Draw</option>
+                      <option value="DRAW_NO_BET:HOME">{g.homeTeam} (draw no bet)</option><option value="DRAW_NO_BET:AWAY">{g.awayTeam} (draw no bet)</option>
+                      <option value="MATCH_WINNER:HOME">{g.homeTeam} to win</option><option value="MATCH_WINNER:AWAY">{g.awayTeam} to win</option>
+                      <option value="OVER_UNDER:OVER:2.5">Over 2.5 Goals</option><option value="OVER_UNDER:UNDER:2.5">Under 2.5 Goals</option>
+                      <option value="BTTS:YES">Both teams to score — Yes</option>
+                    </select></label>
+                  <label className="text-sm text-gray-300">Real odds (required)<input inputMode="decimal" placeholder="e.g. 1.65" value={cur.odds} onChange={(e) => setCur({ ...cur, odds: e.target.value })} className="mt-1 w-full rounded-lg border border-brand-border bg-brand-bg px-3 py-2 text-gray-100" /></label>
+                  <label className="text-sm text-gray-300">Bookmakers quoting<input inputMode="numeric" value={cur.books} onChange={(e) => setCur({ ...cur, books: e.target.value })} className="mt-1 w-full rounded-lg border border-brand-border bg-brand-bg px-3 py-2 text-gray-100" /></label>
+                  <label className="text-sm text-gray-300">Confidence %<input inputMode="numeric" value={cur.conf} onChange={(e) => setCur({ ...cur, conf: e.target.value })} className="mt-1 w-full rounded-lg border border-brand-border bg-brand-bg px-3 py-2 text-gray-100" /></label>
+                  <label className="text-sm text-gray-300">Metal<select value={cur.metal} onChange={(e) => setCur({ ...cur, metal: e.target.value as "SILVER" | "BRONZE" })} className="mt-1 w-full rounded-lg border border-brand-border bg-brand-bg px-3 py-2 text-gray-100"><option value="BRONZE">Bronze — labelled risk</option><option value="SILVER">Silver — strong (odds 1.30+, 70%+, 3+ books)</option></select></label>
+                  <label className="text-sm text-gray-300 sm:col-span-2">Why this pick?<textarea value={cur.reason} onChange={(e) => setCur({ ...cur, reason: e.target.value })} placeholder="Fact, what it means, risk, verdict — subscribers read this." className="mt-1 w-full rounded-lg border border-brand-border bg-brand-bg px-3 py-2 text-gray-100" rows={3} /></label>
+                  <div className="flex gap-2 sm:col-span-2"><button disabled={!!busy} onClick={createCurated} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Create — waits for my approval</button>
+                  <button disabled={!!busy} onClick={() => setCur(null)} className="rounded-lg border border-brand-border px-4 py-2 text-sm font-bold text-gray-100">Cancel</button></div>
+                </div>}
+          </article>))}
       </section>
 
       <section className="space-y-3">

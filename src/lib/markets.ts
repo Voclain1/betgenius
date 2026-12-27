@@ -6,7 +6,7 @@
 // makes auto-settlement (see resolveMarket) safe to run later. OTHER is the
 // escape hatch for exotic markets: free-text market/pick, always manual.
 
-export const MARKET_TYPES = ["MATCH_WINNER", "DOUBLE_CHANCE", "OVER_UNDER", "BTTS", "CORRECT_SCORE", "WIN_EITHER_HALF", "DRAW_NO_BET", "HT_FT", "TEAM_TOTAL", "EUROPEAN_HANDICAP", "SAME_GAME_DOUBLE", "OTHER"] as const;
+export const MARKET_TYPES = ["MATCH_WINNER", "DOUBLE_CHANCE", "OVER_UNDER", "BTTS", "CORRECT_SCORE", "WIN_EITHER_HALF", "DRAW_NO_BET", "HT_FT", "TEAM_TOTAL", "EUROPEAN_HANDICAP", "ASIAN_HANDICAP", "SAME_GAME_DOUBLE", "OTHER"] as const;
 export type MarketType = (typeof MARKET_TYPES)[number];
 
 // The structured types a caller — e.g. Gemini — should be producing.
@@ -17,8 +17,8 @@ export type MarketType = (typeof MARKET_TYPES)[number];
 // model's instructions (see analysis.ts), so leaving it in would invite the
 // model to emit a double whose legIds point at nothing.
 export const AUTO_MARKET_TYPES = MARKET_TYPES.filter(
-  (m) => m !== "OTHER" && m !== "SAME_GAME_DOUBLE" && m !== "EUROPEAN_HANDICAP",
-) as Exclude<MarketType, "OTHER" | "SAME_GAME_DOUBLE" | "EUROPEAN_HANDICAP">[];
+  (m) => m !== "OTHER" && m !== "SAME_GAME_DOUBLE" && m !== "EUROPEAN_HANDICAP" && m !== "ASIAN_HANDICAP",
+) as Exclude<MarketType, "OTHER" | "SAME_GAME_DOUBLE" | "EUROPEAN_HANDICAP" | "ASIAN_HANDICAP">[];
 
 // EUROPEAN_HANDICAP is excluded from the list above for the same reason
 // SAME_GAME_DOUBLE is, though the failure it prevents is different. A handicap
@@ -50,7 +50,7 @@ export const ADMIN_MARKET_TYPES = [
   "HT_FT",
   "TEAM_TOTAL",
   "OTHER",
-] as const satisfies readonly Exclude<MarketType, "SAME_GAME_DOUBLE" | "EUROPEAN_HANDICAP">[];
+] as const satisfies readonly Exclude<MarketType, "SAME_GAME_DOUBLE" | "EUROPEAN_HANDICAP" | "ASIAN_HANDICAP">[];
 
 // Every admin-editable type is a real market type, and every market type
 // except SAME_GAME_DOUBLE and EUROPEAN_HANDICAP is admin-editable. Adding a market type without
@@ -59,7 +59,7 @@ export const ADMIN_MARKET_TYPES = [
 // to come from a real quoted price, and an admin typing one into a form is the
 // same fabricated number as a model inventing one, just with a person's name
 // on it. Sourced rows only.
-type _AdminCoversAllButDouble = Exclude<MarketType, "SAME_GAME_DOUBLE" | "EUROPEAN_HANDICAP"> extends
+type _AdminCoversAllButDouble = Exclude<MarketType, "SAME_GAME_DOUBLE" | "EUROPEAN_HANDICAP" | "ASIAN_HANDICAP"> extends
   (typeof ADMIN_MARKET_TYPES)[number]
   ? true
   : never;
@@ -79,6 +79,9 @@ export const MATCH_WINNER_VALUES = ["HOME", "DRAW", "AWAY"] as const;
  * market, which is why it needs no new SettlementOutcome state.
  */
 export const EUROPEAN_HANDICAP_VALUES = ["HOME", "DRAW", "AWAY"] as const;
+export const ASIAN_HANDICAP_VALUES = ["HOME", "AWAY"] as const;
+/** Admin-curated Asian lines: half (no push) and whole (push=VOID). Quarter lines excluded: half-win/loss cannot settle as WON/LOST/VOID. */
+export const ASIAN_HANDICAP_LINES = [-2,-1.5,-1,-0.5,0.5,1,1.5,2] as const;
 export const DOUBLE_CHANCE_VALUES = ["HOME_OR_DRAW", "AWAY_OR_DRAW", "HOME_OR_AWAY"] as const;
 export const OU_DIRECTIONS = ["OVER", "UNDER"] as const;
 export const BTTS_VALUES = ["YES", "NO"] as const;
@@ -140,10 +143,13 @@ export type SameGameDoubleSelection = { legIds: [string, string] };
  * Handicap never quotes the quarter and half lines Asian Handicap does.
  */
 export type EuropeanHandicapSelection = { value: (typeof EUROPEAN_HANDICAP_VALUES)[number]; line: number };
+/** Asian handicap: line applied to the BACKED side, e.g. Chelsea +0.5 / +1. Whole line push settles VOID. Admin-curated only, odds required. */
+export type AsianHandicapSelection = { value: (typeof ASIAN_HANDICAP_VALUES)[number]; line: number };
 
 export type Selection =
   | MatchWinnerSelection
   | EuropeanHandicapSelection
+  | AsianHandicapSelection
   | DoubleChanceSelection
   | OverUnderSelection
   | BttsSelection
@@ -166,6 +172,7 @@ const MARKET_LABELS: Record<MarketType, string> = {
   HT_FT: "Half-Time / Full-Time",
   TEAM_TOTAL: "Team Total Goals",
   EUROPEAN_HANDICAP: "Handicap",
+  ASIAN_HANDICAP: "Asian Handicap",
   // Display label only. The enum value stays SAME_GAME_DOUBLE everywhere:
   // it is written into Prediction.marketType and PredictionCategoryTag rows
   // that already exist in production.
@@ -196,6 +203,9 @@ export function isValidSelection(marketType: MarketType, selection: unknown): se
         // feed does quote "Home +0" on ASIAN handicap, never on this market.
         selection.line !== 0
       );
+    case "ASIAN_HANDICAP":
+      return isObj(selection) && (ASIAN_HANDICAP_VALUES as readonly unknown[]).includes(selection.value)
+        && typeof selection.line === "number" && (ASIAN_HANDICAP_LINES as readonly number[]).includes(selection.line);
     case "DOUBLE_CHANCE":
       return isObj(selection) && (DOUBLE_CHANCE_VALUES as readonly unknown[]).includes(selection.value);
     case "OVER_UNDER":
@@ -322,6 +332,11 @@ export function deriveMarketAndPick(
         ? `Draw (${h} ${signed})`
         : `${side} (${h} ${signed})`;
       return { market: MARKET_LABELS.EUROPEAN_HANDICAP, pick };
+    }
+    case "ASIAN_HANDICAP": {
+      const s = selection as AsianHandicapSelection;
+      const team = s.value === "HOME" ? h : a;
+      return { market: MARKET_LABELS.ASIAN_HANDICAP, pick: `${team} ${s.line > 0 ? "+" : ""}${s.line}` };
     }
     case "CORRECT_SCORE": {
       const s = selection as CorrectScoreSelection;
@@ -459,6 +474,12 @@ export function resolveMarket(
       const adjustedHome = homeScore + s.line;
       const actual = adjustedHome > awayScore ? "HOME" : adjustedHome < awayScore ? "AWAY" : "DRAW";
       return s.value === actual ? "WON" : "LOST";
+    }
+    case "ASIAN_HANDICAP": {
+      const s = selection as AsianHandicapSelection;
+      const backed = (s.value === "HOME" ? homeScore : awayScore) + s.line;
+      const other = s.value === "HOME" ? awayScore : homeScore;
+      return backed > other ? "WON" : backed < other ? "LOST" : "VOID";
     }
     case "DOUBLE_CHANCE": {
       const v = (selection as DoubleChanceSelection).value;

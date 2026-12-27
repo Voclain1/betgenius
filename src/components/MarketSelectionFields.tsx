@@ -24,6 +24,7 @@ const MARKET_TYPE_LABELS: Record<MarketType, string> = {
   // ADMIN_MARKET_TYPES, so this editor never offers it: the line must come from
   // a live quote, not a form field.
   EUROPEAN_HANDICAP: "Handicap",
+  ASIAN_HANDICAP: "Asian Handicap",
   // Present for exhaustiveness only — doubles are assembled, never picked here.
   SAME_GAME_DOUBLE: "Combo Bet",
   OTHER: "Other (free text — always settled manually)",

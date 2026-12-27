@@ -209,7 +209,8 @@
     "check:narrative-reasoning": "tsx scripts/check-narrative-reasoning.ts",
     "check:paid-funnel": "tsx scripts/check-paid-funnel.ts",
     "check:paid-admin-controls": "tsx scripts/check-paid-admin-controls.ts",
-    "check:paid-slate": "tsx scripts/check-paid-slate.ts"
+    "check:paid-slate": "tsx scripts/check-paid-slate.ts",
+    "check:paid-top-games": "tsx scripts/check-paid-top-games.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
