@@ -87,12 +87,19 @@ def merge(previous: str, incoming: str) -> tuple[str, dict[str, str]]:
     kept_lines = [
         line for line in incoming.splitlines()
         if line.partition("=")[0] not in MODES
-        and line.partition("=")[0] != "PAID_TELEGRAM_INVITE_URL"
+        and line.partition("=")[0] not in ("PAID_TELEGRAM_INVITE_URL", "PAID_TELEGRAM_CHANNEL_ID")
     ]
     kept_lines.extend(f"{key}={value}" for key, value in chosen.items())
     invite = paid_telegram_invite(previous) or paid_telegram_invite(incoming)
     if invite:
         kept_lines.append(f"PAID_TELEGRAM_INVITE_URL={invite}")
+    # Paid channel id likewise preserved (numeric -100... only, never printed).
+    ids = [line.partition("=")[2].strip() for src in (previous, incoming)
+           for line in src.splitlines()
+           if line.partition("=")[0] == "PAID_TELEGRAM_CHANNEL_ID"
+           and re.fullmatch(r"-100\d{6,}", line.partition("=")[2].strip())]
+    if ids:
+        kept_lines.append(f"PAID_TELEGRAM_CHANNEL_ID={ids[0]}")
     return "\n".join(kept_lines) + "\n", chosen
 
 

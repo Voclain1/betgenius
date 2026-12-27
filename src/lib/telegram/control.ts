@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { TelegramChannel } from "@/lib/telegram/channel";
+import { paidTelegramChannelId } from "@/lib/paidTelegram";
 
 export function telegramControlAuth(request: Request): boolean {
   if (process.env.TELEGRAM_CONTROL_ENABLED !== "true") return false;
@@ -23,4 +24,22 @@ export function telegramControlConfig() {
 
 export function telegramChannel() {
   return new TelegramChannel(telegramControlConfig());
+}
+
+export type TelegramTarget = "free" | "paid";
+
+/** Destination is server-env only; callers pick a named target, never an id.
+ *  Paid fails closed when unset or identical to the free channel. */
+export function telegramTargetConfig(target: TelegramTarget) {
+  const base = telegramControlConfig();
+  if (target === "free") return { ...base, protectContent: false };
+  const channel = paidTelegramChannelId();
+  if (!channel || channel === base.channel) {
+    throw new Error("Paid Telegram channel is not configured");
+  }
+  return { token: base.token, channel, protectContent: true };
+}
+
+export function telegramTargetChannel(target: TelegramTarget) {
+  return new TelegramChannel(telegramTargetConfig(target));
 }

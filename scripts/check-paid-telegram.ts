@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isPaidTelegramInviteUrl, paidTelegramInviteUrl } from "../src/lib/paidTelegram";
+import { assessPaidChannel, isPaidTelegramChannelId, isPaidTelegramInviteUrl,
+  PAID_TELEGRAM_CHANNEL_DESCRIPTION, PAID_TELEGRAM_CHANNEL_NAME,
+  paidTelegramChannelId, paidTelegramInviteUrl } from "../src/lib/paidTelegram";
+import { TelegramChannel } from "../src/lib/telegram/channel";
 import { dailyPicksEmail, receiptEmail } from "../src/lib/mail/templates";
 
 const invite = "https://t.me/+abcdefgh1234";
@@ -28,4 +31,40 @@ assert.ok((producers.match(/paidTelegramInviteUrl: paidTelegramInviteUrl\(\)/g) 
 for (const pub of ["src/components/PromoBanners.tsx", "src/components/SiteFooter.tsx", "src/components/Nav.tsx"]) {
   assert.ok(!readFileSync(pub, "utf8").includes("paidTelegram"), `${pub} must not expose paid invite`);
 }
+// Paid channel target: numeric -100 id only, unset = off.
+assert.equal(isPaidTelegramChannelId("-1001234567890"), true);
+assert.equal(isPaidTelegramChannelId("@betgenius_ng"), false);
+assert.equal(paidTelegramChannelId({}), null);
+assert.equal(paidTelegramChannelId({ PAID_TELEGRAM_CHANNEL_ID: "-1001234567890" }), "-1001234567890");
+
+// Branding/protection assessment from getChat shape.
+const good = assessPaidChannel({ type: "channel", title: PAID_TELEGRAM_CHANNEL_NAME,
+  description: PAID_TELEGRAM_CHANNEL_DESCRIPTION, has_protected_content: true, photo: { small_file_id: "x" } });
+assert.equal(good.ok, true);
+const bad = assessPaidChannel({ type: "channel", title: "x", has_protected_content: false });
+assert.equal(bad.ok, false); assert.ok(bad.manual.some((m) => m.includes("Restrict saving content")));
+
+// Paid sends carry protect_content; free sends do not.
+async function sentPayload(protect: boolean) {
+  let body = "";
+  const ch = new TelegramChannel({ token: "123456:abcDEF_-xyz", channel: "-1001234567890",
+    protectContent: protect,
+    fetcher: (async (_u: string, init: { body: string }) => { body = init.body;
+      return { ok: true, json: async () => ({ ok: true, result: { message_id: 1 } }) }; }) as never });
+  await ch.sendText("hi"); return JSON.parse(body);
+}
+void sentPayload(true).then(async (paid) => {
+  assert.equal(paid.protect_content, true);
+  assert.equal((await sentPayload(false)).protect_content, undefined);
+  console.log("check-paid-telegram protect PASS");
+});
+
+// Target routing guards in source.
+const approve = readFileSync("src/app/api/telegram/commands/approve/route.ts", "utf8");
+assert.ok(approve.includes("telegramTargetChannel(target)"), "approve uses previewed target");
+const commands = readFileSync("src/app/api/telegram/commands/route.ts", "utf8");
+assert.ok(commands.includes('z.enum(["free", "paid"])'), "named target only");
+assert.ok(commands.includes("assessPaidChannel"), "paid-channel check endpoint");
+const control = readFileSync("src/lib/telegram/control.ts", "utf8");
+assert.ok(control.includes("channel === base.channel"), "paid must differ from free");
 console.log("check-paid-telegram PASS");

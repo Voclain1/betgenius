@@ -13,13 +13,15 @@ export class TelegramChannel {
   private readonly token: string;
   private readonly channel: string;
   private readonly fetcher: Fetcher;
+  private readonly protectContent: boolean;
 
-  constructor(config: { token: string; channel: string; fetcher?: Fetcher }) {
+  constructor(config: { token: string; channel: string; fetcher?: Fetcher; protectContent?: boolean }) {
     if (!/^\d+:[A-Za-z0-9_-]+$/.test(config.token)) throw new Error("Invalid Telegram token configuration");
     if (!/^-100\d+$/.test(config.channel)) throw new Error("Configure a numeric Telegram channel ID");
     this.token = config.token;
     this.channel = config.channel;
     this.fetcher = config.fetcher ?? fetch;
+    this.protectContent = config.protectContent === true;
   }
 
   private async call(method: string, payload: Record<string, unknown> = {}): Promise<TelegramResult> {
@@ -61,7 +63,7 @@ export class TelegramChannel {
 
   sendText(text: string, buttons?: Array<{ label: string; url: string }>) {
     if (!text.trim() || text.length > 4096) throw new Error("Message must contain 1–4096 characters");
-    return this.call("sendMessage", { text, ...(buttons?.length ? { reply_markup: { inline_keyboard: buttons.map((b) => [{ text: b.label, url: b.url }]) } } : {}) });
+    return this.call("sendMessage", { text, ...(this.protectContent ? { protect_content: true } : {}), ...(buttons?.length ? { reply_markup: { inline_keyboard: buttons.map((b) => [{ text: b.label, url: b.url }]) } } : {}) });
   }
 
   async sendPhoto(png: Buffer, caption: string, buttons?: Array<{ label: string; url: string }>): Promise<TelegramResult> {
@@ -95,6 +97,9 @@ export class TelegramChannel {
       return { status: "uncertain" };
     }
   }
+
+  /** Read-only branding/protection check (getChat). */
+  getChat() { return this.call("getChat"); }
 
   setTitle(title: string) {
     if (!title.trim() || title.length > 128) throw new Error("Title must contain 1-128 characters");
