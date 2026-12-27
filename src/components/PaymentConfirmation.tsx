@@ -56,6 +56,7 @@ export function PaymentConfirmation({
   value,
   provider,
   transactionId,
+  paidTelegramInviteUrl,
 }: {
   activated: boolean;
   reference?: string | null;
@@ -65,6 +66,8 @@ export function PaymentConfirmation({
   provider?: string | null;
   /** Flutterwave's transaction id from the redirect; absent when they cancelled. */
   transactionId?: string | null;
+  /** Private paid channel invite; server passes it only for verified active paid. */
+  paidTelegramInviteUrl?: string | null;
 }) {
   const { update } = useSession();
   const router = useRouter();
@@ -152,6 +155,13 @@ export function PaymentConfirmation({
     return (
       <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
         Payment received — your subscription is active.
+        {paidTelegramInviteUrl && (
+          <>
+            {" "}Join the private members channel on Telegram for your picks:{" "}
+            <a href={paidTelegramInviteUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">BetGenius VIP &amp; Premium</a>
+            {" "}(please don&apos;t share the invite).
+          </>
+        )}
       </div>
     );
   }

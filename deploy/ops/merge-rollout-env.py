@@ -13,6 +13,7 @@ The incoming file is staged first and replaced atomically after validation.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -62,6 +63,19 @@ def flag_values(content: str, source: str) -> dict[str, str]:
     return found
 
 
+# Private paid Telegram invite: a bearer secret set on the VPS (or in
+# PROD_ENV_FILE). Preserve the on-host value across deploys so a release
+# never silently drops the members channel; never print it.
+PAID_TELEGRAM_INVITE_RE = re.compile(r"^https://t\.me/(\+[A-Za-z0-9_-]{8,}|joinchat/[A-Za-z0-9_-]{8,})$")
+
+
+def paid_telegram_invite(content: str) -> str | None:
+    values = [line.partition("=")[2].strip() for line in content.splitlines()
+              if line.partition("=")[0] == "PAID_TELEGRAM_INVITE_URL"]
+    valid = [v for v in values if PAID_TELEGRAM_INVITE_RE.match(v)]
+    return valid[-1] if valid else None
+
+
 def merge(previous: str, incoming: str) -> tuple[str, dict[str, str]]:
     previous_flags = flag_values(previous, "existing VPS configuration")
     flag_values(incoming, "incoming deployment configuration")
@@ -73,8 +87,12 @@ def merge(previous: str, incoming: str) -> tuple[str, dict[str, str]]:
     kept_lines = [
         line for line in incoming.splitlines()
         if line.partition("=")[0] not in MODES
+        and line.partition("=")[0] != "PAID_TELEGRAM_INVITE_URL"
     ]
     kept_lines.extend(f"{key}={value}" for key, value in chosen.items())
+    invite = paid_telegram_invite(previous) or paid_telegram_invite(incoming)
+    if invite:
+        kept_lines.append(f"PAID_TELEGRAM_INVITE_URL={invite}")
     return "\n".join(kept_lines) + "\n", chosen
 
 

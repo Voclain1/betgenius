@@ -20,6 +20,7 @@ import {
 } from "@/lib/mail/templates";
 import type { PaidTier } from "@/lib/pricing";
 import { metalOf, paidMetalsEnabled } from "@/lib/paidMetals";
+import { paidTelegramInviteUrl } from "@/lib/paidTelegram";
 import { PROBLEM_CATEGORIES, REMINDER_LEAD_MS, inDailyPicksWindow, lagosHour, problemFor, problemsToEmail, type ProblemAttempt } from "@/lib/mail/rules";
 
 /**
@@ -97,6 +98,7 @@ export async function queueReceipts(now: Date): Promise<number> {
         reference: g.reference,
         paidAt: g.paidAt ?? g.entitlementGrantedAt!,
         accessUntil,
+        paidTelegramInviteUrl: paidTelegramInviteUrl(),
       }),
     });
   }
@@ -253,6 +255,7 @@ export async function queueDailyPicks(now: Date): Promise<number> {
         picks,
         unsubscribeUrl: unsubscribeUrl(s.userId, "dailyPicks"),
         feedHref: absoluteUrl(tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip"),
+        paidTelegramInviteUrl: paidTelegramInviteUrl(),
       }),
     });
   }

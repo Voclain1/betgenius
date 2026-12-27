@@ -32,6 +32,7 @@ import { tierFromCheckoutReference } from "@/lib/paystack/checkoutReference";
 import { PLAN_PRICING, type PaidTier } from "@/lib/pricing";
 import { metalOf, paidMetalsEnabled, METAL_LABEL } from "@/lib/paidMetals";
 import { rankPaidSlate } from "@/lib/paidSlate";
+import { PAID_TELEGRAM_CHANNEL_NAME, paidTelegramInviteUrl } from "@/lib/paidTelegram";
 
 export const metadata: Metadata = {
   title: "My Account",
@@ -211,6 +212,15 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
         </h2>
         <span className="text-sm text-gray-400">{expiry}</span>
       </div>
+      {paidTelegramInviteUrl() && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#229ED9]/40 bg-brand-card px-4 py-4" aria-label="Paid Telegram channel">
+          <div>
+            <p className="font-semibold">✈ {PAID_TELEGRAM_CHANNEL_NAME} on Telegram</p>
+            <p className="text-sm text-gray-400">Your paid picks post in the private members channel too. Please don&apos;t share the invite — it is for active members only.</p>
+          </div>
+          <a href={paidTelegramInviteUrl()!} target="_blank" rel="noopener noreferrer" className="btn justify-center bg-[#229ED9] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">Join the channel</a>
+        </section>
+      )}
       <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Paid shortcuts">
         {nav.map((n) => (
           <Link key={n.href} href={n.href} className="group flex items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-card p-3 text-sm font-semibold transition hover:bg-brand-bg/60">
@@ -537,6 +547,7 @@ export default async function AccountDashboard({
               transactionId={searchParams.transaction_id ?? null}
               tier={paymentTier}
               value={paymentTier ? PLAN_PRICING[paymentTier].ngn : null}
+              paidTelegramInviteUrl={paymentApplied && hasActivePaidAccess(sub) ? paidTelegramInviteUrl() : null}
             />
           ) : null
         }
