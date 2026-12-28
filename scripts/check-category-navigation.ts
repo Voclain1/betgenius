@@ -51,7 +51,7 @@ async function main() {
   console.log("\ngrouping: days, curated products, markets");
   const ids = nav.TIP_GROUPS.map((g) => g.id).join(",");
   check("three groups in order: day, curated, market", ids === "day,curated,market", ids);
-  check("every link is in exactly one group", all.length === byHref.size && all.length === 3 + 8 + 4, `${all.length} links, ${byHref.size} unique`);
+  check("every link is in exactly one group", all.length === byHref.size && all.length === 3 + 8 + 5, `${all.length} links, ${byHref.size} unique`);
   check("days are Today, Weekend, Midweek", nav.DAY_LINKS.map((l) => l.label).join() === "Today,Weekend,Midweek");
   check("markets are exactly the market hubs, same order, same labels", nav.MARKET_LINKS.map((l) => `${l.label}|${l.href}`).join() === MARKET_HUBS.map((m) => `${m.label}|${m.href}`).join());
   check("Weekend and Midweek are now reachable from the menu", byHref.has("/predictions/weekend") && byHref.has("/predictions/midweek"));

@@ -1,0 +1,16 @@
+import { readFileSync } from "fs";
+const read = (p: string) => readFileSync(p, "utf8");
+let fail = 0;
+const check = (n: string, ok: boolean) => { console.log(`${ok ? "PASS" : "FAIL"} ${n}`); if (!ok) fail++; };
+const home = read("src/app/(public)/page.tsx");
+const nav = read("src/components/Nav.tsx");
+const predNav = read("src/lib/predictionNav.ts");
+const cs = read("src/app/(public)/predictions/correct-score/page.tsx");
+check("hero search present", home.includes("Find your league, team or match") && home.includes("<SearchBox />"));
+check("hero slider untouched marker", home.includes("<HeroSlider slides={heroSlides} />"));
+check("leagues nav desktop+drawer", nav.includes('label="Leagues"') && nav.includes("LEAGUE_GROUPS.map"));
+check("top competitions countries teams", predNav.includes("Top competitions") && predNav.includes("More countries") && predNav.includes("Top teams"));
+check("correct score daily feed", cs.includes("getCorrectScorePredictions") && cs.includes("FeedDayTabs"));
+check("correct score honest warning", cs.includes("never guaranteed") && cs.includes("scam"));
+check("no sure/guaranteed claim", !/guaranteed correct score tips|sure odds/i.test(cs.replace("anyone selling guaranteed correct scores", "")));
+process.exit(fail ? 1 : 0);

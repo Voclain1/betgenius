@@ -208,6 +208,10 @@ async function categoryEntries(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     });
   }
+  const correctScoreRows = freeRows.filter((r) => r.marketType === "CORRECT_SCORE");
+  if (correctScoreRows.length || isEvergreenMarketHub("correct-score")) {
+    entries.push({ url: absoluteUrl("/predictions/correct-score"), lastModified: maxDate(correctScoreRows.map((r) => r.publishedAt)), changeFrequency: "daily", priority: 0.8 });
+  }
   const doubleChanceRows = freeRows.filter((r) => r.marketType === "DOUBLE_CHANCE");
   if (doubleChanceRows.length || isEvergreenMarketHub("double-chance")) {
     entries.push({

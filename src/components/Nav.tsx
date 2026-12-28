@@ -13,7 +13,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { BRAND_ICON_DARK, BRAND_ICON_LIGHT, BRAND_ICON_SIZE } from "@/lib/brandAssets";
 import { NotificationBell } from "@/components/NotificationBell";
 import { LogoutButton } from "@/components/LogoutButton";
-import { TIP_GROUPS, isCurrentPath, onTipsPage, type NavLink } from "@/lib/predictionNav";
+import { TIP_GROUPS, LEAGUE_GROUPS, isCurrentPath, onTipsPage, type NavLink } from "@/lib/predictionNav";
 import { lockScroll } from "@/lib/scrollLock";
 import { trackAccountShortcut } from "@/lib/engagement";
 import { TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
@@ -28,13 +28,13 @@ import { TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
  */
 
 const PRIMARY_LINKS: NavLink[] = [
-  { href: "/match-insights", label: "Insights" },
   { href: "/bet-builder", label: "Bet Builder" },
   { href: "/multi-bets", label: "Multi Bets" },
   { href: "/track-record", label: "Track Record", wideOnly: true },
 ];
 
 const SECONDARY_LINKS: NavLink[] = [
+  { href: "/match-insights", label: "Insights" },
   { href: "/livescores", label: "Livescores" },
   { href: "/fixtures", label: "Fixtures" },
   { href: "/standings", label: "Standings" },
@@ -315,6 +315,7 @@ export function Nav() {
               drawer, which is why the drawer is NOT marked web-only. */}
           <nav data-web-only className="hidden items-center gap-1 lg:flex">
             <NavDropdown label="Tips" groups={TIP_GROUPS} columns={2} active={onTipsPage(pathname)} />
+            <NavDropdown label="Leagues" groups={LEAGUE_GROUPS} columns={2} active={isCurrentPath("/predictions/league", pathname) || isCurrentPath("/predictions/team", pathname)} />
             {PRIMARY_LINKS.map((l) => (
               <Link key={l.href} href={l.href} prefetch={false} aria-current={isCurrentPath(l.href, pathname) ? "page" : undefined} className={`${l.wideOnly ? "hidden xl:block" : ""} whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-brand-card ${isCurrentPath(l.href, pathname) ? "bg-brand-card font-semibold text-gray-100" : "text-gray-300"}`}>
                 {l.label}
@@ -427,6 +428,23 @@ export function Nav() {
                           </Link>
                         );
                       })}
+                    </div>
+                  ))}
+                </div>
+              </details>
+
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-gray-200 hover:bg-brand-card [&::-webkit-details-marker]:hidden">
+                  Leagues
+                  <ChevronDown size={16} className="transition group-open:rotate-180" />
+                </summary>
+                <div className="mt-1 flex flex-col gap-1 pl-3">
+                  {LEAGUE_GROUPS.map((g) => (
+                    <div key={g.heading} role="group" aria-label={g.heading} className="flex flex-col gap-1">
+                      <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{g.heading}</div>
+                      {g.items.map((l) => (
+                        <Link key={l.href} href={l.href} prefetch={false} onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-sm text-gray-300 hover:bg-brand-card">{l.label}</Link>
+                      ))}
                     </div>
                   ))}
                 </div>

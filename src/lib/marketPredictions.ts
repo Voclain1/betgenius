@@ -117,3 +117,16 @@ export const getStraightWinPredictions = cache(async (day: FeedDay = "today") =>
   });
   return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
+
+/** Correct Score daily feed: published exact-scoreline picks, free tiers only. */
+export const getCorrectScorePredictions = cache(async (day: FeedDay = "today") => {
+  await loadFavouredTeams();
+  const bounds = lagosDayBounds(feedDayOffset(day));
+  const rows = await prisma.prediction.findMany({
+    where: { ...FREE_TIERS_ONLY, status: "PUBLISHED", kickoff: { gte: bounds.start, lt: bounds.end }, marketType: "CORRECT_SCORE" },
+    orderBy: [{ kickoff: "asc" }, { id: "asc" }],
+    include: { categories: true, aiJob: { select: { model: true } }, fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
+    take: 60,
+  });
+  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
+});
