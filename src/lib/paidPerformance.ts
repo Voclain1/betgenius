@@ -93,7 +93,7 @@ const MARKET_LABELS: Record<string, string> = {
 };
 
 export function computePaidPerformance(rows: readonly PaidPerformanceRow[], since: string, now: Date): PaidPerformance {
-  const past = rows.filter((r) => r.kickoff.getTime() <= now.getTime());
+  const past = rows.filter((r) => r.marketType !== "CORRECT_SCORE" && r.kickoff.getTime() <= now.getTime());
   const settled = past.filter((r) => SETTLED.has(r.outcome));
   const byMarket = new Map<string, PaidPerformanceRow[]>();
   for (const r of settled) (byMarket.get(r.marketType) ?? byMarket.set(r.marketType, []).get(r.marketType)!).push(r);

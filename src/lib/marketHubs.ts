@@ -34,7 +34,7 @@ export const MARKET_HUBS: readonly MarketHub[] = [
     key: "CORRECT_SCORE",
     href: "/predictions/correct-score",
     label: "Correct Score",
-    desc: "Exact scoreline predictions for today, with honest high-variance guidance — the hardest market to call, never guaranteed.",
+    desc: "Exact scoreline predictions for today, with reasoning for every pick.",
   },
   {
     key: "OVER_2_5",

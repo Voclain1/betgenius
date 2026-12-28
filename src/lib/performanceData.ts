@@ -44,6 +44,7 @@ export async function loadPerformance(
         discoveryAccessWhere(viewer),
         {
           status: "PUBLISHED",
+          marketType: { not: "CORRECT_SCORE" },
           publishedAt: { gte: bounds.start, lt: bounds.end },
           kickoff: { gte: bounds.start, lt: bounds.end },
         },
@@ -68,7 +69,7 @@ export async function loadPerformanceRecord(id: string, viewer: Entitlement) {
     where: {
       AND: [
         discoveryAccessWhere(viewer),
-        { id, status: "PUBLISHED", publishedAt: { not: null } },
+        { id, status: "PUBLISHED", marketType: { not: "CORRECT_SCORE" }, publishedAt: { not: null } },
       ],
     },
     select: PERFORMANCE_SELECT,

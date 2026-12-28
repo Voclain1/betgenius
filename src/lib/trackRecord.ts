@@ -13,7 +13,10 @@ import { lagosDateKey } from "@/lib/lagosDate";
 export const MIN_SETTLED_SAMPLE_SIZE = 20;
 
 export const TRACK_RECORD_CATEGORIES = ["FEATURED", "GENIUS", "TODAY", "BANKER", "VIP", "PREMIUM", "BET_OF_THE_DAY", "GOALS"] as const;
-export const TRACK_RECORD_MARKET_TYPES = MARKET_TYPES.filter((m) => m !== "OTHER") as Exclude<MarketType, "OTHER">[];
+// Correct-score picks are a standalone market page/column: their results
+// never enter BetGenius history, track record, archives or win-rate stats.
+export const HISTORY_EXCLUDED_MARKET = { marketType: { not: "CORRECT_SCORE" as const } };
+export const TRACK_RECORD_MARKET_TYPES = MARKET_TYPES.filter((m) => m !== "OTHER" && m !== "CORRECT_SCORE") as Exclude<MarketType, "OTHER" | "CORRECT_SCORE">[];
 
 export type WinRateStat = {
   won: number;
@@ -68,7 +71,7 @@ export type SettledTotals = {
 export const getSettledTotals = cache(async (): Promise<SettledTotals> => {
   const groups = await prisma.prediction.groupBy({
     by: ["outcome"],
-    where: { status: "PUBLISHED", outcome: { not: "PENDING" } },
+    where: { status: "PUBLISHED", outcome: { not: "PENDING" }, ...HISTORY_EXCLUDED_MARKET },
     _count: { _all: true },
     _max: { settledAt: true },
   });
@@ -137,7 +140,7 @@ export type MonthTrackRecord = {
 
 /** Picks of a month: published, settled, kicked off inside the month. */
 function settledInMonth(bounds: { start: Date; end: Date }) {
-  return { status: "PUBLISHED" as const, outcome: { not: "PENDING" as const }, kickoff: { gte: bounds.start, lt: bounds.end } };
+  return { status: "PUBLISHED" as const, outcome: { not: "PENDING" as const }, kickoff: { gte: bounds.start, lt: bounds.end }, ...HISTORY_EXCLUDED_MARKET };
 }
 
 /**
@@ -240,7 +243,7 @@ export function closedMonthsSince(startKey: string | null, now: Date = new Date(
 /** The Lagos month of the earliest settled published pick: where the archive starts. One aggregate. */
 export const getRecordStartKey = cache(async (): Promise<string | null> => {
   const first = await prisma.prediction.aggregate({
-    where: { status: "PUBLISHED", outcome: { not: "PENDING" }, kickoff: { not: null } },
+    where: { status: "PUBLISHED", outcome: { not: "PENDING" }, kickoff: { not: null }, ...HISTORY_EXCLUDED_MARKET },
     _min: { kickoff: true },
   });
   return first._min.kickoff ? lagosMonthBounds(first._min.kickoff).key : null;
@@ -297,7 +300,7 @@ export function monthHighlights(record: Pick<MonthTrackRecord, "monthLabel" | "h
 export const getLeagueTrackRecord = cache(async (leagueApiId: number | null): Promise<WinRateStat | null> => {
   if (leagueApiId == null) return null;
   const rows = await prisma.prediction.findMany({
-    where: { status: "PUBLISHED", outcome: { not: "PENDING" }, leagueApiId },
+    where: { status: "PUBLISHED", outcome: { not: "PENDING" }, leagueApiId, ...HISTORY_EXCLUDED_MARKET },
     select: { outcome: true },
   });
   if (rows.length < MIN_SETTLED_SAMPLE_SIZE) return null;
@@ -318,6 +321,7 @@ export const getTeamTrackRecord = cache(async (teamApiId: number | null): Promis
     where: {
       status: "PUBLISHED",
       outcome: { not: "PENDING" },
+      ...HISTORY_EXCLUDED_MARKET,
       OR: [{ homeTeamApiId: teamApiId }, { awayTeamApiId: teamApiId }],
     },
     select: { outcome: true },
@@ -338,6 +342,7 @@ export const getCategoryTrackRecord = cache(async (category: string): Promise<Wi
     where: {
       status: "PUBLISHED",
       outcome: { not: "PENDING" },
+      ...HISTORY_EXCLUDED_MARKET,
       ...(category === "TODAY" ? {} : { categories: { some: { category } } }),
     },
     _count: { _all: true },
