@@ -57,7 +57,7 @@ check("/multi-bets: the Multi Bets link is current", /aria-current="page"[^>]*hr
 check("/multi-bets: exactly one element is current", count(multi, 'aria-current="page"') === 1, String(count(multi, 'aria-current="page"')));
 check("/: nothing is current", count(render("/"), 'aria-current="page"') === 0);
 check("/predictions/today: no primary link is current", count(render("/predictions/today"), 'aria-current="page"') === 0);
-check("/match-insights: Insights current, Bet Builder not", /href="\/match-insights"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/match-insights"/.test(render("/match-insights")) && !/href="\/bet-builder"[^>]*aria-current/.test(render("/match-insights")));
+const moreTrigger = (h: string) => /<button[^>]*aria-haspopup="true"[^>]*>More/.exec(h)?.[0] ?? ""; check("/match-insights: More marked (Insights inside), Bet Builder not", moreTrigger(render("/match-insights")).includes("font-semibold") && !/href="\/bet-builder"[^>]*aria-current/.test(render("/match-insights")));
 
 console.log("\nweight and access");
 const h = render("/predictions/today");
