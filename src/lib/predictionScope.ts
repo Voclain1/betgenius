@@ -140,7 +140,7 @@ export const getPublishedByLeagueSlug = cache(async (slug: string): Promise<Scop
     select: SCOPED_SELECT,
   });
   const rows = orderForDisplay(matched);
-  return { rows, stat: computeStat(rows.filter((r) => r.outcome !== "PENDING").map((r) => r.outcome)) };
+  return { rows, stat: computeStat(rows.filter((r) => r.outcome !== "PENDING" && r.marketType !== "CORRECT_SCORE").map((r) => r.outcome)) };
 });
 
 /** All published predictions where homeTeam or awayTeam slugs to `slug`, in the same display order as the league scope above. */
@@ -152,7 +152,7 @@ export const getPublishedByTeamSlug = cache(async (slug: string): Promise<Scoped
     select: SCOPED_SELECT,
   });
   const rows = orderForDisplay(matched);
-  return { rows, stat: computeStat(rows.filter((r) => r.outcome !== "PENDING").map((r) => r.outcome)) };
+  return { rows, stat: computeStat(rows.filter((r) => r.outcome !== "PENDING" && r.marketType !== "CORRECT_SCORE").map((r) => r.outcome)) };
 });
 
 export type MatchScopedResult = ScopedResult & {
@@ -206,7 +206,7 @@ export const getPublishedByMatchSlug = cache(async (slug: string): Promise<Match
 
   return {
     rows,
-    stat: computeStat(rows.filter((r) => r.outcome !== "PENDING").map((r) => r.outcome)),
+    stat: computeStat(rows.filter((r) => r.outcome !== "PENDING" && r.marketType !== "CORRECT_SCORE").map((r) => r.outcome)),
     match: {
       homeTeam: rows[0].homeTeam!,
       awayTeam: rows[0].awayTeam!,

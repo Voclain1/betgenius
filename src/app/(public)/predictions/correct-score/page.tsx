@@ -28,8 +28,8 @@ export async function generateMetadata({ searchParams }: { searchParams?: { date
   return {
     title: `Correct Score Predictions ${feedDayTitle(day)}`,
     description: rows.length
-      ? `${rows.length} correct score predictions for ${feedDayText(day)}${sample ? `, including ${sample}` : ""}. Exact scoreline picks with match evidence — high variance, never guaranteed.`
-      : `Correct score predictions for today with honest high-variance guidance. Exact scorelines appear when published; no score is ever guaranteed.`,
+      ? `${rows.length} correct score predictions for ${feedDayText(day)}${sample ? `, including ${sample}` : ""}. Exact scoreline picks with match evidence and clear reasoning for every selection.`
+      : `Correct score predictions for today, with exact scoreline picks, match evidence and clear reasoning.`,
     robots: shouldIndexMarketHub(day) ? undefined : { index: false, follow: true },
     alternates: { canonical: feedDayHref("correct-score", day) },
   };
@@ -103,7 +103,7 @@ export default async function CorrectScorePage({ searchParams }: { searchParams?
       <CategoryMasthead
         kicker="Market guide"
         title={`Correct score predictions ${feedDayText(day)}`}
-        blurb={<>{rows.length} exact-scoreline {rows.length === 1 ? "pick is" : "picks are"} published for the chosen day. Correct score is the hardest market to call — even the most likely scoreline usually lands only about one time in eight to ten. Stake small, never chase it.</>}
+        blurb={<>{rows.length} exact-scoreline {rows.length === 1 ? "pick is" : "picks are"} published for the chosen day. Each pick gives the exact final score we expect, with the reasoning behind it.</>}
         dateLabel={`${lagosDayLabel(feedDayOffset(day))} · West Africa Time`}
         stats={[
           { label: rows.length === 1 ? "Pick" : "Picks", value: String(rows.length) },
@@ -113,7 +113,6 @@ export default async function CorrectScorePage({ searchParams }: { searchParams?
       <MarketChips active="CORRECT_SCORE" />
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
-        intro={<p className="rounded-2xl border border-brand-border bg-brand-card px-4 py-3 text-sm leading-6 text-gray-300"><strong className="text-gray-100">Read this first:</strong> anyone selling guaranteed correct scores or fixed matches is running a scam. These are statistical scoreline calls with reasoning, settled in public like every BetGenius pick. 18+.</p>}
         detailed={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="detailed" />}
         compact={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="compact" />}
       />

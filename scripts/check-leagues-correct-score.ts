@@ -11,8 +11,9 @@ check("hero slider untouched marker", home.includes("<HeroSlider slides={heroSli
 check("leagues nav desktop+drawer", nav.includes('label="Leagues"') && nav.includes("LEAGUE_GROUPS.map"));
 check("top competitions countries teams", predNav.includes("Top competitions") && predNav.includes("More countries") && predNav.includes("Top teams"));
 check("correct score daily feed", cs.includes("getCorrectScorePredictions") && cs.includes("FeedDayTabs"));
-check("correct score honest warning", cs.includes("never guaranteed") && cs.includes("scam"));
-check("no sure/guaranteed claim", !/guaranteed correct score tips|sure odds/i.test(cs.replace("anyone selling guaranteed correct scores", "")));
+check("correct score normal copy", !/hardest|high-variance|scam|stake small/i.test(cs) && cs.includes("exact final score we expect"));
+check("correct score excluded from history", read("src/lib/trackRecord.ts").includes('HISTORY_EXCLUDED_MARKET') && read("src/lib/performanceData.ts").includes('marketType: { not: "CORRECT_SCORE" }'));
+check("no sure/guaranteed claim", !/guaranteed correct score tips|sure odds/i.test(cs));
 const cat=read("src/app/(public)/predictions/[category]/page.tsx");
 check("correct score column today/featured only", cat.includes('cat === "TODAY" || cat === "FEATURED"') && cat.includes("showCorrectScore"));
 check("homepage no correct score column", !home.includes("showCorrectScore") && !home.includes("correctScore"));
