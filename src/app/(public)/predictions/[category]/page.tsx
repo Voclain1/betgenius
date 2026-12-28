@@ -8,6 +8,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { canViewCategory } from "@/lib/access";
 import { getViewerEntitlement } from "@/lib/viewerEntitlement";
+import { isPaidTier } from "@/lib/entitlement";
 import { CategoryPredictionsList } from "@/components/CategoryPredictionsList";
 import { PredictionViewSwitch } from "@/components/PredictionViewSwitch";
 import {
@@ -136,6 +137,11 @@ export default async function CategoryPage(
   const session = await getServerSession(authOptions);
   const viewer = await getViewerEntitlement();
   const canView = canViewCategory(cat, viewer.tier, viewer.status, viewer.role);
+  // Buyers never get sold to: active VIP/Premium see no plan banner on a
+  // category page. Everyone else meets it between tips and at the end of
+  // the tips — never above the first pick (Voclain, 29 Dec 2026).
+  const showPromo = !(viewer.status === "ACTIVE" && isPaidTier(viewer.tier));
+  const midFeedPromo = showPromo ? <PromoBanner placement="predictions-category-mid" variant="compact" /> : undefined;
 
   const rows = await getCategoryPredictions(cat, day);
 
@@ -283,8 +289,6 @@ export default async function CategoryPage(
           </>
         }
       />
-      <PromoBanner placement="predictions-category" />
-      <TelegramBanner />
 
       {/* Above the day filter and the grid: the count the header used to carry,
           as a sentence that says what this feed is and how many picks are in
@@ -316,7 +320,7 @@ export default async function CategoryPage(
       {canView && hasDiscoveryFilters(searchParams) ? null : cat === "TODAY" ? (
         <>
           <TodayPredictionsGuide dateLabel={dateLabel} day={day} />
-          <CategoryPredictionsList category={cat} rows={shaped as any} withAds />
+          <CategoryPredictionsList category={cat} rows={shaped as any} withAds midFeedPromo={midFeedPromo} />
         </>
       ) : (
         // Every other feed offers Detailed (the card grid) and Compact (the
@@ -335,11 +339,16 @@ export default async function CategoryPage(
         <PredictionViewSwitch
 
           intro={cat === "BANKER" ? <BankerPredictionsIntro /> : paidFeed ? <PaidFeedIntro tier={cat === "PREMIUM" ? "Premium" : "VIP"} /> : null}
-          detailed={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" />}
-          compact={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" />}
+          detailed={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" midFeedPromo={midFeedPromo} />}
+          compact={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" midFeedPromo={midFeedPromo} />}
         />
         )
       )}
+
+      {/* End of the tips: the full plan banner, then Telegram. Both used to
+          sit above the first pick and pushed the tips down the page. */}
+      {showPromo && !paidCovered && <PromoBanner placement="predictions-category-end" />}
+      <TelegramBanner />
 
       {day === "today" && (cat === "GENIUS" || cat === "FEATURED" || cat === "GOALS") && <EvergreenCategoryEvidence category={cat} />}
       {paidPerformance && <PaidPerformancePanel tier={cat === "PREMIUM" ? "Premium" : "VIP"} perf={paidPerformance} />}

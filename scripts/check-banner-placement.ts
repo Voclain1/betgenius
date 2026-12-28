@@ -1,0 +1,17 @@
+import { readFileSync } from "fs";
+const read = (p: string) => readFileSync(p, "utf8");
+let fail = 0;
+const check = (n: string, ok: boolean) => { console.log(`${ok ? "PASS" : "FAIL"} ${n}`); if (!ok) fail++; };
+const banner = read("src/components/PromoBanners.tsx");
+const category = read("src/app/(public)/predictions/[category]/page.tsx");
+const list = read("src/components/CategoryPredictionsList.tsx");
+check("stronger headline", banner.includes("strongest picks are not on the free card"));
+check("no guaranteed/sure claim", !/guaranteed odds|sure odds|100%|fixed game/i.test(banner));
+check("honest disclaimer kept", banner.includes("does not guarantee that any prediction will win"));
+check("no banner above tips on category", !category.includes('placement="predictions-category"'));
+check("mid-feed promo wired", category.includes("predictions-category-mid") && list.includes("midFeedPromo"));
+check("end-of-tips banner wired", category.includes("predictions-category-end"));
+check("telegram not above tips", category.indexOf("<TelegramBanner") > category.indexOf("predictions-category-end"));
+check("active paid see no sales banner", category.includes('viewer.status === "ACTIVE" && isPaidTier(viewer.tier)'));
+check("promo replaces ad at same slot", list.includes("after !== promoAfter"));
+process.exit(fail ? 1 : 0);

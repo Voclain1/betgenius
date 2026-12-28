@@ -14,27 +14,27 @@ import { TELEGRAM_CHANNEL_HANDLE, TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
  * (StickyPromo) is the one client piece and is
  * lazy-loaded. Copy stays honest: analysis, never guaranteed outcomes.
  */
-export function PromoBanner({ variant = "inline" }: { placement?: string; variant?: "inline" | "hero" }) {
+export function PromoBanner({ variant = "inline" }: { placement?: string; variant?: "inline" | "hero" | "compact" }) {
   return (
     <section
       aria-label="VIP and Premium plans"
-      className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : "py-6"}`}
+      className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : variant === "compact" ? "py-5" : "py-6"}`}
     >
       <p className="text-xs font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium</p>
       <h2 className={`mt-2 font-extrabold leading-tight text-gray-100 ${variant === "hero" ? "mx-auto max-w-2xl text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>
-        Unlock the picks free accounts can&apos;t see
+        Today&apos;s strongest picks are not on the free card
       </h2>
       <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>
-        VIP-only predictions, Bet Builder and StatsPad for 30 days. Premium adds deep previews and
-        priority support. Pay by card, bank transfer, OPay or mobile money — in your local currency
-        where available. No auto-renewal.
+        Members get the ranked Platinum, Gold, Silver and Bronze picks every day — with odds,
+        clear reasoning and a private Telegram channel. Fewer, stronger selections, settled in
+        public. Pay by card, bank transfer, OPay or mobile money. No auto-renewal.
       </p>
       <div className={`mt-4 flex flex-wrap gap-3 ${variant === "hero" ? "justify-center" : ""}`}>
         <Link href="/pricing" className="btn justify-center bg-vip px-5 py-2.5 font-bold text-black hover:opacity-90">
-          Get VIP
+          See VIP picks
         </Link>
         <Link href="/pricing" className="btn justify-center bg-premium px-5 py-2.5 font-bold text-white hover:opacity-90">
-          Get Premium
+          See Premium picks
         </Link>
       </div>
       <p className="mt-3 text-xs text-gray-400">
