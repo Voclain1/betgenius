@@ -27,3 +27,13 @@ hasPhoto, plus manual steps still needed.
    until expiry automation exists.
 4. Never post Premium-only picks expecting VIP exclusion inside one shared
    channel — everyone in channel sees everything posted there.
+
+## Daily paid picks post (Gold/Silver/Bronze only)
+Builder: `src/lib/paidTelegramDaily.ts` (`buildPaidTelegramDaily`) -> card
+template `paid`, caption, counts. Platinum excluded by construction and
+rejected at the commands route; paid card only to target `paid`, paid
+channel photos only `paid` template, protect_content on. One pick per
+match, kickoff ahead only, odds shown when real, zero picks = no post.
+Suggested 11:15 Africa/Lagos. First posts exact preview + Voclain approval;
+standing approval only after template approval. Check:
+`npm run check:paid-telegram-daily`.

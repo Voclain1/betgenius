@@ -2,7 +2,7 @@ import sharp from "sharp";
 
 
 /** Daily-post card graphics, rendered server-side from the approved payload. */
-export type CardTemplate = "genius" | "goals" | "best" | "banker" | "straight" | "weekend" | "longshot" | "midweek" | "midweeklongshot" | "betday";
+export type CardTemplate = "genius" | "goals" | "best" | "banker" | "straight" | "weekend" | "longshot" | "midweek" | "midweeklongshot" | "betday" | "paid";
 export interface CardPick { time: string; match: string; pick: string }
 export interface CardPayload {
   template: CardTemplate;
@@ -23,6 +23,7 @@ const THEMES: Record<CardTemplate, { bg: string; accent: string; kicker: string;
   midweek: { bg: "#f7fbf7", accent: "#00a651", kicker: "MIDWEEK BANKER", title: "Midweek Banker", footer: "Full card: betgenius.ng/predictions/midweek" },
   midweeklongshot: { bg: "#ffffff", accent: "#007c33", kicker: "MIDWEEK LONGSHOT", title: "Midweek Longshot", footer: "Full card: betgenius.ng/predictions/midweek" },
   betday: { bg: "#ffffff", accent: "#007c33", kicker: "BET OF THE DAY", title: "Bet of the Day", footer: "betgenius.ng/predictions/bet-of-the-day" },
+  paid: { bg: "#071a10", accent: "#f5c518", kicker: "VIP & PREMIUM", title: "Today's Paid Picks", footer: "Gold best · Silver more games · Bronze bigger risk" },
 };
 
 
@@ -67,7 +68,7 @@ function groupedRows(card: CardPayload, accent: string): string {
   const out: string[] = [];
   for (const g of groups) {
     out.push(`<rect x="64" y="${y}" width="952" height="${rowH - 12}" rx="18" fill="${accent}"/>`);
-    out.push(textPath(g.day, 92, y + rowH / 2 + size * 0.36, size, "#ffffff"));
+    out.push(textPath(g.day, 92, y + rowH / 2 + size * 0.36, size, accent === "#f5c518" ? "#0b2e1a" : "#ffffff"));
     y += rowH;
     for (let i = 0; i < g.picks.length; i += 2) {
       for (let c = 0; c < 2; c++) {
@@ -82,6 +83,27 @@ function groupedRows(card: CardPayload, accent: string): string {
   return out.join("\n");
 }
 
+
+function paidRows(card: CardPayload, accent: string): string {
+  const picks = card.picks.slice(0, 12);
+  const groups: { day: string; picks: CardPick[] }[] = [];
+  for (const p of picks) { const g = groups.find((x) => x.day === p.time); if (g) g.picks.push(p); else groups.push({ day: p.time, picks: [p] }); }
+  const total = groups.reduce((n, g) => n + 1 + g.picks.length, 0);
+  const rowH = Math.min(84, Math.floor(660 / Math.max(total, 1)));
+  let y = 500; const out: string[] = [];
+  for (const g of groups) {
+    out.push(`<rect x="64" y="${y}" width="952" height="${rowH - 10}" rx="18" fill="${accent}"/>`);
+    out.push(textPath(g.day, 92, y + rowH / 2 + 11, 30, "#0b2e1a"));
+    y += rowH;
+    for (const p of g.picks) {
+      out.push(`<rect x="64" y="${y}" width="952" height="${rowH - 10}" rx="18" fill="#ffffff" fill-opacity="0.07"/>`);
+      out.push(textPath(clip(p.match, 30), 92, y + rowH / 2 + 10, 29, "#f5f8f5"));
+      out.push(textPath(clip(p.pick, 24), 988, y + rowH / 2 + 10, 28, accent, true, "end"));
+      y += rowH;
+    }
+  }
+  return out.join("\n");
+}
 
 /** Bet of the Day: simple white/green crest card (Voclain, Dec 18, 2026).
  * Crests + BG logo composited in renderCardPng; initials = fetch fallback. */
@@ -125,6 +147,7 @@ export function renderCardSvg(card: CardPayload): string {
   if (card.template === "betday") return betdaySvg(card);
   const t = THEMES[card.template];
   const grouped = ["weekend","longshot","midweek","midweeklongshot"].includes(card.template);
+  const light = grouped;
   const picks = card.picks.slice(0, 8);
   const rowH = picks.length > 6 ? 80 : picks.length > 4 ? 96 : 118;
   const startY = 516;
@@ -140,15 +163,15 @@ ${textPath(clip(p.pick, 21), 988, mid, 27, t.accent, true, "end")}`;
 <rect width="1080" height="1350" fill="${t.bg}"/>
 <circle cx="980" cy="60" r="260" fill="${t.accent}"/>
 <circle cx="980" cy="60" r="228" fill="none" stroke="${t.bg}" stroke-width="6"/>
-${textPath("BetGenius", 64, 118, 54, grouped ? "#0b2e1a" : "#f5f8f5")}
-${textPath("betgenius.ng · @betgenius_ng", 64, 166, 30, grouped ? "#3d5c48" : "#becdbf", false)}
+${textPath("BetGenius", 64, 118, 54, light ? "#0b2e1a" : "#f5f8f5")}
+${textPath("betgenius.ng · @betgenius_ng", 64, 166, 30, light ? "#3d5c48" : "#becdbf", false)}
 <rect x="64" y="220" width="${t.kicker.length * 21 + 64}" height="72" rx="36" fill="${t.accent}"/>
-${textPath(t.kicker, 96, 268, 32, grouped ? "#ffffff" : "#0a120c")}
-${textPath(t.title, 64, 404, 72, grouped ? "#0b2e1a" : "#f5f8f5")}
-${textPath(card.dateLabel + "", 64, 462, 34, grouped ? "#3d5c48" : "#becdbf", false)}
-${grouped ? groupedRows(card, t.accent) : rows}
+${textPath(t.kicker, 96, 268, 32, light ? "#ffffff" : "#0a120c")}
+${textPath(t.title, 64, 404, 72, light ? "#0b2e1a" : "#f5f8f5")}
+${textPath(card.dateLabel + "", 64, 462, 34, light ? "#3d5c48" : "#becdbf", false)}
+${card.template === "paid" ? paidRows(card, t.accent) : grouped ? groupedRows(card, t.accent) : rows}
 <rect x="64" y="1180" width="952" height="106" rx="28" fill="${t.accent}"/>
-${textPath(t.footer, 540, 1246, 37, grouped ? "#ffffff" : "#0a120c", true, "middle")}
+${textPath(t.footer, 540, 1246, 37, light ? "#ffffff" : "#0a120c", true, "middle")}
 </svg>`;
 }
 

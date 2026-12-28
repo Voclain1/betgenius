@@ -21,7 +21,7 @@ const PreviewBody = z.object({
     url: z.string().url().startsWith("https://"),
   }).strict()).max(3).optional(),
   card: z.object({
-    template: z.enum(["genius", "goals", "best", "banker", "straight", "weekend", "longshot", "midweek", "midweeklongshot", "betday"]),
+    template: z.enum(["genius", "goals", "best", "banker", "straight", "weekend", "longshot", "midweek", "midweeklongshot", "betday", "paid"]),
     dateLabel: z.string().min(1).max(40),
     picks: z.array(z.object({
       time: z.string().min(1).max(12),
@@ -61,6 +61,17 @@ const PreviewBody = z.object({
   }
   if (value.action === "setPhoto" && value.text !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: "text is not used for setPhoto" });
+  }
+  // Paid picks card only to paid channel; paid channel photos only paid card.
+  // Platinum must never leak to shared VIP+Premium channel.
+  if (value.card?.template === "paid" && value.target !== "paid") {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["target"], message: "paid card requires paid target" });
+  }
+  if (value.target === "paid" && value.action === "sendPhoto" && value.card && value.card.template !== "paid") {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card", "template"], message: "paid channel photos must use paid template" });
+  }
+  if (value.card?.picks.some((p) => /platinum/i.test(`${p.time} ${p.match} ${p.pick}`))) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card", "picks"], message: "Platinum picks are Premium dashboard only" });
   }
   if (value.action !== "sendPhoto" && value.card !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "card is only used for sendPhoto" });
