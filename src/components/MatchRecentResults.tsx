@@ -5,7 +5,7 @@ import { textTone } from "@/lib/tone";
 import { TeamCrest } from "@/components/TeamCrest";
 import { CompetitionBadge } from "@/components/CompetitionBadge";
 import type { InsightFixture } from "@/lib/insights";
-import { normalizeLeagueName } from "@/lib/leagues";
+import { normalizeLeagueName } from "@/lib/leagueVisual";
 import { normalizeName } from "@/lib/slug";
 
 type Fixture = TeamDigest["last5"][number];

@@ -5,7 +5,7 @@ import { skipFootballImageOptimization } from "@/lib/footballImage";
 import { TeamCrest } from "@/components/TeamCrest";
 import { MatchScoreClock } from "@/components/MatchScoreClock";
 import { LeagueBadge } from "@/components/LeagueBadge";
-import { teamCrestUrl } from "@/lib/leagues";
+import { teamCrestUrl } from "@/lib/leagueVisual";
 import { teamSlug } from "@/lib/slug";
 import { competitionPredictionHref } from "@/lib/competitionSeo";
 

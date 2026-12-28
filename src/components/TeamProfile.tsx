@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronRight, Trophy } from "lucide-react";
 import { TeamCrest } from "@/components/TeamCrest";
 import { LeagueBadge } from "@/components/LeagueBadge";
-import { teamCrestUrl } from "@/lib/leagues";
+import { teamCrestUrl } from "@/lib/leagueVisual";
 import type { TeamCompetition, TeamNextMatch, TeamStanding } from "@/lib/teamProfile";
 import type { SquadPlayer } from "@/lib/enrichment";
 import type { Honour } from "@/lib/clubHonours";

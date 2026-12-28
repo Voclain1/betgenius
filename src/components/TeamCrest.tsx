@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { skipFootballImageOptimization } from "@/lib/footballImage";
-import { teamCrestUrl } from "@/lib/leagues";
+import { teamCrestUrl } from "@/lib/leagueVisual";
 
 /**
  * A club or national-team crest, straight from API-Football's media CDN by

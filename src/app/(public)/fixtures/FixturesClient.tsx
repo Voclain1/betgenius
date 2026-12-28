@@ -14,7 +14,7 @@ import {
   type MatchLinkIndex,
 } from "@/components/MatchList";
 import { tabOfStatus, type MatchStatusGroup } from "@/lib/matchStatus";
-import { isMajorLeague, isKnownLeague } from "@/lib/leagues";
+import { isMajorLeague, isKnownLeague } from "@/lib/leagueVisual";
 import type { FixtureRow } from "@/lib/football/api-football";
 
 const GROUP_PAGE_SIZE = 10;

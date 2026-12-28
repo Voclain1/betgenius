@@ -5,6 +5,8 @@
 // `kind: "cup"` = international competition with no single home country —
 // displayed with the competition's own logo. `kind: "league"` = domestic
 // league — displayed with its country's flag.
+import { MAJOR_LEAGUE_IDS } from "./leagueVisual";
+export { MAJOR_LEAGUE_IDS, getLeagueVisual, isKnownLeague, isMajorLeague, leagueLogoUrl, normalizeLeagueName, teamCrestUrl, type LeagueVisual } from "./leagueVisual";
 export const LEAGUE_CATALOGUE = [
   // Top 5
   { id: 39, name: "Premier League", country: "England", tier: "top", kind: "league", flagCode: "gb-eng" },
@@ -150,6 +152,21 @@ export const LEAGUE_CATALOGUE = [
   { id: 570, name: "Premier League", country: "Ghana", tier: "world", kind: "league", flagCode: "gh" },
   { id: 99, name: "J2 League", country: "Japan", tier: "world", kind: "league", flagCode: "jp" },
   { id: 255, name: "USL Championship", country: "USA", tier: "world", kind: "league", flagCode: "us" },
+  // Selective expansion (28 Dec 2026): festive-active, top-club fixtures only
+  // (selectiveLeagues.ts). Saudi Division 1 owner-requested after quality
+  // fixtures missed paid scope entirely; Kenya/Wales/Scotland from the
+  // 2026-11-13 provider probe (INCLUDE, 6-10 bookmakers). DEEP/FALLBACK only:
+  // no daily scan, no extra provider sweeps, paid gate unchanged.
+  { id: 308, name: "Division 1", country: "Saudi Arabia", tier: "lower", kind: "league", flagCode: "sa" },
+  { id: 276, name: "FKF Premier League", country: "Kenya", tier: "world", kind: "league", flagCode: "ke" },
+  { id: 111, name: "FAW Championship", country: "Wales", tier: "lower", kind: "league", flagCode: "gb-wls" },
+  { id: 183, name: "League One", country: "Scotland", tier: "lower", kind: "league", flagCode: "gb-sct" },
+  { id: 184, name: "League Two", country: "Scotland", tier: "lower", kind: "league", flagCode: "gb-sct" },
+  // Qatar (owner-requested 28 Dec 2026): Stars League top clubs (Al Sadd,
+  // Al Duhail, Al Rayyan...) only; Stars Cup judged by the Stars League
+  // table, never its own thin cup table. Paid gate unchanged (5+ books).
+  { id: 305, name: "Stars League", country: "Qatar", tier: "world", kind: "league", flagCode: "qa" },
+  { id: 959, name: "Stars Cup", country: "Qatar", tier: "minor", kind: "cup" },
   // Senior women's competitions. Ids, coverage and bookmaker depth verified
   // live on 2026-09-22 (scripts/research-womens-coverage.ts and
   // research-womens-odds-depth.ts). Each is also in SENIOR_WOMENS_COMPETITION_IDS
@@ -251,6 +268,8 @@ export const GENERATION_TIERS = {
     79, 141, 136, 62, 41, 42, 46, 89, 95, 180, 114, // European lower divisions
     732, 210, 212, 335, 172, 283, 285, 244, 271, 383, 357, 332, // smaller European top flights and cups
     128, 72, 239, 262, 253, 98, 292, 233, // South/North America, Asia, Africa
+    308, // Saudi Division 1: selective top-4 only, festive-active paid candidate
+    305, // Qatar Stars League: selective top-4 only, paid candidate
     // Senior women's with full data but thin or no pricing, or shallower books.
     //
     // UWCL is here for DATA QUALITY, not sporting importance: the provider had
@@ -268,6 +287,8 @@ export const GENERATION_TIERS = {
     110, 112, 116, 389, 329, 362, 342, 419, 394, 315, // thinner European top flights
     359, 167, 321, 384, // smaller domestic cups
     242, 281, 265, 169, 186, 570, 99, 255, // further afield
+    276, 111, 183, 184, // selective expansion: Kenya, Wales Championship, Scotland L1/L2 (top-4 only)
+    959, // Qatar Stars Cup: top-4 Stars League clubs only (see selectiveLeagues)
     146, // Belgium: Super League Women
     74, // Brazil: Brasileiro Women
   ],
@@ -299,23 +320,6 @@ export function leaguesInTiers(tiers: readonly GenerationTier[]): number[] {
  * tier without having to know tiers exist.
  */
 export const LEAGUE_PRIORITY_ORDER: readonly number[] = leaguesInTiers(GENERATION_TIER_ORDER);
-
-const NON_LEAGUE_NAMES = new Set([
-  "unknown competition",
-  "unknown league",
-  "n/a",
-  "na",
-  "tbd",
-  "-",
-  "—",
-]);
-
-/** Returns a real competition name, never a UI/data placeholder. */
-export function normalizeLeagueName(name?: string | null): string | null {
-  const normalized = name?.trim().replace(/\s+/g, " ") ?? "";
-  if (!normalized || NON_LEAGUE_NAMES.has(normalized.toLowerCase())) return null;
-  return normalized;
-}
 
 /**
  * Build-time/runtime invariant: generation priority may never reference a
@@ -382,16 +386,6 @@ export function leaguePriorityRank(leagueApiId?: number | null): number {
  * season for it with real scorelines. Its 2027 season opens 2026-08-28, so it
  * contributes nothing to the current window — expected, not a fault.
  */
-export const MAJOR_LEAGUE_IDS = [
-  39, // Premier League (England)
-  140, // La Liga
-  135, // Serie A (Italy)
-  78, // Bundesliga
-  61, // Ligue 1
-  2, // UEFA Champions League
-  399, // NPFL (Nigeria)
-] as const;
-
 export const MAJOR_LEAGUES = MAJOR_LEAGUE_IDS.map(
   (id) => LEAGUE_CATALOGUE.find((l) => l.id === id)!,
 );
@@ -422,54 +416,4 @@ export const SENIOR_WOMENS_COMPETITION_IDS: readonly number[] = [525, 44, 82, 14
 
 export function isSeniorWomensCompetition(leagueApiId?: number | null): boolean {
   return leagueApiId != null && SENIOR_WOMENS_COMPETITION_IDS.includes(leagueApiId);
-}
-
-export type LeagueVisual = { src: string; alt: string; name: string; country: string };
-
-/** True if `leagueApiId` is one of the headline competitions — backs the major-league default on /fixtures. (The homepage's Recent results covers every men's CORE and SECONDARY competition; see src/lib/recentResultsSnapshot.ts.) NOT a test of whether we can display the league; that's getLeagueVisual. */
-export function isMajorLeague(leagueApiId?: number | null): boolean {
-  if (leagueApiId == null) return false;
-  return (MAJOR_LEAGUE_IDS as readonly number[]).includes(leagueApiId);
-}
-
-/**
- * True if we recognise the league at all — i.e. it's in LEAGUE_CATALOGUE and
- * therefore has a flag, a name and a country we can render.
- *
- * The middle tier of the Fixtures scope fallback: broad enough to fill a page
- * when the seven headline competitions are idle, narrow enough to exclude the
- * third divisions, reserve sides and women's leagues that "literally every
- * league api-football returns" drags in.
- */
-export function isKnownLeague(leagueApiId?: number | null): boolean {
-  if (leagueApiId == null) return false;
-  return LEAGUE_CATALOGUE.some((l) => l.id === leagueApiId);
-}
-
-/** Competition crest — used for cup/international entries, and as a fallback. */
-export function leagueLogoUrl(id: number): string {
-  return `https://media.api-sports.io/football/leagues/${id}.png`;
-}
-
-/** Team crest by API-Football team id. Same media CDN as the league crests; no API call. */
-export function teamCrestUrl(teamApiId: number): string {
-  return `https://media.api-sports.io/football/teams/${teamApiId}.png`;
-}
-
-/**
- * Resolves the image to show for a league: a country flag for domestic
- * leagues, or the competition's own crest for cups/internationals (World
- * Cup, Champions League, etc). Returns null if the league id isn't in our
- * known list (e.g. legacy predictions with no leagueApiId).
- *
- * Resolves against the full LEAGUE_CATALOGUE, not MAJOR_LEAGUES: a league
- * being outside the headline set is no reason to lose its flag or its
- * country-disambiguated name.
- */
-export function getLeagueVisual(leagueApiId?: number | null): LeagueVisual | null {
-  if (leagueApiId == null) return null;
-  const league = LEAGUE_CATALOGUE.find((l) => l.id === leagueApiId);
-  if (!league) return null;
-  const src = league.kind === "cup" ? leagueLogoUrl(league.id) : `https://media.api-sports.io/flags/${league.flagCode}.svg`;
-  return { src, alt: league.name, name: league.name, country: league.country };
 }

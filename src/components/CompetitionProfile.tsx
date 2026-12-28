@@ -3,7 +3,7 @@ import Image from "next/image";
 import { skipFootballImageOptimization } from "@/lib/footballImage";
 import { TeamCrest } from "@/components/TeamCrest";
 import { NextMatchCard, RankedList } from "@/components/TeamProfile";
-import { leagueLogoUrl } from "@/lib/leagues";
+import { leagueLogoUrl } from "@/lib/leagueVisual";
 import { titlesSince, type Champion } from "@/lib/competitionHistory";
 import type { CompetitionStats } from "@/lib/competitionProfile";
 import type { TeamNextMatch } from "@/lib/teamProfile";

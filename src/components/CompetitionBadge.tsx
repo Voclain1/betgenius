@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { leagueLogoUrl } from "@/lib/leagues";
+import { leagueLogoUrl } from "@/lib/leagueVisual";
 
 /**
  * A competition's own crest by API-Football league id — the Premier League

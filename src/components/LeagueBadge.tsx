@@ -1,5 +1,5 @@
 "use client";
-import { getLeagueVisual, normalizeLeagueName } from "@/lib/leagues";
+import { getLeagueVisual, normalizeLeagueName } from "@/lib/leagueVisual";
 
 export function LeagueBadge({
   leagueApiId,
