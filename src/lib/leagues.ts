@@ -5,6 +5,8 @@
 // `kind: "cup"` = international competition with no single home country —
 // displayed with the competition's own logo. `kind: "league"` = domestic
 // league — displayed with its country's flag.
+import { MAJOR_LEAGUE_IDS } from "./leagueVisual";
+export { MAJOR_LEAGUE_IDS, getLeagueVisual, isKnownLeague, isMajorLeague, leagueLogoUrl, normalizeLeagueName, teamCrestUrl, type LeagueVisual } from "./leagueVisual";
 export const LEAGUE_CATALOGUE = [
   // Top 5
   { id: 39, name: "Premier League", country: "England", tier: "top", kind: "league", flagCode: "gb-eng" },
@@ -319,23 +321,6 @@ export function leaguesInTiers(tiers: readonly GenerationTier[]): number[] {
  */
 export const LEAGUE_PRIORITY_ORDER: readonly number[] = leaguesInTiers(GENERATION_TIER_ORDER);
 
-const NON_LEAGUE_NAMES = new Set([
-  "unknown competition",
-  "unknown league",
-  "n/a",
-  "na",
-  "tbd",
-  "-",
-  "—",
-]);
-
-/** Returns a real competition name, never a UI/data placeholder. */
-export function normalizeLeagueName(name?: string | null): string | null {
-  const normalized = name?.trim().replace(/\s+/g, " ") ?? "";
-  if (!normalized || NON_LEAGUE_NAMES.has(normalized.toLowerCase())) return null;
-  return normalized;
-}
-
 /**
  * Build-time/runtime invariant: generation priority may never reference a
  * competition that the catalogue cannot name. Parameters make the negative
@@ -401,16 +386,6 @@ export function leaguePriorityRank(leagueApiId?: number | null): number {
  * season for it with real scorelines. Its 2027 season opens 2026-08-28, so it
  * contributes nothing to the current window — expected, not a fault.
  */
-export const MAJOR_LEAGUE_IDS = [
-  39, // Premier League (England)
-  140, // La Liga
-  135, // Serie A (Italy)
-  78, // Bundesliga
-  61, // Ligue 1
-  2, // UEFA Champions League
-  399, // NPFL (Nigeria)
-] as const;
-
 export const MAJOR_LEAGUES = MAJOR_LEAGUE_IDS.map(
   (id) => LEAGUE_CATALOGUE.find((l) => l.id === id)!,
 );
@@ -441,54 +416,4 @@ export const SENIOR_WOMENS_COMPETITION_IDS: readonly number[] = [525, 44, 82, 14
 
 export function isSeniorWomensCompetition(leagueApiId?: number | null): boolean {
   return leagueApiId != null && SENIOR_WOMENS_COMPETITION_IDS.includes(leagueApiId);
-}
-
-export type LeagueVisual = { src: string; alt: string; name: string; country: string };
-
-/** True if `leagueApiId` is one of the headline competitions — backs the major-league default on /fixtures. (The homepage's Recent results covers every men's CORE and SECONDARY competition; see src/lib/recentResultsSnapshot.ts.) NOT a test of whether we can display the league; that's getLeagueVisual. */
-export function isMajorLeague(leagueApiId?: number | null): boolean {
-  if (leagueApiId == null) return false;
-  return (MAJOR_LEAGUE_IDS as readonly number[]).includes(leagueApiId);
-}
-
-/**
- * True if we recognise the league at all — i.e. it's in LEAGUE_CATALOGUE and
- * therefore has a flag, a name and a country we can render.
- *
- * The middle tier of the Fixtures scope fallback: broad enough to fill a page
- * when the seven headline competitions are idle, narrow enough to exclude the
- * third divisions, reserve sides and women's leagues that "literally every
- * league api-football returns" drags in.
- */
-export function isKnownLeague(leagueApiId?: number | null): boolean {
-  if (leagueApiId == null) return false;
-  return LEAGUE_CATALOGUE.some((l) => l.id === leagueApiId);
-}
-
-/** Competition crest — used for cup/international entries, and as a fallback. */
-export function leagueLogoUrl(id: number): string {
-  return `https://media.api-sports.io/football/leagues/${id}.png`;
-}
-
-/** Team crest by API-Football team id. Same media CDN as the league crests; no API call. */
-export function teamCrestUrl(teamApiId: number): string {
-  return `https://media.api-sports.io/football/teams/${teamApiId}.png`;
-}
-
-/**
- * Resolves the image to show for a league: a country flag for domestic
- * leagues, or the competition's own crest for cups/internationals (World
- * Cup, Champions League, etc). Returns null if the league id isn't in our
- * known list (e.g. legacy predictions with no leagueApiId).
- *
- * Resolves against the full LEAGUE_CATALOGUE, not MAJOR_LEAGUES: a league
- * being outside the headline set is no reason to lose its flag or its
- * country-disambiguated name.
- */
-export function getLeagueVisual(leagueApiId?: number | null): LeagueVisual | null {
-  if (leagueApiId == null) return null;
-  const league = LEAGUE_CATALOGUE.find((l) => l.id === leagueApiId);
-  if (!league) return null;
-  const src = league.kind === "cup" ? leagueLogoUrl(league.id) : `https://media.api-sports.io/flags/${league.flagCode}.svg`;
-  return { src, alt: league.name, name: league.name, country: league.country };
 }

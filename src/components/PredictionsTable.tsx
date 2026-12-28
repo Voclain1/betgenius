@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { LeagueBadge } from "@/components/LeagueBadge";
 import { MatchLink } from "@/components/MatchLink";
 import { TeamCrest } from "@/components/TeamCrest";
-import { getLeagueVisual } from "@/lib/leagues";
+import { getLeagueVisual } from "@/lib/leagueVisual";
 import { ScoreCell } from "@/components/LiveScores";
 import { leagueSlug, matchSlug } from "@/lib/slug";
 import { competitionPredictionsHref } from "@/lib/cupConfig";
