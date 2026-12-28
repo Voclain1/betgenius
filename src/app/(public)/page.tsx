@@ -266,7 +266,7 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
   const PILL_ROW = "flex min-w-0 flex-wrap gap-2";
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <JsonLd data={websiteJsonLd()} />
       {/* The top banner draws flush under the header, not here: this only
           reserves its place (src/lib/topBanner.ts). */}
@@ -347,6 +347,21 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
           longer runs. The groups are told apart by a label and a rule, and the
           longer-run links by their brand outline, so the row can keep growing
           without one list of look-alike buttons. */}
+      <section aria-label="Start here" className="grid gap-3 sm:grid-cols-3">
+        {[
+          ["/predictions/today","Today's picks","Free picks for today's matches, with the reason for each one."],
+          ["/predictions/banker","Banker picks","Our strongest calls. Start here if you only read one card."],
+          ["/track-record","Results","Every settled pick, checked in public. Wins and losses."],
+        ].map(([href,title,desc]) => (
+          <Link key={href} href={href} className="plain-card group transition hover:border-brand">
+            <span className="eyebrow">Start here</span>
+            <span className="mt-2 block text-lg font-black tracking-tight text-gray-100">{title}</span>
+            <span className="mt-1 block text-sm leading-6 text-gray-400">{desc}</span>
+            <span className="mt-3 block text-sm font-bold text-brand">Open →</span>
+          </Link>
+        ))}
+      </section>
+
       <nav aria-label="Prediction categories" className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Today</span>
@@ -359,7 +374,7 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
                   target={homeTargetFor(c.href) ?? "today"}
                   placement="category_nav"
                   href={c.href}
-                  className="shrink-0 whitespace-nowrap rounded-full border border-brand-border bg-brand-card px-4 py-2 text-sm font-bold text-gray-100 transition hover:border-brand hover:text-brand"
+                  className="shrink-0 whitespace-nowrap rounded-xl border border-brand-border bg-brand-card px-3.5 py-2 text-sm font-semibold text-gray-200 transition hover:border-brand hover:text-brand"
                 >
                   {c.label}
                 </HomeLink>
@@ -381,7 +396,7 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
                 target={homeTargetFor(c.href) ?? "weekend"}
                 placement="category_nav"
                 href={c.href}
-                className="shrink-0 whitespace-nowrap rounded-full border border-brand px-4 py-2 text-sm font-bold text-brand transition hover:bg-brand hover:text-on-brand"
+                className="shrink-0 whitespace-nowrap rounded-xl border border-brand-border px-3.5 py-2 text-sm font-semibold text-brand transition hover:border-brand"
               >
                 {c.label}
               </HomeLink>

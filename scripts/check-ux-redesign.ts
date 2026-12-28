@@ -1,0 +1,11 @@
+import { readFileSync } from "fs";
+const read=(p:string)=>readFileSync(p,"utf8");
+let fail=0; const check=(n:string,ok:boolean)=>{console.log(`${ok?"PASS":"FAIL"} ${n}`); if(!ok)fail++;};
+check("4 tabs", read("src/lib/appShell.ts").includes('label: "Home"') && read("src/lib/appShell.ts").includes('label: "Results"'));
+check("hero slider still mounted", read("src/app/(public)/page.tsx").includes("<HeroSlider"));
+check("start here", read("src/app/(public)/page.tsx").includes("Start here"));
+check("my picks", read("src/app/dashboard/page.tsx").includes("My picks"));
+check("metals explained", read("src/app/dashboard/page.tsx").includes("How to read this page"));
+check("pricing comparison", read("src/app/(public)/pricing/page.tsx").includes("Free, VIP or Premium?"));
+check("no accent stripes in touched files", !/border-[lr]-/.test(read("src/app/dashboard/page.tsx")+read("src/app/(public)/page.tsx")));
+process.exit(fail?1:0);

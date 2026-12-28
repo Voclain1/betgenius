@@ -207,7 +207,7 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
     <section className="space-y-4" aria-label="Your paid picks">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-black tracking-tight">
-          Your {paidTier === "PREMIUM" ? "Premium" : "VIP"} picks
+          My picks — {paidTier === "PREMIUM" ? "Premium" : "VIP"}
           <span className="ml-2 text-sm font-semibold text-brand">{paidTier === "PREMIUM" ? "Premium member" : "VIP member"}</span>
         </h2>
         <span className="text-sm text-gray-400">{expiry}</span>
@@ -221,6 +221,7 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
           <a href={paidTelegramInviteUrl()!} target="_blank" rel="noopener noreferrer" className="btn justify-center bg-[#229ED9] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">Join the channel</a>
         </section>
       )}
+      <p className="plain-card text-sm leading-6 text-gray-300"><strong className="text-gray-100">How to read this page:</strong> Platinum and Gold are our best quality picks. Silver gives you more games. Bronze carries bigger risk, so stake smaller. The pick is shown in green under each match.</p>
       <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Paid shortcuts">
         {nav.map((n) => (
           <Link key={n.href} href={n.href} className="group flex items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-card p-3 text-sm font-semibold transition hover:bg-brand-bg/60">
@@ -242,7 +243,7 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
                   <>
                     <div className="text-xs text-gray-500">{r.kickoff ? timeFmt.format(r.kickoff) : ""}{r.leagueName ? ` · ${r.leagueName}` : ""}</div>
                     <div className="mt-0.5 font-semibold">{home} vs {away}</div>
-                    <div className="mt-0.5 text-sm text-gray-300">{r.market}: <span className="font-semibold text-brand">{r.pick}</span>{r.odds != null ? ` @ ${r.odds.toFixed(2)}` : ""}{r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000 ? <span className="text-amber-300"> · Added late</span> : null}</div>
+                    <div className="mt-1 text-sm text-gray-400">{r.market}</div><div className="pick-big">{r.pick}{r.odds != null ? <span className="ml-2 text-base text-gray-100">@ {r.odds.toFixed(2)}</span> : ""}{r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000 ? <span className="text-amber-300"> · Added late</span> : null}</div>
                   </>
                 );
                 return slug ? (

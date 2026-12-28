@@ -119,8 +119,8 @@ eq("isTrustedWebActivity accepts an android-app referrer", isTrustedWebActivity(
 eq("isTrustedWebActivity handles a missing referrer", isTrustedWebActivity({}), false);
 
 console.log("\ntab set — five tabs, all pointing at routes that exist:");
-eq("five tabs", APP_TABS.length, 5);
-eq("labels", APP_TABS.map((t) => t.label).join(","), "Tips,Live,Fixtures,Builder,Account");
+eq("four tabs", APP_TABS.length, 4);
+eq("labels", APP_TABS.map((t) => t.label).join(","), "Home,Picks,Results,Account");
 {
   // Every tab href must resolve to a real page, so a renamed route cannot
   // leave a dead tab shipping in the installed app. Static directories are
@@ -152,16 +152,16 @@ eq("labels", APP_TABS.map((t) => t.label).join(","), "Tips,Live,Fixtures,Builder
       check(`${tab.label} -> ${tab.href} resolves via [category]`, dynamic && known, dynamic ? `"${slug}" not in CATEGORY_SLUGS` : "no [category] route");
       continue;
     }
-    check(`${tab.label} -> ${tab.href} has a page`, hasPage(tab.href));
+    check(`${tab.label} -> ${tab.href} has a page`, tab.href==="/" ? hasPage(".") : hasPage(tab.href));
   }
 }
 
-console.log("\ntips tab destination — the section index, not a category inside it:");
-eq("Tips points at the /predictions index", APP_TABS.find((t) => t.label === "Tips")?.href, "/predictions");
+console.log("\npicks tab destination:");
+eq("Picks points at today", APP_TABS.find((t) => t.label === "Picks")?.href, "/predictions/today");
 // The destination must be a page the tab also LIGHTS UP for. A tab whose own
 // target does not activate it would render un-highlighted the instant it was
 // tapped, which is the specific bug this pairing guards against.
-eq("tapping Tips lands on a page that lights Tips", activeTab(APP_TABS.find((t) => t.label === "Tips")!.href)?.label, "Tips");
+eq("tapping Picks lights Picks", activeTab(APP_TABS.find((t) => t.label === "Picks")!.href)?.label, "Picks");
 // BackButton.ts treats tab destinations as roots — a back button on the page a
 // tab just landed you on would either no-op or leave the site.
 {
@@ -173,32 +173,32 @@ eq("tapping Tips lands on a page that lights Tips", activeTab(APP_TABS.find((t) 
 }
 
 console.log("\nactive tab — longest prefix wins, and no tab claims a page it does not own:");
-eq("the predictions index", activeTab("/predictions")?.label, "Tips");
-eq("tips feed", activeTab("/predictions/today")?.label, "Tips");
+eq("the predictions index", activeTab("/predictions")?.label, "Picks");
+eq("tips feed", activeTab("/predictions/today")?.label, "Picks");
 // Every category sub-page keeps Tips lit — the tab is the SECTION, so browsing
 // from the index into any one category must not drop the highlight.
 for (const c of ["today", "genius", "featured", "banker", "combo-bets", "vip", "premium", "bet-of-the-day"]) {
-  eq(`/predictions/${c} lights Tips`, activeTab(`/predictions/${c}`)?.label, "Tips");
+  eq(`/predictions/${c} lights Picks`, activeTab(`/predictions/${c}`)?.label, "Picks");
 }
-eq("a match page lights Tips", activeTab("/predictions/match/arsenal-vs-chelsea-2026-01-01")?.label, "Tips");
-eq("a league page lights Tips", activeTab("/predictions/league/la-liga-140")?.label, "Tips");
-eq("a team page lights Tips", activeTab("/predictions/team/arsenal")?.label, "Tips");
-eq("an h2h page lights Tips", activeTab("/predictions/h2h/arsenal-vs-chelsea")?.label, "Tips");
-eq("the predictions index with a trailing slash", activeTab("/predictions/")?.label, "Tips");
-eq("livescores", activeTab("/livescores")?.label, "Live");
-eq("fixtures", activeTab("/fixtures")?.label, "Fixtures");
-eq("bet builder", activeTab("/bet-builder")?.label, "Builder");
+eq("a match page lights Picks", activeTab("/predictions/match/arsenal-vs-chelsea-2026-01-01")?.label, "Picks");
+eq("a league page lights Picks", activeTab("/predictions/league/la-liga-140")?.label, "Picks");
+eq("a team page lights Picks", activeTab("/predictions/team/arsenal")?.label, "Picks");
+eq("an h2h page lights Picks", activeTab("/predictions/h2h/arsenal-vs-chelsea")?.label, "Picks");
+eq("the predictions index with a trailing slash", activeTab("/predictions/")?.label, "Picks");
+eq("livescores", activeTab("/livescores")?.label, "Results");
+eq("fixtures", activeTab("/fixtures")?.label, "Results");
+eq("bet builder", activeTab("/bet-builder")?.label, "Picks");
 eq("dashboard lights Account", activeTab("/dashboard")?.label, "Account");
 eq("login lights Account", activeTab("/login")?.label, "Account");
 eq("pricing lights Account", activeTab("/pricing")?.label, "Account");
-eq("trailing slash is tolerated", activeTab("/livescores/")?.label, "Live");
+eq("trailing slash is tolerated", activeTab("/livescores/")?.label, "Results");
 // Null is a real answer, not a fallback: highlighting a tab on a page that is
 // not in that section tells the reader they are somewhere they are not.
-eq("the homepage lights nothing", activeTab("/"), null);
+eq("homepage lights Home", activeTab("/")?.label, "Home");
 eq("standings lights nothing", activeTab("/standings"), null);
 eq("statspad lights nothing", activeTab("/statspad"), null);
 eq("the cookie policy lights nothing", activeTab("/cookie-policy"), null);
-eq("track-record lights nothing (deliberately not a tab)", activeTab("/track-record"), null);
+eq("track-record lights Results", activeTab("/track-record")?.label, "Results");
 // Segment-boundary matching, not bare startsWith.
 eq("a sibling route with a shared prefix does not light Fixtures", activeTab("/fixtures-archive"), null);
 
