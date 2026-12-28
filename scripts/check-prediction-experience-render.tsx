@@ -166,7 +166,7 @@ console.log("match header clock:");
 console.log("touch targets and navigation (markup):");
 {
   const chips = html(<MarketChips />);
-  check("market chips are ≥ 36px tall on phones", (chips.match(/min-h-9/g) ?? []).length === 4);
+  check("market chips are ≥ 36px tall on phones", (chips.match(/min-h-9/g) ?? []).length === 5);
   check("view toggle buttons are ≥ 36px tall", /inline-flex min-h-9 items-center gap-1\.5 rounded-full/.test(src("src/components/PredictionViewSwitch.tsx")));
   check("back button is ≥ 40px tall", /min-h-10/.test(src("src/components/BackButton.tsx")));
   check("saved predictions linked from the account menu and the drawer", (src("src/components/Nav.tsx").match(/href="\/dashboard\/saved"/g) ?? []).length === 2);
