@@ -9,7 +9,7 @@
  */
 
 export type MarketHub = { key: MarketHubKey; href: string; label: string; desc: string };
-export type MarketHubKey = "STRAIGHT_WIN" | "DOUBLE_CHANCE" | "BTTS" | "OVER_2_5";
+export type MarketHubKey = "STRAIGHT_WIN" | "DOUBLE_CHANCE" | "BTTS" | "OVER_2_5" | "CORRECT_SCORE";
 
 export const MARKET_HUBS: readonly MarketHub[] = [
   {
@@ -29,6 +29,12 @@ export const MARKET_HUBS: readonly MarketHub[] = [
     href: "/predictions/btts",
     label: "BTTS",
     desc: "Both Teams to Score Yes and No picks, with match evidence and the settled market record.",
+  },
+  {
+    key: "CORRECT_SCORE",
+    href: "/predictions/correct-score",
+    label: "Correct Score",
+    desc: "Exact scoreline predictions for today, with honest high-variance guidance — the hardest market to call, never guaranteed.",
   },
   {
     key: "OVER_2_5",

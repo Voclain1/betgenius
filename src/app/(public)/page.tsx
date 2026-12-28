@@ -21,6 +21,7 @@ import { FeedDayTabs } from "@/components/FeedDayTabs";
 import { parseFeedDay, dayShowsOutcomes, type FeedDay } from "@/lib/categoryPredictions";
 import { feedDayOffset, feedDayTabLabel } from "@/lib/feedDays";
 import { HeroSlider } from "@/components/HeroSlider";
+import { SearchBox } from "@/components/SearchBox";
 import { getHeroSlides } from "@/lib/heroSlides";
 import { AnswerSummary } from "@/components/AnswerSummary";
 import { homeSummary, homeHeadline } from "@/lib/answerSummary";
@@ -328,6 +329,10 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
                 <HomeLink target="today" placement="hero" href="/predictions/today" className="btn btn-primary">Today&apos;s tips</HomeLink>
                 <HomeUpgradeButton />
                 <DiscoveryEntry />
+              </div>
+              <div className="mt-5 max-w-md">
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400">Find your league, team or match</p>
+                <SearchBox />
               </div>
               <HomeAccountLine />
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400 md:text-base">

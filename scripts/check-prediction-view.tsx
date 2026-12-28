@@ -286,7 +286,7 @@ for (const category of ["GENIUS", "BANKER", "VIP", "GOALS", "PREMIUM"] as const)
 
   const page = read("src/app/(public)/predictions/[category]/page.tsx");
   check("category page gives TODAY its own branch, without the switch",
-    /cat === "TODAY" \? \(\s*<>[\s\S]*?<CategoryPredictionsList category=\{cat\} rows=\{shaped as any\} withAds midFeedPromo=\{midFeedPromo\} \/>\s*<\/>\s*\) : \(\s*[\s\S]*?<PredictionViewSwitch/.test(page));
+    /cat === "TODAY" \? \(\s*<>[\s\S]*?<CategoryPredictionsList category=\{cat\} rows=\{shaped as any\} withAds showCorrectScore midFeedPromo=\{midFeedPromo\} \/>\s*<\/>\s*\) : \(\s*[\s\S]*?<PredictionViewSwitch/.test(page));
   check("category page renders both views with ads", count(page, 'withAds view="detailed"') === 1 && count(page, 'withAds view="compact"') === 1);
   check("category page nulls Over/Under on locked rows", /overUnder: null,\s*locked: true/.test(page));
 

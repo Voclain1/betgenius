@@ -117,3 +117,25 @@ export const getStraightWinPredictions = cache(async (day: FeedDay = "today") =>
   });
   return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
+
+/** Correct Score daily feed: published exact-scoreline picks, free tiers only. */
+export const getCorrectScorePredictions = cache(async (day: FeedDay = "today") => {
+  await loadFavouredTeams();
+  const bounds = lagosDayBounds(feedDayOffset(day));
+  const rows = await prisma.prediction.findMany({
+    where: { ...FREE_TIERS_ONLY, status: "PUBLISHED", kickoff: { gte: bounds.start, lt: bounds.end }, marketType: "CORRECT_SCORE" },
+    orderBy: [{ kickoff: "asc" }, { id: "asc" }],
+    include: { categories: true, aiJob: { select: { model: true } }, fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
+    take: 60,
+  });
+  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
+});
+
+import { companionKey, scoreLabel, type CorrectScoreCompanion } from "@/lib/correctScoreCompanion";
+/** Map fixture -> separate correct-score pick for Today/Featured column. */
+export const getCorrectScoreCompanions = cache(async (day: FeedDay = "today") => {
+  const rows = await getCorrectScorePredictions(day);
+  const map = new Map<string, CorrectScoreCompanion>();
+  for (const r of rows as any[]) { const k=companionKey(r); if(k&&!map.has(k)) map.set(k,{pick:r.pick,score:scoreLabel(r.selection,r.pick)}); }
+  return map;
+});

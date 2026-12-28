@@ -7,7 +7,7 @@
  * retain their separate publication/indexing rules.
  */
 export const EVERGREEN_CATEGORIES = ["TODAY", "FEATURED", "GENIUS", "BANKER", "GOALS"] as const;
-export const EVERGREEN_MARKET_HUBS = ["straight-wins", "double-chance", "btts", "over-2-5-goals"] as const;
+export const EVERGREEN_MARKET_HUBS = ["straight-wins", "double-chance", "btts", "over-2-5-goals", "correct-score"] as const;
 
 export function isEvergreenCategory(category: string): boolean {
   return (EVERGREEN_CATEGORIES as readonly string[]).includes(category);

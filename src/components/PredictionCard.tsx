@@ -57,6 +57,7 @@ export type PredictionRow = {
    * publication time and why the pick is there. Never set on a locked row.
    */
   paid?: PaidCardDetail | null;
+  correctScore?: {pick:string;score:string}|null;
   fixture?: {
     kickoff: string | Date;
     league: { name: string };
@@ -193,6 +194,7 @@ export function PredictionCard({
       {/* Below the pick, above the reasoning: the badge qualifies the number
           before it is relied on. Locked rows never reach here — a reader who
           cannot see the pick is not shown its evidence. */}
+      {p.correctScore && !p.locked && <div className="flex justify-between rounded-xl bg-brand-bg/50 px-3 py-2 text-xs ring-1 ring-brand-border"><span className="font-bold uppercase tracking-wide text-gray-500">Correct score · separate</span><span className="font-black text-gray-100">{p.correctScore.score}</span></div>}
       {p.paid && !p.locked && <PaidDetails paid={p.paid} />}
       {p.marketConfirmation && !p.locked && <MarketConfirmedBadge confirmation={badgeConfirmation(p.marketConfirmation)} />}
       {/*

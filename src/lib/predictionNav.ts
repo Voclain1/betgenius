@@ -20,6 +20,7 @@
  * and stay two entries with their own names and routes.
  */
 import { MARKET_HUBS } from "@/lib/marketHubs";
+import { leagueSlug, teamSlug } from "@/lib/slug";
 
 export type NavLink = { href: string; label: string; pill?: "vip" | "premium"; wideOnly?: boolean };
 
@@ -68,3 +69,24 @@ export function isCurrentPath(href: string, pathname: string | null | undefined)
 export function onTipsPage(pathname: string | null | undefined): boolean {
   return TIP_GROUPS.some((g) => g.items.some((l) => isCurrentPath(l.href, pathname)));
 }
+
+/** Top competitions/countries/teams for the Leagues nav (Voclain, 29 Dec 2026). */
+const league = (name: string, id: number, label = name): NavLink => ({ href: `/predictions/league/${leagueSlug(name, id)}`, label });
+const team = (name: string): NavLink => ({ href: `/predictions/team/${teamSlug(name)}`, label: name });
+export const LEAGUE_GROUPS: { heading: string; items: NavLink[] }[] = [
+  { heading: "Top competitions", items: [
+    league("Premier League", 39, "Premier League · England"), league("La Liga", 140, "La Liga · Spain"),
+    league("Serie A", 135, "Serie A · Italy"), league("Bundesliga", 78, "Bundesliga · Germany"),
+    league("Ligue 1", 61, "Ligue 1 · France"), league("UEFA Champions League", 2, "Champions League"),
+    league("NPFL", 399, "NPFL · Nigeria"), league("Pro League", 307, "Saudi Pro League"),
+    league("Stars League", 305, "Qatar Stars League"), league("Division 1", 308, "Saudi Division 1"),
+  ]},
+  { heading: "More countries", items: [
+    league("Eredivisie", 88, "Eredivisie · Netherlands"), league("Primeira Liga", 94, "Primeira Liga · Portugal"),
+    league("Championship", 40, "Championship · England"), league("Premiership", 179, "Premiership · Scotland"),
+    league("Premier League", 233, "Premier League · Egypt"), league("Premier League", 570, "Premier League · Ghana"),
+    league("FKF Premier League", 276, "FKF Premier League · Kenya"), league("Serie A", 71, "Serie A · Brazil"),
+    { href: "/#home-leagues", label: "All leagues →" },
+  ]},
+  { heading: "Top teams", items: ["Arsenal","Manchester City","Liverpool","Chelsea","Manchester United","Real Madrid","Barcelona","Bayern Munich","Paris Saint Germain"].map(team) },
+];

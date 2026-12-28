@@ -100,8 +100,8 @@ check("banker hub: intro appears before the ad-enabled feed",
 check("banker hub: evidence appears after the ad-enabled feed",
   categoryPage.indexOf("<BankerPredictionsEvidence") > categoryPage.lastIndexOf("<CategoryPredictionsList"));
 check("banker hub: keeps the existing ad-enabled list",
-  bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" midFeedPromo={midFeedPromo} />') &&
-    bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" midFeedPromo={midFeedPromo} />'));
+  bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" showCorrectScore={cat === "FEATURED"} midFeedPromo={midFeedPromo} />') &&
+    bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" showCorrectScore={cat === "FEATURED"} midFeedPromo={midFeedPromo} />'));
 check("banker hub: links to category-specific public evidence", bankerGuide.includes("/track-record#category-banker"));
 check("banker hub: public track record exposes the Banker anchor", trackRecordView.includes('id={`category-${cat.toLowerCase().replaceAll("_", "-")}`}'));
 
@@ -154,7 +154,7 @@ check("straight wins hub: query is home or away wins only", /marketType: "MATCH_
 check("straight wins hub: draws are not straight wins", hubs.isStraightWinSelection({ value: "HOME" }) && hubs.isStraightWinSelection({ value: "AWAY" }) && !hubs.isStraightWinSelection({ value: "DRAW" }) && !hubs.isStraightWinSelection(null));
 check("straight wins hub: default day stays indexable, dated variants do not", straightPage.includes('feedDayHref("straight-wins", day)') && straightPage.includes("robots: shouldIndexMarketHub(day)") && straightPage.includes("withAds view=\"compact\""));
 check("straight wins hub: sitemap includes the evergreen hub", sitemapEntries.includes("const straightWinRows") && sitemapEntries.includes('isEvergreenMarketHub("straight-wins")'));
-check("market hubs: every query leaves out VIP and Premium tips", (marketPredictions.match(/\.\.\.FREE_TIERS_ONLY,/g) ?? []).length === 4 && /categories: \{ none: \{ category: \{ in: \[\.\.\.MARKET_HUB_EXCLUDED_CATEGORIES\] \} \} \}/.test(marketPredictions));
+check("market hubs: every query leaves out VIP and Premium tips", (marketPredictions.match(/\.\.\.FREE_TIERS_ONLY,/g) ?? []).length === 5 && /categories: \{ none: \{ category: \{ in: \[\.\.\.MARKET_HUB_EXCLUDED_CATEGORIES\] \} \} \}/.test(marketPredictions));
 check("market hubs: the sitemap counts free-tier tips only", sitemapEntries.includes("const freeRows = rows.filter(isFreeTierRow)"));
 check("market hubs: VIP and Premium rows are not free-tier", !hubs.isFreeTierRow({ category: "VIP", categories: [] }) && !hubs.isFreeTierRow({ category: "FEATURED", categories: [{ category: "PREMIUM" }] }) && hubs.isFreeTierRow({ category: "GENIUS", categories: [{ category: "GENIUS" }] }));
 check("market hubs: the menu, the feed chips and the homepage link to them", (/predictionNav/.test(readFileSync(join(repoRoot, "src/components/Nav.tsx"), "utf8")) && /MARKET_HUBS/.test(readFileSync(join(repoRoot, "src/lib/predictionNav.ts"), "utf8"))) && /<MarketChips \/>/.test(readFileSync(join(repoRoot, "src/app/(public)/page.tsx"), "utf8")) && /<MarketChips \/>/.test(readFileSync(join(repoRoot, "src/app/(public)/predictions/[category]/page.tsx"), "utf8")));

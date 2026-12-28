@@ -200,7 +200,7 @@ async function main() {
   check("public: the homepage hero excludes paid-only picks", /\.\.\.NOT_PAID_ONLY,/.test(read("src/lib/heroSlides.ts")));
   const page = read("src/app/(public)/predictions/[category]/page.tsx");
   check("feed: subscriber detail is loaded only after the entitlement decision, only for viewers", /paidFeed && canView\s*\?\s*await Promise\.all\(\[loadPaidCardDetails\(rows, paidTier\), getPaidPerformance\(paidTier\)\]\)/.test(page));
-  check("feed: the locked branch never receives paid detail", /paid: paidDetails\?\.get\(r\.id\) \?\? null \}/.test(page) && !/pick: "LOCKED",[\s\S]{0,300}paid:/.test(page));
+  check("feed: the locked branch never receives paid detail", /paid: paidDetails\?\.get\(r\.id\) \?\? null,/.test(page) && !/pick: "LOCKED",[\s\S]{0,300}paid:/.test(page));
 
   // ── 10. Kickoff guard ───────────────────────────────────────────────────
   eq("guard: one hour", overlay.PAID_MIN_PUBLISH_LEAD_MS, 60 * 60_000);

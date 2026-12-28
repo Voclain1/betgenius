@@ -44,6 +44,8 @@ import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformanc
 import { EvergreenCategoryEvidence } from "@/components/EvergreenCategoryEvidence";
 import { evergreenEmptyDescription, isEvergreenCategory, shouldIndexCategoryFeed } from "@/lib/searchLandingPolicy";
 import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
+import { getCorrectScoreCompanions } from "@/lib/marketPredictions";
+import { companionKey } from "@/lib/correctScoreCompanion";
 
 export async function generateMetadata(
   { params, searchParams }: { params: { category: string }; searchParams?: DiscoveryParams },
@@ -144,6 +146,7 @@ export default async function CategoryPage(
   const midFeedPromo = showPromo ? <PromoBanner placement="predictions-category-mid" variant="compact" /> : undefined;
 
   const rows = await getCategoryPredictions(cat, day);
+  const correctScores = (cat === "TODAY" || cat === "FEATURED") ? await getCorrectScoreCompanions(day) : null;
 
   const needsRegistration = !canView && cat === "BANKER" && !session?.user;
   // VIP and PREMIUM, for a reader who cannot see them: every day, yesterday
@@ -173,7 +176,7 @@ export default async function CategoryPage(
     canView
       // showOutcomes is the ONLY day-dependent branch here. The gating below is
       // identical on all three days by construction — there is no second path.
-      ? { ...r, category: cat, outcome: showOutcomes ? r.outcome : null, paid: paidDetails?.get(r.id) ?? null }
+      ? { ...r, category: cat, outcome: showOutcomes ? r.outcome : null, paid: paidDetails?.get(r.id) ?? null, correctScore: correctScores && r.marketType !== "CORRECT_SCORE" ? correctScores.get(companionKey(r as any) ?? "") ?? null : null }
       : {
           ...r,
           category: cat,
@@ -320,7 +323,7 @@ export default async function CategoryPage(
       {canView && hasDiscoveryFilters(searchParams) ? null : cat === "TODAY" ? (
         <>
           <TodayPredictionsGuide dateLabel={dateLabel} day={day} />
-          <CategoryPredictionsList category={cat} rows={shaped as any} withAds midFeedPromo={midFeedPromo} />
+          <CategoryPredictionsList category={cat} rows={shaped as any} withAds showCorrectScore midFeedPromo={midFeedPromo} />
         </>
       ) : (
         // Every other feed offers Detailed (the card grid) and Compact (the
@@ -339,8 +342,8 @@ export default async function CategoryPage(
         <PredictionViewSwitch
 
           intro={cat === "BANKER" ? <BankerPredictionsIntro /> : paidFeed ? <PaidFeedIntro tier={cat === "PREMIUM" ? "Premium" : "VIP"} /> : null}
-          detailed={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" midFeedPromo={midFeedPromo} />}
-          compact={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" midFeedPromo={midFeedPromo} />}
+          detailed={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" showCorrectScore={cat === "FEATURED"} midFeedPromo={midFeedPromo} />}
+          compact={<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" showCorrectScore={cat === "FEATURED"} midFeedPromo={midFeedPromo} />}
         />
         )
       )}

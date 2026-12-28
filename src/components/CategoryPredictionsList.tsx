@@ -31,6 +31,7 @@ export function CategoryPredictionsList({
   view = "detailed",
   reasoningExcerpt = false,
   linkRows = false,
+  showCorrectScore = false,
   midFeedPromo,
 }: {
   /** The feed's category. Omitted on team, league and cup pages, which mix categories. */
@@ -42,6 +43,7 @@ export function CategoryPredictionsList({
   reasoningExcerpt?: boolean;
   /** Compact rows link to the match's prediction page (see PredictionsTable). */
   linkRows?: boolean;
+  showCorrectScore?: boolean;
   /**
    * Opt-in paid-plan banner placed BETWEEN tips (after the 6th pick, or
    * halfway on a short feed), never above the first tip — category pages
@@ -71,7 +73,14 @@ export function CategoryPredictionsList({
   insertions.sort((a, b) => a.after - b.after);
 
   if (category === "TODAY" || view === "compact") {
-    return <PredictionsTable rows={rows} linkRows={linkRows} ads={insertions} />;
+    return (
+      <PredictionsTable
+        showCorrectScore={showCorrectScore}
+        rows={rows}
+        linkRows={linkRows}
+        ads={insertions}
+      />
+    );
   }
 
   // No insertions: the original single grid, unchanged, rather than a
