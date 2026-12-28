@@ -130,3 +130,12 @@ export const getCorrectScorePredictions = cache(async (day: FeedDay = "today") =
   });
   return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
+
+import { companionKey, scoreLabel, type CorrectScoreCompanion } from "@/lib/correctScoreCompanion";
+/** Map fixture -> separate correct-score pick for Today/Featured column. */
+export const getCorrectScoreCompanions = cache(async (day: FeedDay = "today") => {
+  const rows = await getCorrectScorePredictions(day);
+  const map = new Map<string, CorrectScoreCompanion>();
+  for (const r of rows as any[]) { const k=companionKey(r); if(k&&!map.has(k)) map.set(k,{pick:r.pick,score:scoreLabel(r.selection,r.pick)}); }
+  return map;
+});

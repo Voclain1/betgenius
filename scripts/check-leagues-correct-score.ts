@@ -13,4 +13,8 @@ check("top competitions countries teams", predNav.includes("Top competitions") &
 check("correct score daily feed", cs.includes("getCorrectScorePredictions") && cs.includes("FeedDayTabs"));
 check("correct score honest warning", cs.includes("never guaranteed") && cs.includes("scam"));
 check("no sure/guaranteed claim", !/guaranteed correct score tips|sure odds/i.test(cs.replace("anyone selling guaranteed correct scores", "")));
+const cat=read("src/app/(public)/predictions/[category]/page.tsx");
+check("correct score column today/featured only", cat.includes('cat === "TODAY" || cat === "FEATURED"') && cat.includes("showCorrectScore"));
+check("homepage no correct score column", !home.includes("showCorrectScore") && !home.includes("correctScore"));
+check("separate settlement label", read("src/components/PredictionsTable.tsx").includes("separate pick") && read("src/lib/correctScoreCompanion.ts").includes("never"));
 process.exit(fail ? 1 : 0);

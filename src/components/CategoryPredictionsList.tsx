@@ -31,6 +31,7 @@ export function CategoryPredictionsList({
   view = "detailed",
   reasoningExcerpt = false,
   linkRows = false,
+  showCorrectScore = false,
 }: {
   /** The feed's category. Omitted on team, league and cup pages, which mix categories. */
   category?: PredictionCategory;
@@ -41,6 +42,7 @@ export function CategoryPredictionsList({
   reasoningExcerpt?: boolean;
   /** Compact rows link to the match's prediction page (see PredictionsTable). */
   linkRows?: boolean;
+  showCorrectScore?: boolean;
 }) {
   if (rows.length === 0) {
     return <div className="card text-gray-400">{emptyFeedMessage(category)}</div>;
@@ -54,6 +56,7 @@ export function CategoryPredictionsList({
   if (category === "TODAY" || view === "compact") {
     return (
       <PredictionsTable
+        showCorrectScore={showCorrectScore}
         rows={rows}
         linkRows={linkRows}
         ads={positions.map((after, i) => ({ after, node: <AdInFeed index={i} /> }))}

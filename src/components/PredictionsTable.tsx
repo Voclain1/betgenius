@@ -43,6 +43,7 @@ export type PredictionTableRow = {
    * render as before, with a status word from the clock alone.
    */
   matchStatus?: string | null;
+  correctScore?: {pick:string;score:string}|null;
   fixture?: {
     kickoff: string | Date;
     league: { name: string };
@@ -89,6 +90,7 @@ export function PredictionsTable({
   rows,
   ads = [],
   linkRows = false,
+  showCorrectScore = false,
 }: {
   rows: PredictionTableRow[];
   ads?: { after: number; node: React.ReactNode }[];
@@ -98,6 +100,8 @@ export function PredictionsTable({
    * Off by default, so every other caller keeps its markup.
    */
   linkRows?: boolean;
+  /** Today/Featured only; homepage never passes this. */
+  showCorrectScore?: boolean;
 }) {
   // The column appears only when a row actually carries a result, so the
   // default (today) table renders with precisely the columns it had before.
@@ -106,7 +110,7 @@ export function PredictionsTable({
   // would either leave a gap or stretch the table. Seven fixed columns —
   // League, Match, Pick, Score, Goals outlook, Confidence, Kickoff — plus Result
   // when it is showing and the open arrow when rows link.
-  const columnCount = (SHOW_PUBLIC_CONFIDENCE ? 7 : 6) + (showOutcome ? 1 : 0) + (linkRows ? 1 : 0);
+  const columnCount = (SHOW_PUBLIC_CONFIDENCE ? 7 : 6) + (showCorrectScore ? 1 : 0) + (showOutcome ? 1 : 0) + (linkRows ? 1 : 0);
   const adAfter = new Map(ads.map((a) => [a.after, a.node]));
   // PHONES (below sm) get the same table, re-flowed: every row is a grid
   //
@@ -128,6 +132,7 @@ export function PredictionsTable({
             <th className="px-3 py-3">League</th>
             <th className="px-3 py-3">Match</th>
             <th className="px-3 py-3">Pick</th>
+            {showCorrectScore && <th className="hidden px-3 py-3 sm:table-cell">Correct score</th>}
             <th className="px-3 py-3">Score</th>
             {showOutcome && <th className="px-3 py-3">Result</th>}
             {/* The model's general goals view, not a second priced tip: a muted
@@ -207,7 +212,9 @@ export function PredictionsTable({
                   {matchHref ? (
                     <Link href={matchHref} className="hover:underline">{p.locked ? "LOCKED" : standalonePickText(p.pick, p.marketType, p.market)}</Link>
                   ) : p.locked ? "LOCKED" : standalonePickText(p.pick, p.marketType, p.market)}
+                  {showCorrectScore && p.correctScore && !p.locked && <span className="block text-[11px] font-semibold text-gray-400 sm:hidden">Correct score: {p.correctScore.score} <span className="text-gray-500">(separate)</span></span>}
                 </td>
+                {showCorrectScore && <td className="hidden px-3 py-3 sm:table-cell"><span className="text-xs font-bold text-gray-300">{p.locked ? "—" : p.correctScore?.score ?? "—"}</span>{p.correctScore && !p.locked && <span className="block text-[10px] text-gray-500">separate pick</span>}</td>}
                 <td className="col-start-2 row-start-2 whitespace-nowrap text-right sm:px-3 sm:py-3 sm:text-left">
                   <ScoreCell
                     homeTeamApiId={p.homeTeamApiId}
