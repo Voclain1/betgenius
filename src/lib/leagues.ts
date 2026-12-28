@@ -150,6 +150,16 @@ export const LEAGUE_CATALOGUE = [
   { id: 570, name: "Premier League", country: "Ghana", tier: "world", kind: "league", flagCode: "gh" },
   { id: 99, name: "J2 League", country: "Japan", tier: "world", kind: "league", flagCode: "jp" },
   { id: 255, name: "USL Championship", country: "USA", tier: "world", kind: "league", flagCode: "us" },
+  // Selective expansion (28 Dec 2026): festive-active, top-club fixtures only
+  // (selectiveLeagues.ts). Saudi Division 1 owner-requested after quality
+  // fixtures missed paid scope entirely; Kenya/Wales/Scotland from the
+  // 2026-11-13 provider probe (INCLUDE, 6-10 bookmakers). DEEP/FALLBACK only:
+  // no daily scan, no extra provider sweeps, paid gate unchanged.
+  { id: 308, name: "Division 1", country: "Saudi Arabia", tier: "lower", kind: "league", flagCode: "sa" },
+  { id: 276, name: "FKF Premier League", country: "Kenya", tier: "world", kind: "league", flagCode: "ke" },
+  { id: 111, name: "FAW Championship", country: "Wales", tier: "lower", kind: "league", flagCode: "gb-wls" },
+  { id: 183, name: "League One", country: "Scotland", tier: "lower", kind: "league", flagCode: "gb-sct" },
+  { id: 184, name: "League Two", country: "Scotland", tier: "lower", kind: "league", flagCode: "gb-sct" },
   // Senior women's competitions. Ids, coverage and bookmaker depth verified
   // live on 2026-09-22 (scripts/research-womens-coverage.ts and
   // research-womens-odds-depth.ts). Each is also in SENIOR_WOMENS_COMPETITION_IDS
@@ -251,6 +261,7 @@ export const GENERATION_TIERS = {
     79, 141, 136, 62, 41, 42, 46, 89, 95, 180, 114, // European lower divisions
     732, 210, 212, 335, 172, 283, 285, 244, 271, 383, 357, 332, // smaller European top flights and cups
     128, 72, 239, 262, 253, 98, 292, 233, // South/North America, Asia, Africa
+    308, // Saudi Division 1: selective top-4 only, festive-active paid candidate
     // Senior women's with full data but thin or no pricing, or shallower books.
     //
     // UWCL is here for DATA QUALITY, not sporting importance: the provider had
@@ -268,6 +279,7 @@ export const GENERATION_TIERS = {
     110, 112, 116, 389, 329, 362, 342, 419, 394, 315, // thinner European top flights
     359, 167, 321, 384, // smaller domestic cups
     242, 281, 265, 169, 186, 570, 99, 255, // further afield
+    276, 111, 183, 184, // selective expansion: Kenya, Wales Championship, Scotland L1/L2 (top-4 only)
     146, // Belgium: Super League Women
     74, // Brazil: Brasileiro Women
   ],

@@ -33,6 +33,13 @@ export const SELECTIVE_LEAGUES: Readonly<Record<number, SelectiveLeagueRule>> = 
   286: { name: "Serbian Super Liga", topN: 4, minPlayed: 5 },
   333: { name: "Ukrainian Premier League", topN: 4, minPlayed: 5 },
   235: { name: "Russian Premier League", topN: 4, minPlayed: 5 },
+  // Selective expansion (28 Dec 2026): no free pass for new leagues — only
+  // fixtures involving a current top-4 club qualify, standings fail closed.
+  308: { name: "Saudi Division 1", topN: 4, minPlayed: 5 },
+  276: { name: "Kenya FKF Premier League", topN: 4, minPlayed: 5 },
+  111: { name: "Wales FAW Championship", topN: 4, minPlayed: 5 },
+  183: { name: "Scotland League One", topN: 4, minPlayed: 5 },
+  184: { name: "Scotland League Two", topN: 4, minPlayed: 5 },
 };
 
 /**
