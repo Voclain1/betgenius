@@ -160,6 +160,11 @@ export const LEAGUE_CATALOGUE = [
   { id: 111, name: "FAW Championship", country: "Wales", tier: "lower", kind: "league", flagCode: "gb-wls" },
   { id: 183, name: "League One", country: "Scotland", tier: "lower", kind: "league", flagCode: "gb-sct" },
   { id: 184, name: "League Two", country: "Scotland", tier: "lower", kind: "league", flagCode: "gb-sct" },
+  // Qatar (owner-requested 28 Dec 2026): Stars League top clubs (Al Sadd,
+  // Al Duhail, Al Rayyan...) only; Stars Cup judged by the Stars League
+  // table, never its own thin cup table. Paid gate unchanged (5+ books).
+  { id: 305, name: "Stars League", country: "Qatar", tier: "world", kind: "league", flagCode: "qa" },
+  { id: 959, name: "Stars Cup", country: "Qatar", tier: "minor", kind: "cup" },
   // Senior women's competitions. Ids, coverage and bookmaker depth verified
   // live on 2026-09-22 (scripts/research-womens-coverage.ts and
   // research-womens-odds-depth.ts). Each is also in SENIOR_WOMENS_COMPETITION_IDS
@@ -262,6 +267,7 @@ export const GENERATION_TIERS = {
     732, 210, 212, 335, 172, 283, 285, 244, 271, 383, 357, 332, // smaller European top flights and cups
     128, 72, 239, 262, 253, 98, 292, 233, // South/North America, Asia, Africa
     308, // Saudi Division 1: selective top-4 only, festive-active paid candidate
+    305, // Qatar Stars League: selective top-4 only, paid candidate
     // Senior women's with full data but thin or no pricing, or shallower books.
     //
     // UWCL is here for DATA QUALITY, not sporting importance: the provider had
@@ -280,6 +286,7 @@ export const GENERATION_TIERS = {
     359, 167, 321, 384, // smaller domestic cups
     242, 281, 265, 169, 186, 570, 99, 255, // further afield
     276, 111, 183, 184, // selective expansion: Kenya, Wales Championship, Scotland L1/L2 (top-4 only)
+    959, // Qatar Stars Cup: top-4 Stars League clubs only (see selectiveLeagues)
     146, // Belgium: Super League Women
     74, // Brazil: Brasileiro Women
   ],

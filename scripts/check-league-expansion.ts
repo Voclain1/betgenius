@@ -6,6 +6,7 @@ import { PAID_WIDEST_LEAGUE_IDS } from "../src/lib/vipPremiumOverlay";
 const added: Array<[number, string]> = [
   [308, "FALLBACK"], [276, "DEEP_FALLBACK"], [111, "DEEP_FALLBACK"],
   [183, "DEEP_FALLBACK"], [184, "DEEP_FALLBACK"],
+  [305, "FALLBACK"], [959, "DEEP_FALLBACK"],
 ];
 for (const [id, tier] of added) {
   assert(LEAGUE_CATALOGUE.some((l) => l.id === id), `${id} catalogued`);
@@ -16,4 +17,5 @@ for (const [id, tier] of added) {
   // No table = no strong teams = fail closed, never a free pass.
   assert.strictEqual(strongTeamIds(id, null).size, 0, `${id} fails closed without standings`);
 }
+assert.strictEqual(selectiveLeagueRule(959)?.standingsLeagueId, 305, "Stars Cup judged by Stars League table");
 console.log("check-league-expansion PASS");

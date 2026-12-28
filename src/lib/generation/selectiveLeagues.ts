@@ -16,7 +16,7 @@ import { generationTierOf, LEAGUE_CATALOGUE, isSeniorWomensCompetition } from "@
  * than STANDINGS_MAX_AGE_MS (one refresh per league a day, a few api-football
  * calls). No usable table means no fixture qualifies: unknown is not "worth it".
  */
-export type SelectiveLeagueRule = { name: string; topN: number; minPlayed: number };
+export type SelectiveLeagueRule = { name: string; topN: number; minPlayed: number; standingsLeagueId?: number };
 /**
  * Tier labels are NOT permission to generate every match. These explicit
  * secondary markets are selectively discovered even on healthy global days,
@@ -40,6 +40,11 @@ export const SELECTIVE_LEAGUES: Readonly<Record<number, SelectiveLeagueRule>> = 
   111: { name: "Wales FAW Championship", topN: 4, minPlayed: 5 },
   183: { name: "Scotland League One", topN: 4, minPlayed: 5 },
   184: { name: "Scotland League Two", topN: 4, minPlayed: 5 },
+  305: { name: "Qatar Stars League", topN: 4, minPlayed: 5 },
+  // Cup judged by its league table: the cup's own table is thin (3 rounds
+  // by late Dec) and includes second-division sides, so it cannot name the
+  // top clubs. No league table = fail closed, as everywhere here.
+  959: { name: "Qatar Stars Cup", topN: 4, minPlayed: 5, standingsLeagueId: 305 },
 };
 
 /**
@@ -109,16 +114,17 @@ export async function loadSelectiveTables(rows: readonly FixtureRow[], now: Date
   const ids = [...new Set(rows.map((r) => r.league?.id).filter((id): id is number => isSelectiveLeague(id)))];
   const tables = new Map<number, LeagueStandingRow[] | null>();
   for (const leagueApiId of ids) {
+    const standingsLeagueId = selectiveLeagueRule(leagueApiId)?.standingsLeagueId ?? leagueApiId;
     try {
-      let row = await prisma.leagueEnrichmentCache.findUnique({ where: { leagueApiId }, select: { standingsJson: true, fetchedAt: true, lastAttemptAt: true } });
+      let row = await prisma.leagueEnrichmentCache.findUnique({ where: { leagueApiId: standingsLeagueId }, select: { standingsJson: true, fetchedAt: true, lastAttemptAt: true } });
       const fresh = row?.fetchedAt && now.getTime() - row.fetchedAt.getTime() < STANDINGS_MAX_AGE_MS && row.standingsJson;
       const triedRecently = row?.lastAttemptAt && now.getTime() - row.lastAttemptAt.getTime() < RETRY_AFTER_FAILURE_MS;
       if (!cacheOnly && !fresh && !triedRecently) {
         // Dynamic: enrichment is a large module the selector otherwise never loads.
         const { refreshLeagueCache } = await import("@/lib/enrichment");
         const kickoff = rows.find((r) => r.league?.id === leagueApiId)?.fixture.date;
-        await refreshLeagueCache({ leagueApiId, kickoff: kickoff ? new Date(kickoff) : now });
-        row = await prisma.leagueEnrichmentCache.findUnique({ where: { leagueApiId }, select: { standingsJson: true, fetchedAt: true, lastAttemptAt: true } });
+        await refreshLeagueCache({ leagueApiId: standingsLeagueId, kickoff: kickoff ? new Date(kickoff) : now });
+        row = await prisma.leagueEnrichmentCache.findUnique({ where: { leagueApiId: standingsLeagueId }, select: { standingsJson: true, fetchedAt: true, lastAttemptAt: true } });
       }
       // An old snapshot is not "current standings" if refresh failed.
       const usable = Boolean(row?.fetchedAt && row.standingsJson &&

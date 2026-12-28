@@ -85,7 +85,7 @@ const selector = readFileSync(join(__dirname, "../src/lib/generation/selector.ts
 check("candidate selection applies the rule (both discovery paths go through it)", selector.includes(".filter((f) => isWorthATip(f, tables))"));
 const queue = readFileSync(join(__dirname, "../src/lib/generation/queue.ts"), "utf8");
 check("previously queued ordinary and early fixtures cannot bypass selective rule",
-  queue.includes("filterSelectiveQueuedCandidates(candidates, now)"));
+  queue.includes("filterSelectiveQueuedCandidates(candidates, now,"));
 const selectiveSrc = readFileSync(join(__dirname, "../src/lib/generation/selectiveLeagues.ts"), "utf8");
 check("standings snapshots older than 48h cannot qualify a fixture",
   selectiveSrc.includes("48 * 3_600_000") && selectiveSrc.includes("usable ?"));
