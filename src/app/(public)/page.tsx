@@ -1,4 +1,3 @@
-import { DiscoveryEntry } from "@/components/PredictionDiscovery";
 import { HomepageExplainer } from "@/components/HomepageExplainer";
 import Link from "next/link";
 import { HOME_CATEGORY_LINKS, HOME_PERIOD_LINKS } from "@/lib/homeCategoryLinks";
@@ -328,11 +327,6 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <HomeLink target="today" placement="hero" href="/predictions/today" className="btn btn-primary">Today&apos;s tips</HomeLink>
                 <HomeUpgradeButton />
-                <DiscoveryEntry />
-              </div>
-              <div className="mt-5 max-w-md">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400">Find your league, team or match</p>
-                <SearchBox />
               </div>
               <HomeAccountLine />
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400 md:text-base">
@@ -346,6 +340,15 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
             {heroSlides.length > 0 && <HeroSlider slides={heroSlides} />}
           </div>
         </section>
+        {/* Search sits immediately below the hero as its own slim strip, not
+            inside it: one row, no heading block, so it costs minimal space
+            and never competes with the hero actions or slider. */}
+        <div className="flex items-center gap-3">
+          <span className="hidden shrink-0 text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400 sm:block">Find your league, team or match</span>
+          <div className="min-w-0 flex-1 sm:max-w-md">
+            <SearchBox />
+          </div>
+        </div>
       </div>
 
       {/* The shortcuts under the hero, in two groups: today's card, then the
