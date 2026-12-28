@@ -29,8 +29,8 @@ export function MatchLink({
   awayTeamApiId?: number | null;
   className?: string;
 }) {
-  const homeCrest = <TeamCrest teamApiId={homeTeamApiId} name={homeTeam} className="mr-1.5" />;
-  const awayCrest = <TeamCrest teamApiId={awayTeamApiId} name={awayTeam} className="mr-1.5" />;
+  const homeCrest = <TeamCrest teamApiId={homeTeamApiId} name={homeTeam} size={24} className="crest-ring mr-2 rounded-full bg-white/5 p-0.5" />;
+  const awayCrest = <TeamCrest teamApiId={awayTeamApiId} name={awayTeam} size={24} className="crest-ring mr-2 rounded-full bg-white/5 p-0.5" />;
 
   if (!homeTeam) return <>—</>;
 

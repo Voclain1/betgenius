@@ -101,7 +101,7 @@ export function PredictionCard({
   const hasConfidence = SHOW_PUBLIC_CONFIDENCE && p.confidence !== null && p.confidence !== undefined;
 
   return (
-    <article className="flex flex-col gap-4 rounded-2xl border border-brand-border bg-brand-card p-5">
+    <article className="premium-pick flex flex-col gap-4 rounded-[1.35rem] border border-brand-border p-5 sm:p-6">
       {/* Category and result as coloured small caps, never as tinted pills. */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3 text-[11px] font-black uppercase tracking-[0.14em]">
@@ -135,7 +135,7 @@ export function PredictionCard({
             // started, as a row on the Livescores page. Before kickoff the
             // score renders nothing and the teams keep the full width.
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 text-lg font-black leading-snug tracking-tight text-gray-100">
+              <div className="min-w-0 text-xl font-black leading-snug tracking-[-0.02em] text-gray-100">
                 <MatchLink homeTeam={home} awayTeam={away} kickoff={kickoff} homeTeamApiId={p.homeTeamApiId} awayTeamApiId={p.awayTeamApiId} />
               </div>
               <div className="shrink-0">
@@ -156,11 +156,11 @@ export function PredictionCard({
       )}
       {/* The pick, set like the match page's verdict: market small, pick large,
           confidence as a big numeral. */}
-      <div className="rounded-xl bg-brand-bg/70 p-4 ring-1 ring-brand-border">
+      <div className="verdict-panel rounded-2xl p-4 ring-1 ring-brand/25 sm:p-5">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{p.locked ? "Market" : p.market}</div>
-            <div className="mt-1 flex items-center gap-1.5 break-words text-xl font-black leading-tight text-brand">
+            <div className="mt-1 flex items-center gap-1.5 break-words text-2xl font-black leading-tight tracking-tight text-brand">
               {p.locked ? <><Lock size={16} /> Locked</> : p.pick}
             </div>
           </div>
