@@ -213,6 +213,7 @@
     "check:paid-slate": "tsx scripts/check-paid-slate.ts",
     "check:paid-top-games": "tsx scripts/check-paid-top-games.ts",
     "check:paid-telegram": "tsx scripts/check-paid-telegram.ts",
+    "check:banner-placement": "tsx scripts/check-banner-placement.ts",
     "check:ux-redesign": "tsx scripts/check-ux-redesign.ts"
   },
   "dependencies": {

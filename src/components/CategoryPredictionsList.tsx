@@ -31,6 +31,7 @@ export function CategoryPredictionsList({
   view = "detailed",
   reasoningExcerpt = false,
   linkRows = false,
+  midFeedPromo,
 }: {
   /** The feed's category. Omitted on team, league and cup pages, which mix categories. */
   category?: PredictionCategory;
@@ -41,6 +42,14 @@ export function CategoryPredictionsList({
   reasoningExcerpt?: boolean;
   /** Compact rows link to the match's prediction page (see PredictionsTable). */
   linkRows?: boolean;
+  /**
+   * Opt-in paid-plan banner placed BETWEEN tips (after the 6th pick, or
+   * halfway on a short feed), never above the first tip — category pages
+   * pass it so readers reach picks before any sales block (Voclain,
+   * 29 Dec 2026). It replaces the in-feed ad at the same position rather
+   * than stacking two promotions. Dashboard/other callers pass nothing.
+   */
+  midFeedPromo?: React.ReactNode;
 }) {
   if (rows.length === 0) {
     return <div className="card text-gray-400">{emptyFeedMessage(category)}</div>;
@@ -51,19 +60,23 @@ export function CategoryPredictionsList({
   const between = withAds ? feedAdPositions(rows.length) : [];
   const positions = withAds && between.length === 0 ? [rows.length] : between;
 
+  // Between tips, not on top: after 6 picks on a full feed, halfway on a
+  // short one, and not at all under 4 picks (the end-of-tips banner on the
+  // category page covers those).
+  const promoAfter = midFeedPromo && rows.length >= 4 ? Math.min(6, Math.ceil(rows.length / 2)) : null;
+  const insertions: { after: number; node: React.ReactNode }[] = positions
+    .filter((after) => after !== promoAfter)
+    .map((after, i) => ({ after, node: <AdInFeed index={i} /> }));
+  if (promoAfter != null) insertions.push({ after: promoAfter, node: midFeedPromo });
+  insertions.sort((a, b) => a.after - b.after);
+
   if (category === "TODAY" || view === "compact") {
-    return (
-      <PredictionsTable
-        rows={rows}
-        linkRows={linkRows}
-        ads={positions.map((after, i) => ({ after, node: <AdInFeed index={i} /> }))}
-      />
-    );
+    return <PredictionsTable rows={rows} linkRows={linkRows} ads={insertions} />;
   }
 
   // No insertions: the original single grid, unchanged, rather than a
   // one-chunk wrapper that would alter the markup for no reason.
-  if (positions.length === 0) {
+  if (insertions.length === 0) {
     return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {rows.map((p) => (
@@ -79,9 +92,9 @@ export function CategoryPredictionsList({
   // grid can land in the middle of a card.
   const groups: (PredictionRow & PredictionTableRow)[][] = [];
   let cursor = 0;
-  for (const position of positions) {
-    groups.push(rows.slice(cursor, position));
-    cursor = position;
+  for (const insertion of insertions) {
+    groups.push(rows.slice(cursor, insertion.after));
+    cursor = insertion.after;
   }
   groups.push(rows.slice(cursor));
 
@@ -96,7 +109,7 @@ export function CategoryPredictionsList({
               ))}
             </div>
           )}
-          {i < groups.length - 1 && <AdInFeed index={i} />}
+          {i < groups.length - 1 && insertions[i].node}
         </Fragment>
       ))}
     </div>
