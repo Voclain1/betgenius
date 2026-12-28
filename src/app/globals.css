@@ -33,9 +33,9 @@
      light one. Change the two blocks marked DEFAULT-SWAP to flip this. */
   color-scheme: dark;
 
-  --bg: 6 12 9; /* deep green-black */
-  --card: 13 22 17;
-  --border: 31 48 38;
+  --bg: 10 15 20; /* #0a0f14 */
+  --card: 17 24 32; /* #111820 */
+  --border: 28 37 48; /* #1c2530 */
 
   --brand: 0 200 83; /* #00c853 */
   --brand-dark: 0 163 68; /* #00a344 */
@@ -236,9 +236,9 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: 6 12 9;
-  --card: 13 22 17;
-  --border: 31 48 38;
+  --bg: 10 15 20;
+  --card: 17 24 32;
+  --border: 28 37 48;
 
   --brand: 0 200 83;
   --brand-dark: 0 163 68;
@@ -298,25 +298,19 @@ body {
   transition: none !important;
 }
 
-.card,.plain-card{border:1px solid rgb(var(--border));border-radius:1.25rem;padding:1rem;background:linear-gradient(160deg,rgb(255 255 255/.045),transparent 42%),rgb(var(--card));box-shadow:0 18px 40px -24px rgb(0 0 0/.75),inset 0 1px 0 rgb(255 255 255/.06)}
-@media(min-width:640px){.card,.plain-card{padding:1.25rem}}
-.eyebrow{@apply text-[11px] font-black uppercase tracking-[0.22em] text-brand}
-.page-title{@apply text-3xl font-black leading-none tracking-[-0.03em] text-gray-100 sm:text-4xl}
-.pick-big{@apply text-[1.35rem] font-black leading-tight tracking-tight text-brand}
-.premium-pick{position:relative;overflow:hidden;background:linear-gradient(165deg,rgb(0 200 83/.07),transparent 38%),linear-gradient(180deg,rgb(255 255 255/.04),transparent 55%),rgb(var(--card));box-shadow:0 24px 48px -28px rgb(0 0 0/.85),inset 0 1px 0 rgb(255 255 255/.07);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
-.premium-pick:hover{transform:translateY(-2px);border-color:rgb(var(--brand)/.45);box-shadow:0 30px 56px -28px rgb(0 0 0/.9),0 0 0 1px rgb(var(--brand)/.12),inset 0 1px 0 rgb(255 255 255/.08)}
-.verdict-panel{background:linear-gradient(150deg,rgb(0 200 83/.12),rgb(0 0 0/.18) 62%);box-shadow:inset 0 1px 0 rgb(255 255 255/.07),inset 0 -18px 30px -24px rgb(0 200 83/.45)}
-.crest-ring{box-shadow:0 0 0 1px rgb(255 255 255/.1),0 10px 20px -12px rgb(0 0 0/.9)}
-body{background:radial-gradient(900px 420px at 50% -180px,rgb(0 200 83/.09),transparent 65%),rgb(var(--bg))}
-h1,h2{letter-spacing:-.025em}
-::selection{background:rgb(var(--brand));color:#04150a}
-:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
+.card {
+  @apply bg-brand-card border border-brand-border rounded-xl p-4;
+}
 /* One weight for every section heading on a content page, so the visual
    hierarchy matches the document outline. The match page previously mixed
    text-sm and text-xl across sibling <h2>s, which made the rendered page
    disagree with the heading structure a parser or screen reader sees. */
-.section-heading{@apply text-lg font-black tracking-tight text-gray-100}
-.btn{@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold transition;box-shadow:0 12px 24px -16px rgb(0 0 0/.8),inset 0 1px 0 rgb(255 255 255/.14)} .btn:active{transform:translateY(1px)}
+.section-heading {
+  @apply text-base font-semibold text-gray-100;
+}
+.btn {
+  @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 font-medium transition;
+}
 .btn-primary {
   @apply bg-brand text-on-brand hover:bg-brand-dark;
 }
@@ -546,7 +540,3 @@ html:not([data-top-banner-closed]) body:has([data-top-banner-page]) .top-banner-
 @media (prefers-reduced-motion: reduce) {
   .feed-day-track { scroll-behavior: auto; }
 }
-
-/* Mobile web tab bar clearance (below lg; standalone all widths) */
-@media (max-width:1023px){ body{padding-bottom:calc(3.5rem + env(safe-area-inset-bottom));} .cookie-consent{bottom:calc(3.5rem + env(safe-area-inset-bottom));} }
-html[data-standalone="true"] .standalone-tabbar{display:block !important;}

@@ -141,7 +141,7 @@ export default function Pricing() {
       <header className="brand-surface overflow-hidden rounded-3xl px-5 py-6 text-center shadow-xl sm:px-10 sm:py-8">
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">BetGenius Access</p>
         <h1 className="mx-auto mt-3 max-w-2xl text-2xl font-extrabold leading-tight text-gray-100 sm:text-4xl">
-          Choose your plan. Simple.
+          Sharper picks. Deeper analysis. One simple price.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-gray-300">
           Choose VIP or Premium for 30 days of additional prediction categories and analysis tools.
@@ -165,21 +165,6 @@ export default function Pricing() {
       )}
       {err && <div className="card text-red-400">{err}</div>}
 
-      <section className="plain-card overflow-x-auto" aria-label="Compare plans">
-        <h2 className="text-lg font-black tracking-tight text-gray-100">Free, VIP or Premium?</h2>
-        <table className="mt-4 w-full min-w-[520px] text-left text-sm">
-          <thead><tr className="border-b border-brand-border text-gray-400"><th className="py-2 pr-3 font-semibold">What you get</th><th className="py-2 pr-3">Free</th><th className="py-2 pr-3">VIP</th><th className="py-2">Premium</th></tr></thead>
-          <tbody className="[&_td]:py-2.5 [&_td]:pr-3 [&_tr]:border-b [&_tr]:border-brand-border">
-            <tr><td>Daily free picks</td><td>✓</td><td>✓</td><td>✓</td></tr>
-            <tr><td>Paid picks on your dashboard</td><td>—</td><td>✓ Gold, Silver, Bronze</td><td>✓ Everything in VIP</td></tr>
-            <tr><td>Best quality Platinum picks</td><td>—</td><td>—</td><td>✓ Premium only</td></tr>
-            <tr><td>Private paid Telegram channel</td><td>—</td><td>✓</td><td>✓</td></tr>
-            <tr><td>How long</td><td>Always</td><td>30 days</td><td>30 days</td></tr>
-          </tbody>
-        </table>
-        <p className="mt-3 text-sm text-gray-400">After you pay: sign in → open <strong className="text-gray-100">My picks</strong> on your dashboard → join the private Telegram channel from there. No automatic renewal.</p>
-      </section>
-
       {/* Plan cards: Premium is the anchor — elevated, ringed, badged —
           VIP stays clean beside it. Prices come from lib/pricing only. */}
       <div className="grid items-stretch gap-5 md:grid-cols-2">
@@ -190,7 +175,7 @@ export default function Pricing() {
             <div
               key={t.id}
               id={`plan-${t.id.toLowerCase()}`}
-              className={`relative flex scroll-mt-24 flex-col rounded-3xl border-2 bg-brand-card p-5 sm:p-8 ${t.color} ${featured ? "shadow-2xl ring-1 ring-brand/50 md:-translate-y-2" : "shadow-lg"}`}
+              className={`relative flex scroll-mt-24 flex-col rounded-3xl border-2 bg-brand-card p-5 sm:p-8 ${t.color} ${featured ? "shadow-2xl ring-1 ring-premium/40 md:-translate-y-2" : "shadow-lg"}`}
             >
               {featured && (
                 <span className="absolute -top-3 right-6 rounded-full bg-premium px-3 py-1 text-xs font-bold text-white shadow">
@@ -228,7 +213,7 @@ export default function Pricing() {
               <button
                 disabled={busy === t.id}
                 onClick={() => choose(t.id)}
-                className={`btn mt-5 w-full justify-center py-3 sm:mt-8 text-base font-bold disabled:opacity-50 btn-primary`}
+                className={`btn mt-5 w-full justify-center py-3 sm:mt-8 text-base font-bold disabled:opacity-50 ${featured ? "bg-premium text-white hover:opacity-90" : "btn-primary"}`}
               >
                 {busy === t.id ? "Redirecting…" : `Get ${t.name} — 30 days`}
               </button>

@@ -74,7 +74,7 @@ export type AppTab = {
   href: string;
   label: string;
   /** Icon name from lucide-react — resolved in the component, not here, so this stays a plain data module. */
-  icon: "home" | "sparkles" | "trophy" | "user";
+  icon: "sparkles" | "radio" | "calendar" | "layers" | "user";
   /**
    * Paths that light this tab up. Prefix-matched, longest wins, so
    * /predictions/match/x lights "Tips" without Tips also claiming /livescores.
@@ -114,9 +114,19 @@ export type AppTab = {
  * tap target drops under the 44px minimum.
  */
 export const APP_TABS: AppTab[] = [
-  { href: "/", label: "Home", icon: "home", match: ["/"] },
-  { href: "/predictions/today", label: "Picks", icon: "sparkles", match: ["/predictions", "/multi-bets", "/bet-builder", "/match-insights"] },
-  { href: "/track-record", label: "Results", icon: "trophy", match: ["/track-record", "/livescores", "/fixtures"] },
+  // The SECTION index, not a category within it. This tab stays lit across the
+  // whole /predictions subtree (see `match`), so landing it on one category
+  // would light "Tips" while the reader browses VIP or Genius having never been
+  // offered the choice — the destination and the highlight would describe
+  // different things. /predictions lists every category, so the tap and the
+  // highlight agree.
+  { href: "/predictions", label: "Tips", icon: "sparkles", match: ["/predictions"] },
+  { href: "/livescores", label: "Live", icon: "radio", match: ["/livescores"] },
+  { href: "/fixtures", label: "Fixtures", icon: "calendar", match: ["/fixtures"] },
+  { href: "/bet-builder", label: "Builder", icon: "layers", match: ["/bet-builder"] },
+  // Resolved to /login for a signed-out visitor by the component — the tab is
+  // "your account", and sending someone to a dashboard that redirects is a
+  // worse answer than sending them to the sign-in they actually need.
   { href: "/dashboard", label: "Account", icon: "user", match: ["/dashboard", "/login", "/register", "/pricing"] },
 ];
 
@@ -137,7 +147,7 @@ export function activeTab(pathname: string, tabs: AppTab[] = APP_TABS): AppTab |
     for (const prefix of tab.match) {
       // Segment-boundary check, not a bare startsWith: "/fixtures" must not
       // light up for a hypothetical "/fixtures-archive".
-      if (prefix === "/" ? path !== "/" : path !== prefix && !path.startsWith(`${prefix}/`)) continue;
+      if (path !== prefix && !path.startsWith(`${prefix}/`)) continue;
       if (!best || prefix.length > best.length) best = { tab, length: prefix.length };
     }
   }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Home, Sparkles, Trophy, User } from "lucide-react";
+import { CalendarDays, Layers, Radio, Sparkles, User } from "lucide-react";
 import { APP_TABS, activeTab, type AppTab } from "@/lib/appShell";
 
 /**
@@ -22,7 +22,11 @@ import { APP_TABS, activeTab, type AppTab } from "@/lib/appShell";
  */
 
 const ICONS: Record<AppTab["icon"], typeof Sparkles> = {
-  home: Home, sparkles: Sparkles, trophy: Trophy, user: User,
+  sparkles: Sparkles,
+  radio: Radio,
+  calendar: CalendarDays,
+  layers: Layers,
+  user: User,
 };
 
 export function AppTabBar() {
@@ -33,12 +37,13 @@ export function AppTabBar() {
 
   return (
     <nav
+      data-app-only
       aria-label="App sections"
       // `fixed` rather than sticky: it must sit above page content at the
       // bottom of the viewport regardless of scroll position or how short the
       // page is. The safe-area padding clears the iOS home indicator and
       // Android's gesture bar — without it the labels sit under both.
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-border bg-brand-bg/95 backdrop-blur lg:hidden standalone-tabbar"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-border bg-brand-bg/95 backdrop-blur"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto flex max-w-lg items-stretch">
