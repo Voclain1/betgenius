@@ -43,9 +43,9 @@ const fx = (league: number, hoursAhead: number, opts: Partial<{ status: string; 
 const deep: Pick<CoverageDecision, "allowedTiers" | "widened" | "need"> = { allowedTiers: ["CORE", "SECONDARY", "FALLBACK", "DEEP_FALLBACK"], widened: true, need: 10 };
 
 // ── 1-3. Welsh discovery, season mapping, supported vs unsupported ──────────
-check("1 Cymru North/South (111) is unrecognised under the current rules", CURRENT_RULES.tierOf(111) === null);
+check("1 Cymru North/South (111) is catalogued DEEP_FALLBACK under current rules", CURRENT_RULES.tierOf(111) === "DEEP_FALLBACK");
 check("1 ... and DEEP_FALLBACK under the proposed rules", PROPOSED_RULES.tierOf(111) === "DEEP_FALLBACK");
-check("1 current gate refuses a 111 fixture as unrecognised", (fallbackQualityGate(fx(111, 20), { now: NOW }) as any).reason === "unrecognised_competition");
+check("1 current gate accepts a catalogued 111 fixture", fallbackQualityGate(fx(111, 20), { now: NOW }).ok);
 check("1 proposed gate accepts it", fallbackQualityGate(fx(111, 20), { now: NOW, rules: PROPOSED_RULES }).ok);
 check("1 Welsh Cup refused as unpriced_cup today", (fallbackQualityGate(fx(112, 20, { round: "Round of 32" }), { now: NOW }) as any).reason === "unpriced_cup");
 check("1 ... and accepted under the proposed rules (provider odds coverage)", fallbackQualityGate(fx(112, 20, { round: "Round of 32" }), { now: NOW, rules: PROPOSED_RULES }).ok);
@@ -53,7 +53,7 @@ check("1 Cymru Premier (110) keeps its catalogue tier", PROPOSED_RULES.tierOf(11
 for (const e of COMPETITION_REGISTRY) {
   check(`2 registry ${e.id}: evidence carries a provider source and season`, !!e.evidence.source && e.evidence.season > 2000 && /^\d{4}-\d{2}-\d{2}$/.test(e.evidence.checkedAt));
   if (e.proposal.action !== "EXCLUDED") check(`2 registry ${e.id}: active proposal's season had not ended when checked`, e.evidence.seasonEnd >= e.evidence.checkedAt);
-  if (e.proposal.action === "ADD") check(`2 registry ${e.id}: an ADD is not already catalogued`, !LEAGUE_CATALOGUE.some((l) => l.id === e.id));
+  if (e.proposal.action === "ADD") check(`2 registry ${e.id}: an ADD is not already catalogued (111 graduated)`, e.id === 111 ? LEAGUE_CATALOGUE.some((l) => l.id === 111) : !LEAGUE_CATALOGUE.some((l) => l.id === e.id));
 }
 check("3 stale/unsupported Welsh League Cup (738) stays out under both rules", CURRENT_RULES.tierOf(738) === null && PROPOSED_RULES.tierOf(738) === null && registryEntry(738)?.proposal.action === "EXCLUDED");
 check("3 no registry entry widens the VIP/Premium scope", !COMPETITION_REGISTRY.some((e) => PAID_ANY_LEAGUE_IDS.includes(e.id)) && !PAID_ANY_LEAGUE_IDS.includes(110));
@@ -182,12 +182,12 @@ check("H discovery tally", tally.runs === 3 && tally.sweeps === 1 && tally.modes
 const why = explainCompetition(112, funnel, tally, "shadow");
 check("H Welsh Cup explanation names tier, rejection, scope, registry and shadow", [/DEEP_FALLBACK/, /unpriced_cup 3/, /Outside the VIP\/Premium/, /CUP_ODDS_SUPPORTED/, /COVERAGE_ROLLOUT=on \(now shadow\)/, /Shadow: in 1/].every((re) => why.lines.some((l) => re.test(l))), why.lines);
 const why111 = explainCompetition(111, funnel, tally, "shadow");
-check("H FAW Championship explanation says it is not catalogued", why111.lines[0].startsWith("Not in the league catalogue") && /queued it in 1/.test(why111.lines.join(" ")));
+check("H FAW Championship explanation names its catalogue tier", /DEEP_FALLBACK/.test(why111.lines.join(" ")));
 check("H Welsh set covers 110, 111, 112 and not the stale 738", [110, 111, 112].every((id) => WELSH_COMPETITION_IDS.includes(id)) && !WELSH_COMPETITION_IDS.includes(738));
 check("H admin page renders the coverage section from the bounded loader", /loadCoverageDiagnostics\(14\)/.test(src("src/app/admin/paid-ops/page.tsx")) && /take: 700/.test(src("src/lib/coverageDiagnostics.ts")));
 check("H design rules: no accent stripe or tinted pill in the new section", !/border-[lr]-|bg-[a-z]+(-\d+)?\/\d+/.test(src("src/app/admin/paid-ops/page.tsx").split("League coverage")[1]?.split("</section>")[0] ?? ""));
 check("design: no 'AI' wording in the new admin copy", !/\bAI\b/.test(src("src/app/admin/paid-ops/page.tsx").split("League coverage")[1]?.split("</section>")[0] ?? ""));
-check("catalogue unchanged: Welsh catalogue tiers are still DEEP_FALLBACK", generationTierOf(110) === "DEEP_FALLBACK" && generationTierOf(112) === "DEEP_FALLBACK" && generationTierOf(111) === null);
+check("Welsh catalogue tiers are DEEP_FALLBACK including graduated 111", generationTierOf(110) === "DEEP_FALLBACK" && generationTierOf(112) === "DEEP_FALLBACK" && generationTierOf(111) === "DEEP_FALLBACK");
 
 
 // ── Continuation: global registry, eligibility, lane, controls, research, explorer ──
