@@ -321,7 +321,7 @@ export function Nav() {
                 {l.label}
               </Link>
             ))}
-            <NavDropdown label="More" groups={[{ items: [...PRIMARY_LINKS.filter((l) => l.wideOnly), ...SECONDARY_LINKS] }]} />
+            <NavDropdown label="More" active={[...PRIMARY_LINKS.filter((l) => l.wideOnly), ...SECONDARY_LINKS].some((l) => isCurrentPath(l.href, pathname))} groups={[{ items: [...PRIMARY_LINKS.filter((l) => l.wideOnly), ...SECONDARY_LINKS] }]} />
           </nav>
 
           {/* Desktop search sits between the links and the auth actions, at a
