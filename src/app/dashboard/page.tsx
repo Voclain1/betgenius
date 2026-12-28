@@ -247,29 +247,40 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone, preview = 
         <div key={section.label} className="space-y-3">
           <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />
           {section.body ? <p className="text-sm text-gray-400">{section.body}</p> : null}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="overflow-hidden rounded-2xl border border-brand-border bg-brand-card">
             {section.rows.map((r) => {
               const home = r.homeTeam ?? r.fixture?.homeTeam?.name ?? "";
               const away = r.awayTeam ?? r.fixture?.awayTeam?.name ?? "";
               const slug = r.kickoff ? matchSlug({ homeTeam: home, awayTeam: away, kickoff: r.kickoff }) : null;
-              const inner = (
-                <>
-                  <div className="flex items-center justify-between gap-3 text-xs text-gray-500"><span>{r.kickoff ? timeFmt.format(r.kickoff) : ""}</span><span className="text-right">{r.leagueName ?? ""}</span></div>
-                  <div className="mt-3 flex items-center gap-3">
-                    {r.fixture?.homeTeam?.logo && <img src={r.fixture.homeTeam.logo} alt="" className="h-9 w-9 shrink-0 object-contain" loading="lazy" />}
-                    <div className="min-w-0 font-bold leading-snug">{home} <span className="font-normal text-gray-500">vs</span> {away}</div>
-                    {r.fixture?.awayTeam?.logo && <img src={r.fixture.awayTeam.logo} alt="" className="ml-auto h-9 w-9 shrink-0 object-contain" loading="lazy" />}
+              const late = r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000;
+              return (
+                <details key={r.id} className="group border-b border-brand-border last:border-b-0">
+                  <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition hover:bg-brand-bg/50 [&::-webkit-details-marker]:hidden" aria-label={`Show details for ${home} vs ${away}`}>
+                    <span className="hidden w-28 shrink-0 text-xs tabular-nums text-gray-500 sm:block">{r.kickoff ? timeFmt.format(r.kickoff) : ""}</span>
+                    <span className="flex min-w-0 flex-1 items-center gap-2">
+                      {r.fixture?.homeTeam?.logo && <img src={r.fixture.homeTeam.logo} alt="" className="h-6 w-6 shrink-0 object-contain" loading="lazy" />}
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold leading-snug">{home} <span className="font-normal text-gray-500">vs</span> {away}</span>
+                        <span className="block text-xs tabular-nums text-gray-500 sm:hidden">{r.kickoff ? timeFmt.format(r.kickoff) : ""}</span>
+                      </span>
+                      {r.fixture?.awayTeam?.logo && <img src={r.fixture.awayTeam.logo} alt="" className="hidden h-6 w-6 shrink-0 object-contain sm:block" loading="lazy" />}
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-black leading-snug text-brand sm:text-base">{r.pick}{r.odds != null && <span className="ml-2 text-sm font-bold text-gray-100">@ {r.odds.toFixed(2)}</span>}</span>
+                      {late && <span className="block text-xs text-amber-300">Added late</span>}
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-gray-400 group-open:hidden">Details</span>
+                    <span className="hidden shrink-0 text-xs font-semibold text-gray-400 group-open:inline">Close</span>
+                  </summary>
+                  <div className="border-t border-brand-border bg-brand-bg/40 px-4 py-3">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs uppercase tracking-wide text-gray-500">
+                      <span>{r.leagueName ?? ""}</span><span>{r.market}</span>{r.kickoff && <span className="tabular-nums">{timeFmt.format(r.kickoff)}</span>}
+                    </div>
+                    {r.reasoning && <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-300">{r.reasoning}</p>}
+                    {slug && <Link href={`/predictions/match/${slug}`} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">Full analysis <ArrowRight size={14} /></Link>}
                   </div>
-                  <div className="mt-4 rounded-2xl bg-brand-bg/70 px-4 py-3">
-                    <div className="text-xs uppercase tracking-wide text-gray-500">{r.market}</div>
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xl font-black tracking-tight text-brand">{r.pick}{r.odds != null && <span className="text-base text-gray-100">@ {r.odds.toFixed(2)}</span>}{r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000 && <span className="text-sm text-amber-300">Added late</span>}</div>
-                  </div>
-                  {r.reasoning && <p className="mt-3 line-clamp-2 text-sm leading-6 text-gray-400">{r.reasoning}</p>}
-                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand">Full analysis <ArrowRight size={14} /></span>
-                </>
+                </details>
               );
-              const cls = "block rounded-3xl border border-brand-border bg-brand-card p-5 transition hover:border-brand/50";
-              return slug ? <Link key={r.id} href={`/predictions/match/${slug}`} className={cls}>{inner}</Link> : <div key={r.id} className={cls}>{inner}</div>;
             })}
           </div>
         </div>

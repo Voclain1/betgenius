@@ -17,4 +17,7 @@ ok(dash.includes("Days left") && dash.includes("My picks"), "my picks first with
 ok(dash.includes("preview=paid-vip") && dash.includes("preview=paid-premium"), "admin preview links");
 ok(dash.includes('session.user.role === "ADMIN"'), "preview admin-gated");
 ok(dash.includes("effectivePaidTier"), "paid early return, no sales blocks");
+ok(dash.includes("<details") && dash.includes("<summary"), "paid picks compact by default, expandable detail");
+ok(!dash.includes('grid gap-3 md:grid-cols-2'), "no large paid pick card grid");
+ok(dash.includes("Full analysis"), "expanded detail keeps full analysis link");
 console.log(`check-paid-dashboard: ${n} passed`);
