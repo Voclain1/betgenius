@@ -26,7 +26,7 @@ export function paidTelegramInviteUrl(env: Record<string, string | undefined> = 
 
 export const PAID_TELEGRAM_CHANNEL_NAME = "BetGenius VIP & Premium";
 export const PAID_TELEGRAM_CHANNEL_DESCRIPTION =
-  "Private channel for active BetGenius VIP & Premium members. Daily paid picks by metal: Platinum & Gold best quality, Silver & Bronze more games. Please do not share. 18+. No pick is a guarantee.";
+  "Private channel for active BetGenius members. Daily VIP picks: Gold best quality, Silver more games, Bronze bigger risk. Premium exclusive picks stay on the dashboard - log in to get them, they are not posted here. Please do not share. 18+. No pick is a guarantee.";
 
 const CHANNEL_ID_RE = /^-100\d{6,}$/;
 export function isPaidTelegramChannelId(v: string|null|undefined): v is string {

@@ -19,6 +19,8 @@ assert.equal(out.card.picks.length, 3, "platinum+past+duplicate excluded");
 assert.ok(out.card.picks[0].time.startsWith("GOLD"), "gold first");
 assert.ok(!JSON.stringify(out).toLowerCase().includes("platinum"), "no platinum leak");
 assert.ok(out.caption.includes("No pick is a guarantee"));
+assert.ok(out.caption.startsWith("VIP picks for today"), "channel is VIP card");
+assert.ok(out.caption.includes("Premium members: your exclusive picks are not posted here - log in"), "premium login directed");
 assert.equal(buildPaidTelegramDaily([], "Tue 29 Dec", now), null, "zero = no post");
 assert.equal(buildPaidTelegramDaily([{ metal: "PLATINUM", match: "X vs Y", pick: "X win", kickoff: at(2) }], "Tue 29 Dec", now), null, "platinum-only = no post");
 

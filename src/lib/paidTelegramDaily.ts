@@ -52,9 +52,10 @@ export function buildPaidTelegramDaily(
       })),
     },
     caption:
-      `VIP & Premium picks for today - ${picks.length} pick${picks.length === 1 ? "" : "s"} ` +
+      `VIP picks for today - ${picks.length} pick${picks.length === 1 ? "" : "s"} ` +
       `(Gold ${counts.GOLD ?? 0} · Silver ${counts.SILVER ?? 0} · Bronze ${counts.BRONZE ?? 0}). ` +
       `Gold is our best quality, Silver more games, Bronze bigger risk. ` +
+      `Premium members: your exclusive picks are not posted here - log in to your BetGenius dashboard to get them. ` +
       `Full reasoning on your dashboard. 18+. No pick is a guarantee. #BetGenius`,
   };
 }

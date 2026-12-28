@@ -26,6 +26,10 @@ assert.ok(daily.html.includes(invite) && daily.text.includes(invite), "daily car
 // Gating guards: invite only behind active-paid surfaces, never public.
 const dash = readFileSync("src/app/dashboard/page.tsx", "utf8");
 assert.ok(dash.includes("paymentApplied && hasActivePaidAccess(sub) ? paidTelegramInviteUrl() : null"), "payment success gated");
+assert.ok(daily.html.includes("log in to your dashboard every day"), "premium daily email directs login");
+assert.ok(daily.html.includes("Gold, Silver and Bronze picks only"), "telegram is VIP card only");
+assert.ok(dash.includes("Your Premium exclusive picks stay here on your dashboard"), "dashboard premium copy");
+assert.ok(!PAID_TELEGRAM_CHANNEL_DESCRIPTION.includes("Platinum"), "channel description no platinum");
 const producers = readFileSync("src/lib/mail/producers.ts", "utf8");
 assert.ok((producers.match(/paidTelegramInviteUrl: paidTelegramInviteUrl\(\)/g) ?? []).length === 2, "receipt+daily producers only");
 for (const pub of ["src/components/PromoBanners.tsx", "src/components/SiteFooter.tsx", "src/components/Nav.tsx"]) {

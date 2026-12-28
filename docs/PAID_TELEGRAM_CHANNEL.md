@@ -34,6 +34,10 @@ template `paid`, caption, counts. Platinum excluded by construction and
 rejected at the commands route; paid card only to target `paid`, paid
 channel photos only `paid` template, protect_content on. One pick per
 match, kickoff ahead only, odds shown when real, zero picks = no post.
-Suggested 11:15 Africa/Lagos. First posts exact preview + Voclain approval;
+Channel carries the VIP Gold/Silver/Bronze card only. Premium exclusive
+(Platinum) picks stay on the dashboard: caption, dashboard, payment
+confirmation, receipt and daily email all tell Premium members to log in
+daily to take them; they are never posted to Telegram, so VIP members
+never see Premium-only picks. Suggested 11:15 Africa/Lagos. First posts exact preview + Voclain approval;
 standing approval only after template approval. Check:
 `npm run check:paid-telegram-daily`.

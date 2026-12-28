@@ -119,7 +119,7 @@ export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountL
         table +
         button(`Open ${name} picks`, absoluteUrl(input.tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip")) +
         (input.paidTelegramInviteUrl
-          ? paragraphsHtml("Your picks also post in our private Telegram channel for active members. Please don't share the invite link.") +
+          ? paragraphsHtml(input.tier === "PREMIUM" ? "The private Telegram channel carries the daily VIP Gold, Silver and Bronze picks. Your Premium exclusive picks are not posted there — log in to your BetGenius dashboard every day to get them. Please don't share the invite link." : "Your daily VIP Gold, Silver and Bronze picks also post in our private Telegram channel for active members. Please don't share the invite link.") +
             button("Join BetGenius VIP & Premium on Telegram", input.paidTelegramInviteUrl)
           : "") +
         paragraphsHtml("This is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends."),
@@ -128,7 +128,7 @@ export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountL
       `Payment received. ${name} is active.\n\n` +
       rows.map(([k, v]) => `${k}: ${v}`).join("\n") +
       `\n\nOpen your picks: ${absoluteUrl(input.tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip")}` +
-      (input.paidTelegramInviteUrl ? `\n\nJoin the private Telegram channel for active members (please don't share the invite): ${input.paidTelegramInviteUrl}` : "") +
+      (input.paidTelegramInviteUrl ? `\n\n${input.tier === "PREMIUM" ? "Telegram carries the daily VIP Gold, Silver and Bronze picks. Your Premium exclusive picks stay on your dashboard — log in every day to get them. Join the private channel (please don't share the invite)" : "Join the private Telegram channel for your daily VIP Gold, Silver and Bronze picks (please don't share the invite)"}: ${input.paidTelegramInviteUrl}` : "") +
       `\n\nThis is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends.` +
       TEXT_FOOTER,
   };
@@ -303,12 +303,12 @@ export function dailyPicksEmail(input: { tier: PaidTier; dateLabel: string; pick
         sectionHtml +
         button(`See all ${name} picks`, input.feedHref) +
         (input.paidTelegramInviteUrl
-          ? paragraphsHtml("These picks also post in the private Telegram channel for active members. Please don't share the invite link.") +
+          ? paragraphsHtml(input.tier === "PREMIUM" ? "Telegram carries the daily VIP Gold, Silver and Bronze picks only. Your Premium exclusive picks above are not posted there — log in to your dashboard every day to take them. Please don't share the invite link." : "These VIP Gold, Silver and Bronze picks also post in the private Telegram channel for active members. Please don't share the invite link.") +
             button("Open BetGenius VIP & Premium on Telegram", input.paidTelegramInviteUrl)
           : ""),
       footerHtml: footer.html,
     }),
-    text: `${subjectName} picks for ${input.dateLabel}\n\nKickoff times are Lagos time. The site always has the latest.\n\n${textRows}\n\nAll picks: ${input.feedHref}` + (input.paidTelegramInviteUrl ? `\n\nPrivate Telegram channel for active members (please don't share the invite): ${input.paidTelegramInviteUrl}` : "") + `${TEXT_FOOTER}${footer.text}`,
+    text: `${subjectName} picks for ${input.dateLabel}\n\nKickoff times are Lagos time. The site always has the latest.\n\n${textRows}\n\nAll picks: ${input.feedHref}` + (input.paidTelegramInviteUrl ? `\n\n${input.tier === "PREMIUM" ? "Telegram carries VIP Gold, Silver and Bronze only — log in to your dashboard for your Premium exclusive picks. Private channel (please don't share the invite)" : "Private Telegram channel for your VIP Gold, Silver and Bronze picks (please don't share the invite)"}: ${input.paidTelegramInviteUrl}` : "") + `${TEXT_FOOTER}${footer.text}`,
   };
 }
 

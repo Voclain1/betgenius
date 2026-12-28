@@ -157,7 +157,7 @@ export function PaymentConfirmation({
         Payment received — your subscription is active.
         {paidTelegramInviteUrl && (
           <>
-            {" "}Join the private members channel on Telegram for your picks:{" "}
+            {" "}{tier === "PREMIUM" ? "Join the private members channel on Telegram for the daily VIP Gold, Silver and Bronze picks — your Premium exclusive picks stay on your dashboard, so log in every day to get them:" : "Join the private members channel on Telegram for your daily VIP Gold, Silver and Bronze picks:"}{" "}
             <a href={paidTelegramInviteUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">BetGenius VIP &amp; Premium</a>
             {" "}(please don&apos;t share the invite).
           </>
