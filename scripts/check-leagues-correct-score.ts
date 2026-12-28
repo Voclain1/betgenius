@@ -17,4 +17,5 @@ const cat=read("src/app/(public)/predictions/[category]/page.tsx");
 check("correct score column today/featured only", cat.includes('cat === "TODAY" || cat === "FEATURED"') && cat.includes("showCorrectScore"));
 check("homepage no correct score column", !home.includes("showCorrectScore") && !home.includes("correctScore"));
 check("separate settlement label", read("src/components/PredictionsTable.tsx").includes("separate pick") && read("src/lib/correctScoreCompanion.ts").includes("never"));
+check("category pills top6 + more, period visible", home.includes("HOME_CATEGORY_LINKS.slice(0, 6)") && home.includes("More tips") && home.includes("HOME_PERIOD_LINKS.map"));
 process.exit(fail ? 1 : 0);
