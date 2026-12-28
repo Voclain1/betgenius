@@ -14,35 +14,52 @@ import { TELEGRAM_CHANNEL_HANDLE, TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
  * (StickyPromo) is the one client piece and is
  * lazy-loaded. Copy stays honest: analysis, never guaranteed outcomes.
  */
-export function PromoBanner({ variant = "inline" }: { placement?: string; variant?: "inline" | "hero" }) {
+const PROMO_COPIES = [
+  {
+    kicker: "Premium & VIP access available",
+    headline: "BET SMARTER. PLAY WITH BETTER INSIGHT.",
+    body: "Stop guessing your next football bet. Get carefully selected VIP and Premium predictions every day — stronger betting opportunities and daily insight designed to help you make more informed decisions. Don't settle for ordinary predictions when you can access more.",
+    ctas: [{ label: "Unlock Premium Access", tier: "PREMIUM" }, { label: "Get VIP Access", tier: "VIP" }],
+    foot: "No guarantees. Just a more informed approach to football betting. 18+.",
+  },
+  {
+    kicker: "Premium. VIP. Your next level.",
+    headline: "NOT EVERY PICK MAKES THE CUT.",
+    body: "Quality over quantity — that's the BetGenius approach. Our Premium and VIP selections focus on carefully evaluated football opportunities, so you spend less time searching and more time on the games that matter. Exclusive packages, up a level.",
+    ctas: [{ label: "Choose Your Plan", tier: "PREMIUM" }],
+    foot: "Make every decision count. No pick is guaranteed. 18+.",
+  },
+  {
+    kicker: "Ready to level up?",
+    headline: "YOUR FOOTBALL BETTING DESERVES AN UPGRADE.",
+    body: "While others make random selections, access structured daily predictions backed by careful match analysis. Premium and VIP give you exclusive selections built for bettors who take their decisions seriously — quality daily picks, or a more exclusive experience.",
+    ctas: [{ label: "Join Premium", tier: "PREMIUM" }, { label: "Unlock VIP", tier: "VIP" }],
+    foot: "Bet smarter. Stay disciplined. Play responsibly. 18+.",
+  },
+] as const;
+
+/** Rotate Voclain's three copies daily (Lagos), offset per placement so mid/end differ. */
+function promoCopy(placement?: string) {
+  const day = Math.floor((Date.now() + 60 * 60 * 1000) / 86400000);
+  const offset = placement ? [...placement].reduce((a, c) => a + c.charCodeAt(0), 0) : 0;
+  return PROMO_COPIES[(day + offset) % PROMO_COPIES.length];
+}
+
+export function PromoBanner({ placement, variant = "inline" }: { placement?: string; variant?: "inline" | "hero" | "compact" }) {
+  const copy = promoCopy(placement);
   return (
-    <section
-      aria-label="VIP and Premium plans"
-      className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : "py-6"}`}
-    >
-      <p className="text-xs font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium</p>
-      <h2 className={`mt-2 font-extrabold leading-tight text-gray-100 ${variant === "hero" ? "mx-auto max-w-2xl text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>
-        Unlock the picks free accounts can&apos;t see
-      </h2>
-      <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>
-        VIP-only predictions, Bet Builder and StatsPad for 30 days. Premium adds deep previews and
-        priority support. Pay by card, bank transfer, OPay or mobile money — in your local currency
-        where available. No auto-renewal.
-      </p>
+    <section aria-label="VIP and Premium plans" data-promo-copy={copy.headline} className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : variant === "compact" ? "py-5" : "py-6"}`}>
+      <p className="text-xs font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium — {copy.kicker}</p>
+      <h2 className={`mt-2 font-extrabold leading-tight text-gray-100 ${variant === "hero" ? "mx-auto max-w-2xl text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{copy.headline}</h2>
+      <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>{copy.body}</p>
+      <p className="mt-3 text-xs font-semibold leading-5 text-brand">Daily ranked picks · Odds shown · Clear reasoning · Private Telegram channel · Results settled in public</p>
       <div className={`mt-4 flex flex-wrap gap-3 ${variant === "hero" ? "justify-center" : ""}`}>
-        <Link href="/pricing" className="btn justify-center bg-vip px-5 py-2.5 font-bold text-black hover:opacity-90">
-          Get VIP
-        </Link>
-        <Link href="/pricing" className="btn justify-center bg-premium px-5 py-2.5 font-bold text-white hover:opacity-90">
-          Get Premium
-        </Link>
+        {copy.ctas.map((cta) => (
+          <Link key={cta.label} href="/pricing" className={`btn justify-center px-5 py-2.5 font-bold hover:opacity-90 ${cta.tier === "VIP" ? "bg-vip text-black" : "bg-premium text-white"}`}>{cta.label}</Link>
+        ))}
       </div>
-      <p className="mt-3 text-xs text-gray-400">
-        VIP <span data-local-price={PLAN_PRICING.VIP.ngn}>{formatNgn(PLAN_PRICING.VIP.ngn)}</span>
-        {" · "}Premium <span data-local-price={PLAN_PRICING.PREMIUM.ngn}>{formatNgn(PLAN_PRICING.PREMIUM.ngn)}</span>
-        {" / 30 days"}
-      </p>
-      <p className="mt-2 text-xs text-gray-500">Paid access provides analysis; it does not guarantee that any prediction will win. 18+.</p>
+      <p className="mt-3 text-xs text-gray-400">VIP <span data-local-price={PLAN_PRICING.VIP.ngn}>{formatNgn(PLAN_PRICING.VIP.ngn)}</span>{" · "}Premium <span data-local-price={PLAN_PRICING.PREMIUM.ngn}>{formatNgn(PLAN_PRICING.PREMIUM.ngn)}</span>{" / 30 days · no auto-renewal"}</p>
+      <p className="mt-2 text-xs text-gray-500">{copy.foot}</p>
     </section>
   );
 }
