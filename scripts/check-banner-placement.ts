@@ -5,9 +5,10 @@ const check = (n: string, ok: boolean) => { console.log(`${ok ? "PASS" : "FAIL"}
 const banner = read("src/components/PromoBanners.tsx");
 const category = read("src/app/(public)/predictions/[category]/page.tsx");
 const list = read("src/components/CategoryPredictionsList.tsx");
-check("stronger headline", banner.includes("strongest picks are not on the free card"));
+for (const h of ["BET SMARTER. PLAY WITH BETTER INSIGHT.","NOT EVERY PICK MAKES THE CUT.","YOUR FOOTBALL BETTING DESERVES AN UPGRADE."]) check(`copy: ${h}`, banner.includes(h));
+check("copies rotate", banner.includes("PROMO_COPIES[(day + offset) % PROMO_COPIES.length]"));
 check("no guaranteed/sure claim", !/guaranteed odds|sure odds|100%|fixed game/i.test(banner));
-check("honest disclaimer kept", banner.includes("does not guarantee that any prediction will win"));
+check("honest disclaimer kept", banner.includes("No guarantees") && banner.includes("Play responsibly"));
 check("no banner above tips on category", !category.includes('placement="predictions-category"'));
 check("mid-feed promo wired", category.includes("predictions-category-mid") && list.includes("midFeedPromo"));
 check("end-of-tips banner wired", category.includes("predictions-category-end"));
