@@ -1,0 +1,27 @@
+/** Booking codes Phase 1 (Voclain, 29 Dec 2026): admin pastes codes built
+ * by hand on SportyBet / Bet9ja / BetKing. No bookmaker API, no bookmaker
+ * passwords ever held. Each bookmaker has its own code; odds reload live
+ * on the bookmaker when the code is loaded, so shown odds are indicative. */
+export const BOOKMAKERS = [
+  { id: "SPORTYBET", name: "SportyBet" },
+  { id: "BET9JA", name: "Bet9ja" },
+  { id: "BETKING", name: "BetKing" },
+] as const;
+export type BookingBookmaker = (typeof BOOKMAKERS)[number]["id"];
+export type BookingAudience = "FREE" | "VIP" | "PREMIUM";
+export const BOOKING_AUDIENCES: BookingAudience[] = ["FREE", "VIP", "PREMIUM"];
+
+/** Audiences a viewer may see: Premium sees all, VIP never Premium codes. */
+export function audiencesForTier(tier: string | null | undefined, isAdmin = false): BookingAudience[] {
+  if (isAdmin || tier === "PREMIUM") return ["FREE", "VIP", "PREMIUM"];
+  if (tier === "VIP") return ["FREE", "VIP"];
+  return ["FREE"];
+}
+export function normalizeBookingCode(raw: string): string | null {
+  const code = raw.trim().toUpperCase().replace(/\s+/g, "");
+  return /^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code) ? code : null;
+}
+export function isBookingBookmaker(v: string): v is BookingBookmaker {
+  return BOOKMAKERS.some((b) => b.id === v);
+}
+export const bookmakerName = (id: string) => BOOKMAKERS.find((b) => b.id === id)?.name ?? id;

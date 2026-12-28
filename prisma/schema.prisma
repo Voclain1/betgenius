@@ -1558,3 +1558,23 @@ model PredictionOddsCapture {
   @@unique([predictionId, kind])
   @@index([kind, capturedAt])
 }
+// Booking codes Phase 1: admin pastes codes built by hand on SportyBet /
+// Bet9ja / BetKing. No bookmaker API and no bookmaker credentials stored.
+// Audience gates display server-side; Premium codes never reach VIP/free.
+model BookingCode {
+  id         String   @id @default(cuid())
+  bookmaker  String // SPORTYBET | BET9JA | BETKING
+  code       String
+  label      String
+  audience   String // FREE | VIP | PREMIUM
+  totalOdds  Float?
+  validFor   DateTime // Lagos calendar day, stored midnight UTC
+  expiresAt  DateTime
+  active     Boolean  @default(true)
+  createdById String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([bookmaker, audience, validFor])
+  @@index([active, expiresAt, audience])
+}

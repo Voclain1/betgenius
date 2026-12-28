@@ -41,6 +41,7 @@ const groups: Array<{ title: string; items: Array<{ href: string; label: string 
   ] },
   { title: "Site", items: [
     { href: "/admin/bookmakers", label: "Bookmakers" },
+    { href: "/admin/booking-codes", label: "Booking codes" },
     { href: "/admin/banners", label: "Banners" },
   ] },
   { title: "Diagnostics", items: [

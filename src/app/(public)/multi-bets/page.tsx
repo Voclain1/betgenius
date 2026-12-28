@@ -12,6 +12,9 @@ import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
 import Link from "next/link";
 import { CategoryMasthead } from "@/components/CategoryMasthead";
 import { PremiumPanel } from "@/components/PremiumPanel";
+import { BookingCodes } from "@/components/BookingCodes";
+import { audiencesForTier } from "@/lib/bookingCodes";
+import { isAdmin } from "@/lib/access";
 import { JsonLd, breadcrumbJsonLd } from "@/lib/seo";
 
 // Stable search destination: absence of today's combinations is not a reason
@@ -59,6 +62,12 @@ export default async function MultiBetsPage() {
     arr.push(leg);
     legsByCombo.set(leg.comboId, arr);
   }
+
+  const bookingCodes = await prisma.bookingCode.findMany({
+    where: { active: true, expiresAt: { gt: new Date() }, audience: { in: audiencesForTier(viewer.status === "ACTIVE" ? viewer.tier : null, isAdmin(viewer.role)) } },
+    orderBy: [{ audience: "asc" }, { bookmaker: "asc" }],
+    select: { id: true, bookmaker: true, code: true, label: true, audience: true, totalOdds: true },
+  }).catch(() => []);
 
   const bookmakers = await prisma.bookmaker.findMany({
     where: { active: true },
@@ -136,6 +145,7 @@ export default async function MultiBetsPage() {
         }
       />
 
+      {bookingCodes.length > 0 && <BookingCodes codes={bookingCodes} />}
       {bookmakers.length > 0 && <AffiliateDisclosure compact />}
 
       {combos.length === 0 ? (

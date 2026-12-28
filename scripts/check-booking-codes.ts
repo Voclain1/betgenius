@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { audiencesForTier, normalizeBookingCode, BOOKMAKERS } from "../src/lib/bookingCodes";
+assert.deepEqual(BOOKMAKERS.map(b=>b.name), ["SportyBet","Bet9ja","BetKing"]);
+assert.deepEqual(audiencesForTier(null), ["FREE"]);
+assert.deepEqual(audiencesForTier("VIP"), ["FREE","VIP"], "VIP never Premium codes");
+assert.deepEqual(audiencesForTier("PREMIUM"), ["FREE","VIP","PREMIUM"]);
+assert.equal(normalizeBookingCode(" ab12 cd "), "AB12CD");
+assert.equal(normalizeBookingCode("x"), null);
+assert.equal(normalizeBookingCode("bad_code!"), null);
+const api = readFileSync("src/app/api/admin/booking-codes/route.ts","utf8");
+assert.ok(api.includes("isAdmin"), "admin only");
+assert.ok(!/password/i.test(api), "no bookmaker passwords");
+const page = readFileSync("src/app/(public)/multi-bets/page.tsx","utf8");
+assert.ok(page.includes('viewer.status === "ACTIVE"'), "expired paid gets free codes only");
+const schema = readFileSync("prisma/schema.prisma","utf8");
+assert.ok(schema.includes("model BookingCode") && schema.includes("@@unique([bookmaker, audience, validFor])"));
+console.log("check-booking-codes PASS");
