@@ -204,8 +204,32 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone, preview = 
     : "Access active";
   const timeFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone });
   const daysLeft = currentPeriodEnd ? Math.max(0, Math.ceil((currentPeriodEnd.getTime() - now.getTime()) / 86_400_000)) : null;
-  const todayEnd = new Date(now); todayEnd.setHours(23, 59, 59, 999);
-  const todayCount = slate.games ? sections.reduce((n, sec) => n + sec.rows.filter((r) => r.kickoff && r.kickoff <= todayEnd).length, 0) : 0;
+  // Group by calendar date in the viewer's timezone first, metal second.
+  // Grouping by metal alone put tomorrow's Bronze under a "Today 0" header,
+  // which read as today's card. Dates must be unmistakable.
+  const dayKeyFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: timezone });
+  const dayLabelFmt = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: timezone });
+  const todayKey = dayKeyFmt.format(now);
+  const tomorrowKey = dayKeyFmt.format(new Date(now.getTime() + 86_400_000));
+  const todayCount = allRows.filter((r) => r.kickoff && dayKeyFmt.format(r.kickoff) === todayKey).length;
+  const dateGroups = [...new Set(allRows.filter((r) => r.kickoff).map((r) => dayKeyFmt.format(r.kickoff!)))]
+    .sort()
+    .map((key) => {
+      const dayRows = allRows.filter((r) => r.kickoff && dayKeyFmt.format(r.kickoff) === key);
+      const sample = dayRows[0].kickoff!;
+      const heading = key === todayKey ? `Today — ${dayLabelFmt.format(sample)}`
+        : key === tomorrowKey ? `Tomorrow — ${dayLabelFmt.format(sample)}`
+        : dayLabelFmt.format(sample);
+      return {
+        key,
+        heading,
+        count: dayRows.length,
+        sections: sections
+          .map((sec) => ({ ...sec, rows: sec.rows.filter((r) => r.kickoff && dayKeyFmt.format(r.kickoff) === key) }))
+          .filter((sec) => sec.rows.length > 0),
+      };
+    });
+  const nextGroup = dateGroups.find((g) => g.key !== todayKey);
   const invite = paidTelegramInviteUrl();
   return (
     <section className="space-y-6" aria-label="Your paid picks">
@@ -219,7 +243,7 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone, preview = 
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl">My picks</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-gray-300">Today&apos;s ranked picks first — best quality at the top. No searching, no sales, just your card.</p>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-gray-300">{todayCount > 0 ? "Today's ranked picks first — best quality at the top. No searching, no sales, just your card." : nextGroup ? `No picks today. ${nextGroup.key === tomorrowKey ? "Tomorrow's" : "The next"} card is below, clearly dated.` : "No picks in the next 72 hours yet. New picks appear here as soon as they are published."}</p>
           </div>
           <div className="flex gap-6 text-right">
             <div><div className="text-3xl font-black tabular-nums">{todayCount}</div><div className="text-xs uppercase tracking-wide text-gray-400">Today</div></div>
@@ -240,11 +264,20 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone, preview = 
       </div>
       <p className="text-sm text-gray-400"><strong className="text-gray-100">How to read this page:</strong> start at the top. Platinum and Gold are our best quality picks. Silver gives you more games. Bronze carries bigger risk, so stake smaller.</p>
 
-      {sections.length === 0 && (
+      {allRows.length === 0 && (
         <EmptyState title="No paid picks in the next 72 hours yet" body="New picks are published through the day as analysis completes. Check back later — this page always has the latest, and picks also post in your private Telegram channel." action={{ href: "/predictions/banker", label: "See Banker card" }} />
       )}
-      {sections.map((section) => (
-        <div key={section.label} className="space-y-3">
+      {todayCount === 0 && nextGroup && (
+        <div className="rounded-2xl border border-brand-border bg-brand-card px-4 py-3" role="status">
+          <p className="text-sm font-bold">No picks today</p>
+          <p className="mt-1 text-sm text-gray-400">{nextGroup.key === tomorrowKey ? "Tomorrow's card is below" : `The next card (${nextGroup.heading}) is below`} — every section is dated, so nothing here is being passed off as today&apos;s picks. New picks for today appear here as soon as they are published.</p>
+        </div>
+      )}
+      {dateGroups.map((group) => (
+        <div key={group.key} className="space-y-4">
+          <SectionHeader title={group.heading} count={group.count} />
+          {group.sections.map((section) => (
+        <div key={`${group.key}-${section.label}`} className="space-y-3">
           <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />
           {section.body ? <p className="text-sm text-gray-400">{section.body}</p> : null}
           <div className="overflow-hidden rounded-2xl border border-brand-border bg-brand-card">
@@ -283,6 +316,8 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone, preview = 
               );
             })}
           </div>
+        </div>
+          ))}
         </div>
       ))}
 

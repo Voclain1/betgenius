@@ -20,4 +20,7 @@ ok(dash.includes("effectivePaidTier"), "paid early return, no sales blocks");
 ok(dash.includes("<details") && dash.includes("<summary"), "paid picks compact by default, expandable detail");
 ok(!dash.includes('grid gap-3 md:grid-cols-2'), "no large paid pick card grid");
 ok(dash.includes("Full analysis"), "expanded detail keeps full analysis link");
+ok(dash.includes("No picks today") && dash.includes("Tomorrow's card is below"), "empty today labelled, tomorrow below");
+ok(dash.includes("dateGroups") && dash.includes("Today —") && dash.includes("Tomorrow —"), "date sections before metal sections");
+ok(dash.includes("dayKeyFmt") && !dash.includes("todayEnd.setHours"), "today counted in viewer timezone, not server time");
 console.log(`check-paid-dashboard: ${n} passed`);
