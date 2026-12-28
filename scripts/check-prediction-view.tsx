@@ -382,7 +382,7 @@ for (const category of ["GENIUS", "BANKER", "VIP", "GOALS", "PREMIUM"] as const)
   check("every homepage label says Tips", HOME_CATEGORY_LINKS.every((l) => /Tips$/.test(l.label)));
 
   const home = readFileSync(join(__dirname, "..", "src", "app", "(public)", "page.tsx"), "utf8");
-  check("homepage renders HOME_CATEGORY_LINKS", home.includes("HOME_CATEGORY_LINKS.map("));
+  check("homepage renders top 6 HOME_CATEGORY_LINKS + More", home.includes("HOME_CATEGORY_LINKS.slice(0, 6).map(") && home.includes("HOME_CATEGORY_LINKS.slice(6).map(") && home.includes("More tips"));
   check("homepage renders the weekend and midweek links as their own group", home.includes("HOME_PERIOD_LINKS.map(") &&
     JSON.stringify(HOME_PERIOD_LINKS.map((l) => l.href)) === JSON.stringify(["/predictions/weekend", "/predictions/midweek"]));
   check("See all Genius Tips still links to the Genius feed (full width on phones)",

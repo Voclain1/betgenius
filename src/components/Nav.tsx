@@ -433,22 +433,34 @@ export function Nav() {
                 </div>
               </details>
 
-              <details className="group">
-                <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-gray-200 hover:bg-brand-card [&::-webkit-details-marker]:hidden">
-                  Leagues
-                  <ChevronDown size={16} className="transition group-open:rotate-180" />
-                </summary>
-                <div className="mt-1 flex flex-col gap-1 pl-3">
-                  {LEAGUE_GROUPS.map((g) => (
-                    <div key={g.heading} role="group" aria-label={g.heading} className="flex flex-col gap-1">
-                      <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{g.heading}</div>
-                      {g.items.map((l) => (
-                        <Link key={l.href} href={l.href} prefetch={false} onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-sm text-gray-300 hover:bg-brand-card">{l.label}</Link>
-                      ))}
-                    </div>
+              {/* Top leagues & competitions show open in the mobile menu —
+                  no tap needed for the competitions most readers want.
+                  Everything else (more countries, top teams) sits behind
+                  one expansion so the drawer stays scannable. */}
+              <div className="mt-1">
+                <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Top leagues &amp; competitions</div>
+                <div className="grid grid-cols-2 gap-1 px-1">
+                  {LEAGUE_GROUPS[0].items.map((l) => (
+                    <Link key={l.href} href={l.href} prefetch={false} onClick={() => setOpen(false)} className="rounded-md px-2 py-2 text-[13px] leading-snug text-gray-300 hover:bg-brand-card">{l.label}</Link>
                   ))}
                 </div>
-              </details>
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-gray-200 hover:bg-brand-card [&::-webkit-details-marker]:hidden">
+                    More leagues &amp; top teams
+                    <ChevronDown size={16} className="transition group-open:rotate-180" />
+                  </summary>
+                  <div className="mt-1 flex flex-col gap-1 pl-3">
+                    {LEAGUE_GROUPS.slice(1).map((g) => (
+                      <div key={g.heading} role="group" aria-label={g.heading} className="flex flex-col gap-1">
+                        <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{g.heading}</div>
+                        {g.items.map((l) => (
+                          <Link key={l.href} href={l.href} prefetch={false} onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-sm text-gray-300 hover:bg-brand-card">{l.label}</Link>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              </div>
 
               {PRIMARY_LINKS.map((l) => (
                 <Link

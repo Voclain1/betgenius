@@ -1,4 +1,3 @@
-import { DiscoveryEntry } from "@/components/PredictionDiscovery";
 import { HomepageExplainer } from "@/components/HomepageExplainer";
 import Link from "next/link";
 import { HOME_CATEGORY_LINKS, HOME_PERIOD_LINKS } from "@/lib/homeCategoryLinks";
@@ -328,11 +327,6 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <HomeLink target="today" placement="hero" href="/predictions/today" className="btn btn-primary">Today&apos;s tips</HomeLink>
                 <HomeUpgradeButton />
-                <DiscoveryEntry />
-              </div>
-              <div className="mt-5 max-w-md">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400">Find your league, team or match</p>
-                <SearchBox />
               </div>
               <HomeAccountLine />
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400 md:text-base">
@@ -346,6 +340,15 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
             {heroSlides.length > 0 && <HeroSlider slides={heroSlides} />}
           </div>
         </section>
+        {/* Search sits immediately below the hero as its own slim strip, not
+            inside it: one row, no heading block, so it costs minimal space
+            and never competes with the hero actions or slider. */}
+        <div className="flex items-center gap-3">
+          <span className="hidden shrink-0 text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400 sm:block">Find your league, team or match</span>
+          <div className="min-w-0 flex-1 sm:max-w-md">
+            <SearchBox />
+          </div>
+        </div>
       </div>
 
       {/* The shortcuts under the hero, in two groups: today's card, then the
@@ -356,9 +359,12 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Today</span>
           <div className="flex min-w-0 flex-col gap-2">
-            {/* All category shortcuts remain visible without horizontal scrolling. */}
+            {/* Top 6 category shortcuts visible; the rest behind one More
+                expansion so the pills stop eating the first screen. Links
+                stay in the DOM (native <details>, no client JS). Weekend /
+                Midweek pills below stay fully visible. */}
             <div className={PILL_ROW}>
-              {HOME_CATEGORY_LINKS.map((c) => (
+              {HOME_CATEGORY_LINKS.slice(0, 6).map((c) => (
                 <HomeLink
                   key={c.href}
                   target={homeTargetFor(c.href) ?? "today"}
@@ -369,6 +375,24 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
                   {c.label}
                 </HomeLink>
               ))}
+              <details className="group relative">
+                <summary className="shrink-0 cursor-pointer list-none whitespace-nowrap rounded-full border border-brand-border bg-brand-card px-4 py-2 text-sm font-bold text-gray-300 transition hover:border-brand hover:text-brand [&::-webkit-details-marker]:hidden">
+                  More tips ▾
+                </summary>
+                <div className="absolute left-0 top-full z-30 mt-2 flex w-48 flex-col gap-1 rounded-2xl border border-brand-border bg-brand-bg p-2 shadow-xl">
+                  {HOME_CATEGORY_LINKS.slice(6).map((c) => (
+                    <HomeLink
+                      key={c.href}
+                      target={homeTargetFor(c.href) ?? "today"}
+                      placement="category_nav"
+                      href={c.href}
+                      className="rounded-xl px-3 py-2 text-sm font-bold text-gray-100 transition hover:bg-brand-card hover:text-brand"
+                    >
+                      {c.label}
+                    </HomeLink>
+                  ))}
+                </div>
+              </details>
             </div>
             {/* Today's tips by market, directly under the Today buttons: one
                 slim line of small chips (MarketChips), so it costs a single

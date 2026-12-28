@@ -297,8 +297,8 @@ async function main() {
       );
       await visit(page, "/?date=tomorrow");
       ok(
-        await page.locator("#home-match-search").count(),
-        "Compact homepage search present",
+        (await page        .locator('input[placeholder="Search teams, leagues, matches"]')        .count()) > 0 &&        (await page.locator("text=Find your league, team or match").count()) >          0,
+        "Homepage search below hero present",
       );
       ok(
         (await page
