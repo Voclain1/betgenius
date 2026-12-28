@@ -13,4 +13,8 @@ ok(dash.includes("/predictions/weekend") && dash.includes("/predictions/bet-of-t
 ok(dash.includes("VIP and Premium picks are locked"), "free upgrade CTA");
 ok(producers.includes("seenFixtures"), "email dedupes by fixture across tiers");
 ok(producers.includes('daily-picks:${s.userId}:${date}'), "email idempotency key preserved");
+ok(dash.includes("Days left") && dash.includes("My picks"), "my picks first with days left");
+ok(dash.includes("preview=paid-vip") && dash.includes("preview=paid-premium"), "admin preview links");
+ok(dash.includes('session.user.role === "ADMIN"'), "preview admin-gated");
+ok(dash.includes("effectivePaidTier"), "paid early return, no sales blocks");
 console.log(`check-paid-dashboard: ${n} passed`);
