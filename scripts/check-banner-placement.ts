@@ -6,6 +6,7 @@ const banner = read("src/components/PromoBanners.tsx");
 const category = read("src/app/(public)/predictions/[category]/page.tsx");
 const list = read("src/components/CategoryPredictionsList.tsx");
 for (const h of ["BET SMARTER. PLAY WITH BETTER INSIGHT.","NOT EVERY PICK MAKES THE CUT.","YOUR FOOTBALL BETTING DESERVES AN UPGRADE."]) check(`copy: ${h}`, banner.includes(h));
+check("benefits sold", ["Daily ranked picks","Odds shown","Clear reasoning","Private Telegram channel","Results settled in public"].every(x=>banner.includes(x)));
 check("copies rotate", banner.includes("PROMO_COPIES[(day + offset) % PROMO_COPIES.length]"));
 check("no guaranteed/sure claim", !/guaranteed odds|sure odds|100%|fixed game/i.test(banner));
 check("honest disclaimer kept", banner.includes("No guarantees") && banner.includes("Play responsibly"));

@@ -18,21 +18,21 @@ const PROMO_COPIES = [
   {
     kicker: "Premium & VIP access available",
     headline: "BET SMARTER. PLAY WITH BETTER INSIGHT.",
-    body: "Stop guessing. Carefully selected predictions and daily insights for more informed decisions.",
+    body: "Stop guessing your next football bet. Get carefully selected VIP and Premium predictions every day — stronger betting opportunities and daily insight designed to help you make more informed decisions. Don't settle for ordinary predictions when you can access more.",
     ctas: [{ label: "Unlock Premium Access", tier: "PREMIUM" }, { label: "Get VIP Access", tier: "VIP" }],
     foot: "No guarantees. Just a more informed approach to football betting. 18+.",
   },
   {
     kicker: "Premium. VIP. Your next level.",
     headline: "NOT EVERY PICK MAKES THE CUT.",
-    body: "Quality over quantity. Carefully evaluated selections, so you focus on games that matter.",
+    body: "Quality over quantity — that's the BetGenius approach. Our Premium and VIP selections focus on carefully evaluated football opportunities, so you spend less time searching and more time on the games that matter. Exclusive packages, up a level.",
     ctas: [{ label: "Choose Your Plan", tier: "PREMIUM" }],
     foot: "Make every decision count. No pick is guaranteed. 18+.",
   },
   {
     kicker: "Ready to level up?",
     headline: "YOUR FOOTBALL BETTING DESERVES AN UPGRADE.",
-    body: "Structured predictions backed by careful match analysis, for bettors who decide seriously.",
+    body: "While others make random selections, access structured daily predictions backed by careful match analysis. Premium and VIP give you exclusive selections built for bettors who take their decisions seriously — quality daily picks, or a more exclusive experience.",
     ctas: [{ label: "Join Premium", tier: "PREMIUM" }, { label: "Unlock VIP", tier: "VIP" }],
     foot: "Bet smarter. Stay disciplined. Play responsibly. 18+.",
   },
@@ -52,6 +52,7 @@ export function PromoBanner({ placement, variant = "inline" }: { placement?: str
       <p className="text-xs font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium — {copy.kicker}</p>
       <h2 className={`mt-2 font-extrabold leading-tight text-gray-100 ${variant === "hero" ? "mx-auto max-w-2xl text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{copy.headline}</h2>
       <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>{copy.body}</p>
+      <p className="mt-3 text-xs font-semibold leading-5 text-brand">Daily ranked picks · Odds shown · Clear reasoning · Private Telegram channel · Results settled in public</p>
       <div className={`mt-4 flex flex-wrap gap-3 ${variant === "hero" ? "justify-center" : ""}`}>
         {copy.ctas.map((cta) => (
           <Link key={cta.label} href="/pricing" className={`btn justify-center px-5 py-2.5 font-bold hover:opacity-90 ${cta.tier === "VIP" ? "bg-vip text-black" : "bg-premium text-white"}`}>{cta.label}</Link>
