@@ -163,7 +163,7 @@ function greeting(now: Date, timezone: string): string {
 // sections, VIP sees VIP. Today + next 72h, deduped by fixture across tiers
 // (Premium label wins). Rows come only from the paid category feeds the
 // viewer is entitled to — near-miss review rows are never in those feeds.
-async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTier: PaidTier; currentPeriodEnd: Date | null; timezone: string }) {
+async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone, preview = false }: { paidTier: PaidTier; currentPeriodEnd: Date | null; timezone: string; preview?: boolean }) {
   const now = new Date();
   const horizon = new Date(now.getTime() + 72 * 3_600_000);
   const days = ["today", "tomorrow", "day-2", "day-3"] as const;
@@ -203,61 +203,85 @@ async function PaidPicksFirst({ paidTier, currentPeriodEnd, timezone }: { paidTi
     ? `Access until ${currentPeriodEnd.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: timezone })}`
     : "Access active";
   const timeFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone });
+  const daysLeft = currentPeriodEnd ? Math.max(0, Math.ceil((currentPeriodEnd.getTime() - now.getTime()) / 86_400_000)) : null;
+  const todayEnd = new Date(now); todayEnd.setHours(23, 59, 59, 999);
+  const todayCount = slate.games ? sections.reduce((n, sec) => n + sec.rows.filter((r) => r.kickoff && r.kickoff <= todayEnd).length, 0) : 0;
+  const invite = paidTelegramInviteUrl();
   return (
-    <section className="space-y-4" aria-label="Your paid picks">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-black tracking-tight">
-          My picks — {paidTier === "PREMIUM" ? "Premium" : "VIP"}
-          <span className="ml-2 text-sm font-semibold text-brand">{paidTier === "PREMIUM" ? "Premium member" : "VIP member"}</span>
-        </h2>
-        <span className="text-sm text-gray-400">{expiry}</span>
-      </div>
-      {paidTelegramInviteUrl() && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#229ED9]/40 bg-brand-card px-4 py-4" aria-label="Paid Telegram channel">
-          <div>
-            <p className="font-semibold">✈ {PAID_TELEGRAM_CHANNEL_NAME} on Telegram</p>
-            <p className="text-sm text-gray-400">Your paid picks post in the private members channel too. Please don&apos;t share the invite — it is for active members only.</p>
-          </div>
-          <a href={paidTelegramInviteUrl()!} target="_blank" rel="noopener noreferrer" className="btn justify-center bg-[#229ED9] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">Join the channel</a>
-        </section>
+    <section className="space-y-6" aria-label="Your paid picks">
+      {preview && (
+        <p className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm font-semibold text-amber-200">
+          Admin preview — this is exactly what a {paidTier === "PREMIUM" ? "Premium" : "VIP"} subscriber sees. <Link href="/dashboard" className="underline">Exit preview</Link>
+        </p>
       )}
-      <p className="rounded-2xl border border-brand-border bg-brand-card px-4 py-3 text-sm leading-6 text-gray-300"><strong className="text-gray-100">How to read this page:</strong> Platinum and Gold are our best quality picks. Silver gives you more games. Bronze carries bigger risk, so stake smaller. The pick is shown in green under each match.</p>
+      <header className="overflow-hidden rounded-3xl border border-brand-border bg-[#071a10] px-5 py-6 text-white shadow-[0_24px_60px_-32px_rgba(0,200,83,0.55)] sm:px-8 sm:py-8">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">{paidTier === "PREMIUM" ? "◆ Premium member" : "★ VIP member"}</p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black tracking-tight sm:text-4xl">My picks</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-gray-300">Today&apos;s ranked picks first — best quality at the top. No searching, no sales, just your card.</p>
+          </div>
+          <div className="flex gap-6 text-right">
+            <div><div className="text-3xl font-black tabular-nums">{todayCount}</div><div className="text-xs uppercase tracking-wide text-gray-400">Today</div></div>
+            <div><div className="text-3xl font-black tabular-nums">{slate.games}</div><div className="text-xs uppercase tracking-wide text-gray-400">Next 72 hours</div></div>
+            <div><div className="text-3xl font-black tabular-nums text-brand">{daysLeft ?? "—"}</div><div className="text-xs uppercase tracking-wide text-gray-400">Days left</div></div>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          {invite && <a href={invite} target="_blank" rel="noopener noreferrer" className="btn justify-center bg-[#229ED9] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90">✈ Join {PAID_TELEGRAM_CHANNEL_NAME} on Telegram</a>}
+          <span className="text-sm text-gray-400">{expiry} · No auto-renewal</span>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="How to read this page">
+        {(paidTier === "PREMIUM" ? ["Platinum — best quality, Premium only", "Gold — core quality", "Silver — more games, bigger prices", "Bronze — bigger risk, stake smaller"] : ["Gold — best quality for VIP", "Silver — more games, bigger prices", "Bronze — bigger risk, stake smaller", "Pick in green under each match"]).map((t) => (
+          <div key={t} className="rounded-2xl border border-brand-border bg-brand-card px-4 py-3 text-sm font-semibold leading-6">{t}</div>
+        ))}
+      </div>
+      <p className="text-sm text-gray-400"><strong className="text-gray-100">How to read this page:</strong> start at the top. Platinum and Gold are our best quality picks. Silver gives you more games. Bronze carries bigger risk, so stake smaller.</p>
+
+      {sections.length === 0 && (
+        <EmptyState title="No paid picks in the next 72 hours yet" body="New picks are published through the day as analysis completes. Check back later — this page always has the latest, and picks also post in your private Telegram channel." action={{ href: "/predictions/banker", label: "See Banker card" }} />
+      )}
+      {sections.map((section) => (
+        <div key={section.label} className="space-y-3">
+          <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />
+          {section.body ? <p className="text-sm text-gray-400">{section.body}</p> : null}
+          <div className="grid gap-3 md:grid-cols-2">
+            {section.rows.map((r) => {
+              const home = r.homeTeam ?? r.fixture?.homeTeam?.name ?? "";
+              const away = r.awayTeam ?? r.fixture?.awayTeam?.name ?? "";
+              const slug = r.kickoff ? matchSlug({ homeTeam: home, awayTeam: away, kickoff: r.kickoff }) : null;
+              const inner = (
+                <>
+                  <div className="flex items-center justify-between gap-3 text-xs text-gray-500"><span>{r.kickoff ? timeFmt.format(r.kickoff) : ""}</span><span className="text-right">{r.leagueName ?? ""}</span></div>
+                  <div className="mt-3 flex items-center gap-3">
+                    {r.fixture?.homeTeam?.logo && <img src={r.fixture.homeTeam.logo} alt="" className="h-9 w-9 shrink-0 object-contain" loading="lazy" />}
+                    <div className="min-w-0 font-bold leading-snug">{home} <span className="font-normal text-gray-500">vs</span> {away}</div>
+                    {r.fixture?.awayTeam?.logo && <img src={r.fixture.awayTeam.logo} alt="" className="ml-auto h-9 w-9 shrink-0 object-contain" loading="lazy" />}
+                  </div>
+                  <div className="mt-4 rounded-2xl bg-brand-bg/70 px-4 py-3">
+                    <div className="text-xs uppercase tracking-wide text-gray-500">{r.market}</div>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xl font-black tracking-tight text-brand">{r.pick}{r.odds != null && <span className="text-base text-gray-100">@ {r.odds.toFixed(2)}</span>}{r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000 && <span className="text-sm text-amber-300">Added late</span>}</div>
+                  </div>
+                  {r.reasoning && <p className="mt-3 line-clamp-2 text-sm leading-6 text-gray-400">{r.reasoning}</p>}
+                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand">Full analysis <ArrowRight size={14} /></span>
+                </>
+              );
+              const cls = "block rounded-3xl border border-brand-border bg-brand-card p-5 transition hover:border-brand/50";
+              return slug ? <Link key={r.id} href={`/predictions/match/${slug}`} className={cls}>{inner}</Link> : <div key={r.id} className={cls}>{inner}</div>;
+            })}
+          </div>
+        </div>
+      ))}
+
       <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Paid shortcuts">
         {nav.map((n) => (
-          <Link key={n.href} href={n.href} className="group flex items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-card p-3 text-sm font-semibold transition hover:bg-brand-bg/60">
-            {n.label}
-            <ArrowRight size={14} className="shrink-0 text-gray-500 transition group-hover:translate-x-0.5 group-hover:text-brand" />
+          <Link key={n.href} href={n.href} className="group flex items-center justify-between gap-2 rounded-2xl border border-brand-border bg-brand-card p-3 text-sm font-semibold transition hover:border-brand/50">
+            {n.label}<ArrowRight size={14} className="shrink-0 text-gray-500 transition group-hover:translate-x-0.5 group-hover:text-brand" />
           </Link>
         ))}
       </nav>
-      {sections.map((section) => (
-        <div key={section.label} className="space-y-3">
-          <SectionHeader title={section.label} count={section.rows.length} action={{ href: section.href, label: "All picks" }} />{section.body ? <p className="text-sm text-gray-400">{section.body}</p> : null}
-          {section.rows.length ? (
-            <div className="divide-y divide-brand-border overflow-hidden rounded-xl border border-brand-border bg-brand-card">
-              {section.rows.map((r) => {
-                const home = r.homeTeam ?? r.fixture?.homeTeam?.name ?? "";
-                const away = r.awayTeam ?? r.fixture?.awayTeam?.name ?? "";
-                const slug = r.kickoff ? matchSlug({ homeTeam: home, awayTeam: away, kickoff: r.kickoff }) : null;
-                const inner = (
-                  <>
-                    <div className="text-xs text-gray-500">{r.kickoff ? timeFmt.format(r.kickoff) : ""}{r.leagueName ? ` · ${r.leagueName}` : ""}</div>
-                    <div className="mt-0.5 font-semibold">{home} vs {away}</div>
-                    <div className="mt-1 text-sm text-gray-400">{r.market}</div><div className="mt-1 text-lg font-black tracking-tight text-brand">{r.pick}{r.odds != null ? <span className="ml-2 text-base text-gray-100">@ {r.odds.toFixed(2)}</span> : ""}{r.kickoff && r.publishedAt && r.kickoff.getTime() - r.publishedAt.getTime() < 12 * 3_600_000 ? <span className="text-amber-300"> · Added late</span> : null}</div>
-                  </>
-                );
-                return slug ? (
-                  <Link key={r.id} href={`/predictions/match/${slug}`} className="block px-4 py-3 transition hover:bg-brand-bg/60">{inner}</Link>
-                ) : (
-                  <div key={r.id} className="px-4 py-3">{inner}</div>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState title={`No ${section.label.toLowerCase()} in the next 72 hours yet`} body="New picks are published through the day as analysis completes. Check back later — this page always has the latest." action={{ href: section.href, label: "Open feed" }} />
-          )}
-        </div>
-      ))}
     </section>
   );
 }
@@ -276,6 +300,8 @@ async function OverviewSection({
   unlockedCategories,
   paymentNotice,
   paidTier,
+  previewTier = null,
+  isAdmin = false,
 }: {
   userId: string;
   name: string | null;
@@ -287,6 +313,8 @@ async function OverviewSection({
   unlockedCategories: PredictionCategory[];
   paymentNotice?: ReactNode;
   paidTier: PaidTier | null;
+  previewTier?: PaidTier | null;
+  isAdmin?: boolean;
 }) {
   const now = new Date();
   const tz = personal.timezone;
@@ -315,6 +343,22 @@ async function OverviewSection({
     .sort((a, b) => Number(b.followedTeam) - Number(a.followedTeam));
   const fixturesToShow = fixturesToday.length ? fixturesToday.slice(0, 6) : upcoming.slice(0, 1);
 
+  const effectivePaidTier = previewTier ?? paidTier;
+  if (effectivePaidTier) {
+    return (
+      <div className="space-y-8">
+        <DashboardViewTracker personalized={personalised} />
+        {paymentNotice}
+        <PaidPicksFirst paidTier={effectivePaidTier} currentPeriodEnd={previewTier ? new Date(now.getTime() + 23 * 86_400_000) : currentPeriodEnd} timezone={tz} preview={!!previewTier} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Link href="/dashboard/saved" className="rounded-2xl border border-brand-border bg-brand-card p-4 font-semibold">Saved predictions <span className="block text-sm font-normal text-gray-400">{saved.total} saved</span></Link>
+          <Link href="/track-record" className="rounded-2xl border border-brand-border bg-brand-card p-4 font-semibold">Results &amp; track record <span className="block text-sm font-normal text-gray-400">Settled in public</span></Link>
+          <Link href="/dashboard?section=account" className="rounded-2xl border border-brand-border bg-brand-card p-4 font-semibold">Account <span className="block text-sm font-normal text-gray-400">Plan, preferences, notifications</span></Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <DashboardViewTracker personalized={personalised} />
@@ -332,14 +376,14 @@ async function OverviewSection({
         <div className="flex flex-wrap gap-2">
           <Link href="/predictions/today" className="btn btn-ghost px-3 py-1.5 text-sm">Today&apos;s tips</Link>
           <Link href="/dashboard/preferences" className="btn btn-ghost px-3 py-1.5 text-sm">Edit preferences</Link>
+          {isAdmin && <Link href="/dashboard?preview=paid-vip" className="btn btn-ghost px-3 py-1.5 text-sm">Preview as VIP</Link>}
+          {isAdmin && <Link href="/dashboard?preview=paid-premium" className="btn btn-ghost px-3 py-1.5 text-sm">Preview as Premium</Link>}
         </div>
       </header>
 
       <JumpRow links={jumpLinks({ savedTotal: saved.total, upcomingCount: fixturesToShow.length, favouriteCount })} />
 
-      {paidTier ? (
-        <PaidPicksFirst paidTier={paidTier} currentPeriodEnd={currentPeriodEnd} timezone={tz} />
-      ) : (
+      {(
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-4" aria-label="Upgrade">
           <div>
             <p className="font-semibold">VIP and Premium picks are locked</p>
@@ -469,7 +513,7 @@ async function OverviewSection({
 export default async function AccountDashboard({
   searchParams,
 }: {
-  searchParams: { section?: string; paid?: string; reference?: string; trxref?: string; provider?: string; tx_ref?: string; transaction_id?: string };
+  searchParams: { section?: string; preview?: string; paid?: string; reference?: string; trxref?: string; provider?: string; tx_ref?: string; transaction_id?: string };
 }) {
   const { session, userId, sub, account, viewer, canViewMap } = await loadDashboardContext("/dashboard");
   const unlockedCategories = PREDICTION_CATEGORIES.filter((cat) => canViewMap[cat]);
@@ -534,6 +578,8 @@ export default async function AccountDashboard({
         currentPeriodEnd={sub?.currentPeriodEnd ?? null}
         unlockedCategories={unlockedCategories}
         paidTier={hasActivePaidAccess(sub) && (sub?.tier === "VIP" || sub?.tier === "PREMIUM") ? (sub.tier as PaidTier) : null}
+        isAdmin={session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN"}
+        previewTier={(session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN") && searchParams.preview === "paid-premium" ? "PREMIUM" : (session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN") && searchParams.preview === "paid-vip" ? "VIP" : null}
         paymentNotice={
           // `paid=1` only decides whether to SHOW this; whether the payment
           // landed is `activated`, computed from the database row above. The
