@@ -100,8 +100,8 @@ check("banker hub: intro appears before the ad-enabled feed",
 check("banker hub: evidence appears after the ad-enabled feed",
   categoryPage.indexOf("<BankerPredictionsEvidence") > categoryPage.lastIndexOf("<CategoryPredictionsList"));
 check("banker hub: keeps the existing ad-enabled list",
-  bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds midFeedPromo={midFeedPromo} view="detailed" />') &&
-    bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds midFeedPromo={midFeedPromo} view="compact" />'));
+  bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="detailed" midFeedPromo={midFeedPromo} />') &&
+    bankerFeed.includes('<CategoryPredictionsList category={cat} rows={shaped as any} withAds view="compact" midFeedPromo={midFeedPromo} />'));
 check("banker hub: links to category-specific public evidence", bankerGuide.includes("/track-record#category-banker"));
 check("banker hub: public track record exposes the Banker anchor", trackRecordView.includes('id={`category-${cat.toLowerCase().replaceAll("_", "-")}`}'));
 
