@@ -134,7 +134,7 @@ export function staffContext(d: MatchDigest, extraCoaches: Array<string | null |
   };
 }
 
-type DraftProse = { matchPreview?: string; keyFactors?: string[]; predictions?: Array<{ reasoning?: string }> };
+type DraftProse = { matchPreview?: string; keyFactors?: string[]; predictions?: Array<{ reasoning?: string }>; correctScore?: { reasoning?: string } | null };
 
 /**
  * The draft with every unsupported sentence removed: an H2H figure the stored
@@ -153,7 +153,7 @@ export function stripUnsupportedClaims<T extends DraftProse>(d: MatchDigest, out
   const ctx = staffContext(d);
   const nonKnockout = competitionStage(d.fixture) !== "knockout";
   const removed: string[] = [];
-  const draftIssues = evidenceClaimIssues(d, [output.matchPreview, ...(output.keyFactors ?? []), ...(output.predictions ?? []).map(p => p.reasoning)].filter(Boolean).join("\n"));
+  const draftIssues = evidenceClaimIssues(d, [output.matchPreview, ...(output.keyFactors ?? []), ...(output.predictions ?? []).map(p => p.reasoning), output.correctScore?.reasoning].filter(Boolean).join("\n"));
   const conflictingClaims = new Set(draftIssues.map(i => i.claim));
   const clean = (text: string | undefined): string | undefined => {
     if (typeof text !== "string" || !text) return text;
@@ -166,11 +166,19 @@ export function stripUnsupportedClaims<T extends DraftProse>(d: MatchDigest, out
     return removeSentences(text, bad);
   };
   const predictions = output.predictions?.map((p) => ({ ...p, reasoning: clean(p.reasoning) }));
+  // The correct-score companion's reasoning is reader-facing prose too: same
+  // claim scan, but a companion left with no reasoning is dropped alone
+  // rather than emptying the draft.
+  const companionReasoning = output.correctScore ? clean(output.correctScore.reasoning) : undefined;
+  const correctScore = output.correctScore
+    ? (companionReasoning?.trim() ? { ...output.correctScore, reasoning: companionReasoning } : null)
+    : output.correctScore;
   const cleaned = {
     ...output,
     ...(output.matchPreview !== undefined ? { matchPreview: clean(output.matchPreview) } : {}),
     ...(output.keyFactors ? { keyFactors: output.keyFactors.map((f) => clean(f) ?? "").filter((f) => f.trim()) } : {}),
     ...(predictions ? { predictions } : {}),
+    ...(output.correctScore !== undefined ? { correctScore } : {}),
   } as T;
   const emptied = !!output.predictions?.some((p, i) => !!p.reasoning?.trim() && !predictions![i].reasoning?.trim());
   return { output: cleaned, removed, emptied };

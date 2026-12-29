@@ -120,7 +120,7 @@ export function argueDifferentPairing(reasoning: string, selectionValue: string,
   return Object.entries(patterns).some(([value, re]) => value !== selectionValue && re.test(reasoning));
 }
 
-type Prose = { matchPreview?: string; keyFactors?: string[]; predictions?: Array<{ marketType?: string; selection?: unknown; reasoning?: string }> };
+type Prose = { matchPreview?: string; keyFactors?: string[]; predictions?: Array<{ marketType?: string; selection?: unknown; reasoning?: string }>; correctScore?: { reasoning?: string } | null };
 
 /**
  * The reader-clarity pass over one draft. Returns the cleaned copy, what was
@@ -148,11 +148,16 @@ export function applyReaderClarity<T extends Prose>(
     return { ...p, reasoning };
   });
   const kept = predictions?.filter((_, i) => !dropped.includes(i));
+  const companionReasoning = output.correctScore ? tidy(output.correctScore.reasoning) : undefined;
+  const correctScore = output.correctScore
+    ? (companionReasoning?.trim() ? { ...output.correctScore, reasoning: companionReasoning } : null)
+    : output.correctScore;
   const cleaned = {
     ...output,
     ...(output.matchPreview !== undefined ? { matchPreview: tidy(output.matchPreview) } : {}),
     ...(output.keyFactors ? { keyFactors: output.keyFactors.map((f) => tidy(f) ?? "").filter((f) => f.trim()) } : {}),
     ...(kept ? { predictions: kept } : {}),
+    ...(output.correctScore !== undefined ? { correctScore } : {}),
   } as T;
   const hadReasoning = (output.predictions ?? []).some((p) => !!p.reasoning?.trim());
   const emptied = hadReasoning && !(kept ?? []).some((p) => !!p.reasoning?.trim());

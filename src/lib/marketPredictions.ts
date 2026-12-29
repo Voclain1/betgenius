@@ -9,6 +9,7 @@ import { FREE_REASSESSMENT_VISIBLE } from "@/lib/reassessment/visibility";
 import { MARKET_HUB_EXCLUDED_CATEGORIES, onePerMatchAndPick } from "@/lib/marketHubs";
 import { strongestPerFixture } from "@/lib/categoryDedupe";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
+import { companionMap, mapCorrectScoreRows } from "@/lib/correctScoreCompanion";
 
 /**
  * Every market page lists free-tier tips only: no VIP or Premium tag, primary
@@ -118,24 +119,42 @@ export const getStraightWinPredictions = cache(async (day: FeedDay = "today") =>
   return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
 });
 
-/** Correct Score daily feed: published exact-scoreline picks, free tiers only. */
-export const getCorrectScorePredictions = cache(async (day: FeedDay = "today") => {
+/**
+ * Correct Score daily feed. There is no dedicated correct-score generation
+ * pass and no CORRECT_SCORE row is created for it: the scoreline is a
+ * companion field stored in analysisJson by the same analysis call that
+ * produced the primary pick (src/lib/correctScoreCompanion.ts). This reads
+ * the day's published FREE rows — VIP/Premium-tagged and paid-only rows are
+ * excluded by FREE_TIERS_ONLY and again in the mapper — and maps each
+ * fixture's companion into the row shape the hub renders. A hand-entered
+ * CORRECT_SCORE row still surfaces as itself. Rows published before the
+ * companion existed carry no field and simply do not appear: no backfill,
+ * no invented scorelines for picks already published.
+ */
+const getCorrectScoreRows = cache(async (day: FeedDay = "today") => {
   await loadFavouredTeams();
   const bounds = lagosDayBounds(feedDayOffset(day));
   const rows = await prisma.prediction.findMany({
-    where: { ...FREE_TIERS_ONLY, status: "PUBLISHED", kickoff: { gte: bounds.start, lt: bounds.end }, marketType: "CORRECT_SCORE" },
+    where: { ...FREE_TIERS_ONLY, status: "PUBLISHED", kickoff: { gte: bounds.start, lt: bounds.end } },
     orderBy: [{ kickoff: "asc" }, { id: "asc" }],
     include: { categories: true, aiJob: { select: { model: true } }, fixture: { include: { homeTeam: true, awayTeam: true, league: true } } },
-    take: 60,
+    // Same bounded read as a category feed: cut after mapping/ranking, so a
+    // busy day's evening fixtures are not dropped by kickoff order first.
+    take: 400,
   });
-  return orderForDisplay(strongestPerFixture(onePerMatchAndPick(rows))).map(({ aiJob: _aiJob, ...row }) => row);
+  return orderForDisplay(mapCorrectScoreRows(rows));
 });
 
-import { companionKey, scoreLabel, type CorrectScoreCompanion } from "@/lib/correctScoreCompanion";
-/** Map fixture -> separate correct-score pick for Today/Featured column. */
+export const getCorrectScorePredictions = cache(async (day: FeedDay = "today") => {
+  const rows = await getCorrectScoreRows(day);
+  return rows.slice(0, 60).map(({ aiJob: _aiJob, ...row }) => row);
+});
+
+/**
+ * Map fixture -> correct-score companion for the Today/Featured column.
+ * Reads the unsliced mapped rows: the hub's 60-row cut must not blank the
+ * column for a fixture whose companion ranked below it.
+ */
 export const getCorrectScoreCompanions = cache(async (day: FeedDay = "today") => {
-  const rows = await getCorrectScorePredictions(day);
-  const map = new Map<string, CorrectScoreCompanion>();
-  for (const r of rows as any[]) { const k=companionKey(r); if(k&&!map.has(k)) map.set(k,{pick:r.pick,score:scoreLabel(r.selection,r.pick)}); }
-  return map;
+  return companionMap(await getCorrectScoreRows(day));
 });
