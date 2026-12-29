@@ -1100,7 +1100,8 @@ export async function applyVipPremiumGate(options: { now?: Date; dryRun?: boolea
             },
           },
         });
-        await setPredictionCategories(x.id, m ? categoriesForMetal(m.metal) : ["VIP"], undefined, undefined, { manual: true });
+        const retainedCategories = m ? categoriesForMetal(m.metal) : ["VIP"];
+        await setPredictionCategories(x.id, retainedCategories, undefined, undefined, { manual: true, manualCategories: retainedCategories });
       }
     };
     if (passing.length === 0) {

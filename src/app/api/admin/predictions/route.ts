@@ -119,6 +119,6 @@ export async function POST(req: Request) {
       status: "PENDING_REVIEW",
     },
   });
-  await setPredictionCategories(p.id, categories, undefined, undefined, { manual: true });
+  await setPredictionCategories(p.id, categories, undefined, undefined, { manual: true, manualCategories: categories });
   return NextResponse.json({ prediction: p });
 }

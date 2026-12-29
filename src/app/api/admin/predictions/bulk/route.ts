@@ -113,7 +113,7 @@ export async function POST(req: Request) {
           continue;
         }
         // The row already carries its market, so GOALS is derived without a re-read.
-        await setPredictionCategories(row.id, next, row, undefined, { manual: true });
+        await setPredictionCategories(row.id, next, row, undefined, { manual: true, manualCategories: parsed.data.add });
       } else {
         // Same transaction and events as the single-row route: a bulk publish
         // is how most tips go live, so it must notify followers too.
@@ -123,7 +123,7 @@ export async function POST(req: Request) {
         let overridden = false;
         await applyReviewAction(row, action, session!.user.id, duplicatePublishGuard({
           actorId: session!.user.id, predictionId: row.id, decision: decisions[row.id], onOverride: () => { overridden = true; },
-        }));
+        }), { protectPaidTags: true });
         results.push({ id: row.id, ok: true, overridden });
         continue;
       }

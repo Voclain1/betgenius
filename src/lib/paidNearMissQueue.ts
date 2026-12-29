@@ -199,7 +199,8 @@ export async function collectPaidNearMisses(now: Date = new Date()): Promise<Nea
       },
     });
     if (stamped.count === 0) continue;
-    await setPredictionCategories(candidate.id, categoriesForReviewTier(assessment.tier), undefined, undefined, { manual: true });
+    const reviewCategories = categoriesForReviewTier(assessment.tier);
+    await setPredictionCategories(candidate.id, reviewCategories, undefined, undefined, { manual: true, manualCategories: reviewCategories });
     queued.push({
       predictionId: candidate.id,
       tier: assessment.tier,
