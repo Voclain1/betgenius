@@ -1,6 +1,6 @@
 # Booking codes — Phase 1 (admin paste)
 
-SportyBet, Bet9ja, BetKing. No official bookmaker API is used and no
+SportyBet, Bet9ja, BetKing, 1xBet. No official bookmaker API is used and no
 bookmaker password is ever entered or stored on BetGenius.
 
 ## Daily workflow (admin)
@@ -13,7 +13,7 @@ bookmaker password is ever entered or stored on BetGenius.
    Switch off instantly if a leg is void/postponed or odds move badly.
 
 ## Who sees what
-Codes show on `/multi-bets` with a copy button. Free sees Free codes,
+Codes show as a flashy strip at the top of category pages, just before the first tip, and on `/multi-bets`: one button per bookmaker with the code itself and a copy icon on the button (tap = copied, no "Copy code" words). Free sees Free codes,
 active VIP sees Free+VIP, active Premium sees all. Premium codes never
 reach VIP/free (server-side audience filter, expired paid = Free only).
 Odds reload live on the bookmaker and can move; copy says so.

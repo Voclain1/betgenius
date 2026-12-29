@@ -16,7 +16,7 @@ export async function GET() {
   return NextResponse.json({ codes });
 }
 const Create = z.object({
-  bookmaker: z.enum(["SPORTYBET", "BET9JA", "BETKING"]),
+  bookmaker: z.enum(["SPORTYBET", "BET9JA", "BETKING", "1XBET"]),
   code: z.string().min(3).max(40),
   label: z.string().min(1).max(80),
   audience: z.enum(["FREE", "VIP", "PREMIUM"]),

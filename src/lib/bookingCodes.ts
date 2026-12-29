@@ -1,11 +1,12 @@
 /** Booking codes Phase 1 (Voclain, 29 Dec 2026): admin pastes codes built
- * by hand on SportyBet / Bet9ja / BetKing. No bookmaker API, no bookmaker
+ * by hand on SportyBet / Bet9ja / BetKing / 1xBet. No bookmaker API, no bookmaker
  * passwords ever held. Each bookmaker has its own code; odds reload live
  * on the bookmaker when the code is loaded, so shown odds are indicative. */
 export const BOOKMAKERS = [
   { id: "SPORTYBET", name: "SportyBet" },
   { id: "BET9JA", name: "Bet9ja" },
   { id: "BETKING", name: "BetKing" },
+  { id: "1XBET", name: "1xBet" },
 ] as const;
 export type BookingBookmaker = (typeof BOOKMAKERS)[number]["id"];
 export type BookingAudience = "FREE" | "VIP" | "PREMIUM";

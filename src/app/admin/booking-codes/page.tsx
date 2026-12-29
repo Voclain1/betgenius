@@ -19,9 +19,9 @@ export default function AdminBookingCodes() {
   return (
     <div className="space-y-6">
       <div><h1 className="text-2xl font-bold">Booking codes</h1>
-      <p className="text-sm text-gray-400">Build the slip on SportyBet, Bet9ja or BetKing yourself, copy its booking code, paste it here. Never enter a bookmaker password anywhere on BetGenius. Premium codes never show to VIP or free users.</p></div>
+      <p className="text-sm text-gray-400">Build the slip on SportyBet, Bet9ja, BetKing or 1xBet yourself, copy its booking code, paste it here. Never enter a bookmaker password anywhere on BetGenius. Premium codes never show to VIP or free users.</p></div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label>Bookmaker<select className={field} value={form.bookmaker} onChange={(e) => setForm({ ...form, bookmaker: e.target.value })}><option value="SPORTYBET">SportyBet</option><option value="BET9JA">Bet9ja</option><option value="BETKING">BetKing</option></select></label>
+        <label>Bookmaker<select className={field} value={form.bookmaker} onChange={(e) => setForm({ ...form, bookmaker: e.target.value })}><option value="SPORTYBET">SportyBet</option><option value="BET9JA">Bet9ja</option><option value="BETKING">BetKing</option><option value="1XBET">1xBet</option></select></label>
         <label>Audience<select className={field} value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="FREE">Free</option><option value="VIP">VIP</option><option value="PREMIUM">Premium only</option></select></label>
         <label>Label<input className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
         <label>Booking code<input className={field} placeholder="Paste code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
