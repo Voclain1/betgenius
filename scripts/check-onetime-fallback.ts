@@ -91,8 +91,8 @@ assert.equal(premium.granted && premium.tier, "PREMIUM", "Premium is granted, no
 assert.equal(koboFor("PREMIUM"), 2_490_000, "Premium monthly is NGN 24,900");
 assert.equal(koboFor("VIP", "14d"), 745_000, "VIP 2 weeks is half the monthly price");
 assert.equal(koboFor("PREMIUM", "14d"), 1_245_000, "Premium 2 weeks is half the monthly price");
-assert.equal(koboFor("VIP", "6mo"), 7_490_000, "VIP 6 months");
-assert.equal(koboFor("PREMIUM", "1yr"), 21_990_000, "Premium 1 year");
+assert.equal(koboFor("VIP", "6mo"), 6_690_000, "VIP 6 months");
+assert.equal(koboFor("PREMIUM", "1yr"), 17_890_000, "Premium 1 year");
 
 // Legacy checkout amounts remain valid if the provider settles after repricing.
 const oldVipRef = "bg_VIP_" + "b".repeat(32);

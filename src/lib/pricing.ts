@@ -24,16 +24,16 @@ export const PLAN_PRICING: Record<PaidTier, { ngn: number; usd: number }> = {
 /**
  * Access durations sold for each tier. One payment buys the whole period;
  * nothing renews automatically. Two weeks is exactly half the monthly
- * price (the low-friction entry); six months saves about 16% against six
- * monthly payments and a year about 27% against twelve.
+ * price (the low-friction entry); six months saves about 25% against six
+ * monthly payments and a year about 40% against twelve.
  */
 export type PlanDuration = "14d" | "30d" | "6mo" | "1yr";
 
 export const PLAN_DURATIONS: { id: PlanDuration; days: number; label: string; shortLabel: string; saving: string | null }[] = [
   { id: "14d", days: 14, label: "2 weeks", shortLabel: "14 days", saving: null },
   { id: "30d", days: 30, label: "1 month", shortLabel: "30 days", saving: null },
-  { id: "6mo", days: 180, label: "6 months", shortLabel: "180 days", saving: "Save about 16%" },
-  { id: "1yr", days: 365, label: "1 year", shortLabel: "365 days", saving: "Save about 27%" },
+  { id: "6mo", days: 180, label: "6 months", shortLabel: "180 days", saving: "Save 25%" },
+  { id: "1yr", days: 365, label: "1 year", shortLabel: "365 days", saving: "Save 40%" },
 ];
 
 export function isPlanDuration(value: unknown): value is PlanDuration {
@@ -52,14 +52,14 @@ export const PLAN_OPTION_PRICING: Record<PaidTier, Record<PlanDuration, { ngn: n
   VIP: {
     "14d": { ngn: 7_450, usd: 6 },
     "30d": PLAN_PRICING.VIP,
-    "6mo": { ngn: 74_900, usd: 55 },
-    "1yr": { ngn: 129_900, usd: 99 },
+    "6mo": { ngn: 66_900, usd: 49 },
+    "1yr": { ngn: 106_900, usd: 79 },
   },
   PREMIUM: {
     "14d": { ngn: 12_450, usd: 9 },
     "30d": PLAN_PRICING.PREMIUM,
-    "6mo": { ngn: 124_900, usd: 90 },
-    "1yr": { ngn: 219_900, usd: 160 },
+    "6mo": { ngn: 111_900, usd: 81 },
+    "1yr": { ngn: 178_900, usd: 129 },
   },
 };
 
