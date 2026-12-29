@@ -100,3 +100,75 @@ assert.ok(!cat.includes("<AnswerSummary"), "below-hero description merged into h
 assert.ok(cat.includes("categorySummary({") && cat.includes("win rate for this feed is"), "count + win rate phrased in hero description");
 assert.ok(period.includes("short list, not the whole card") && period.indexOf("short list") < period.indexOf("tipsHref"), "period description merged into hero");
 console.log("check-booking-codes hero PASS");
+
+// Public booking-code pages, phase 1 (29 Dec 2026): hub + one page per
+// bookmaker, FREE audience only, never Banker/VIP/Premium, server-side.
+import {
+  BOOKMAKER_PAGES,
+  PUBLIC_BOOKING_CATEGORIES,
+  PUBLIC_BOOKING_EXCLUDED_CATEGORIES,
+  bookingCategoryPath,
+  bookingFaqs,
+  bookmakerPageBySlug,
+  faqJsonLd,
+} from "../src/lib/bookingCodePages";
+assert.deepEqual(BOOKMAKER_PAGES.map((b) => b.slug), ["sportybet", "bet9ja", "betking", "1xbet"]);
+assert.deepEqual(BOOKMAKER_PAGES.map((b) => b.id), ["SPORTYBET", "BET9JA", "BETKING", "1XBET"]);
+assert.equal(bookmakerPageBySlug("sportybet")?.name, "SportyBet");
+assert.equal(bookmakerPageBySlug("msport"), null, "unknown bookmaker slug 404s");
+assert.deepEqual([...PUBLIC_BOOKING_EXCLUDED_CATEGORIES], ["BANKER", "VIP", "PREMIUM"]);
+for (const locked of ["BANKER", "VIP", "PREMIUM"])
+  assert.ok(!(PUBLIC_BOOKING_CATEGORIES as readonly string[]).includes(locked), `${locked} never on public booking pages`);
+// Correct Score codes appear when entered (FREE, category CORRECT_SCORE).
+assert.ok((PUBLIC_BOOKING_CATEGORIES as readonly string[]).includes("CORRECT_SCORE"), "Correct Score codes show on public pages");
+assert.equal(bookingCategoryPath("CORRECT_SCORE"), "/predictions/correct-score");
+for (const c of PUBLIC_BOOKING_CATEGORIES)
+  assert.ok(bookingCategoryPath(c)?.startsWith("/"), `category cross-link for ${c}`);
+for (const b of BOOKMAKER_PAGES) {
+  assert.ok(b.loadSteps.length >= 4, `${b.name} how-to steps`);
+  assert.ok(b.loadSteps.join(" ").includes(b.name), `${b.name} steps are bookmaker-specific`);
+  assert.ok(b.loadNote.includes("18") || b.loadNote.length > 80, `${b.name} load note`);
+}
+const faqs = bookingFaqs("SportyBet");
+assert.ok(faqs.length >= 4 && faqs.every((f) => f.question && f.answer.length > 40), "evergreen FAQ");
+assert.ok(faqs.some((f) => /guarantee/i.test(f.question) && /^No\./.test(f.answer)), "no guaranteed-win claim");
+const faqLd = faqJsonLd(faqs) as { "@type": string; mainEntity: unknown[] };
+assert.equal(faqLd["@type"], "FAQPage");
+assert.equal(faqLd.mainEntity.length, faqs.length, "FAQ schema matches visible FAQ");
+
+const loader = readFileSync("src/lib/publicBookingCodes.ts", "utf8");
+assert.ok(loader.includes('audience: "FREE"'), "public pages query FREE audience only, server-side");
+assert.ok(loader.includes("PUBLIC_BOOKING_EXCLUDED_CATEGORIES"), "Banker/VIP/Premium categories excluded server-side");
+assert.ok(loader.includes("active: true") && loader.includes("expiresAt: { gt: new Date() }"), "active unexpired only");
+assert.ok(!loader.includes("audiencesForTier"), "public pages never widen by viewer tier");
+
+const hub = readFileSync("src/app/(public)/booking-codes/page.tsx", "utf8");
+const bookmakerPage = readFileSync("src/app/(public)/booking-codes/[bookmaker]/page.tsx", "utf8");
+for (const [name, src] of [["hub", hub], ["bookmaker", bookmakerPage]] as const) {
+  assert.ok(src.includes("getPublicBookingCodes"), `${name} reads through the gated loader`);
+  assert.ok(src.includes("breadcrumbJsonLd") && src.includes("faqJsonLd"), `${name} Breadcrumb + FAQ schema`);
+  assert.ok(src.includes("alternates: { canonical:"), `${name} canonical`);
+  assert.ok(src.includes("force-dynamic"), `${name} server-rendered fresh, never stale`);
+  assert.ok(!/\bAI\b|artificial intelligence/i.test(src), `${name} never mentions AI publicly`);
+  assert.ok(!/guaranteed win|sure code|fixed match/i.test(src), `${name} no guaranteed claims`);
+}
+assert.ok(bookmakerPage.includes("notFound()"), "unknown bookmaker slug 404s");
+assert.ok(hub.includes("BOOKMAKER_PAGES.map"), "hub links every bookmaker page");
+
+const sections = readFileSync("src/components/BookingCodePageSections.tsx", "utf8");
+assert.ok(sections.includes("BookingCodeCopyButton"), "tap-to-copy on code rows");
+assert.ok(sections.includes("Expires") && sections.includes("totalOdds"), "category, odds and expiry shown");
+assert.ok(sections.includes("Updated") && sections.includes("WAT"), "visible Updated WAT");
+assert.ok(sections.includes("land by 5am WAT"), "no-code fallback, never stale");
+assert.ok(sections.includes("/predictions/correct-score"), "cross-link to Correct Score page");
+assert.ok(sections.includes("18+"), "18+ on public pages");
+assert.ok(!/\bAI\b|artificial intelligence/i.test(sections), "sections never mention AI publicly");
+
+const sitemap = readFileSync("src/lib/sitemapEntries.ts", "utf8");
+assert.ok(sitemap.includes('absoluteUrl("/booking-codes")'), "hub in sitemap");
+assert.ok(sitemap.includes("bookmakerPagePath(bookmaker.slug)"), "bookmaker pages in sitemap");
+assert.ok(sitemap.includes('audience: "FREE"'), "sitemap lastModified from public codes only");
+
+const footer = readFileSync("src/components/SiteFooter.tsx", "utf8");
+assert.ok(footer.includes('["Booking codes", "/booking-codes"]'), "footer links the hub");
+console.log("check-booking-codes public pages PASS");
