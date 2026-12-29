@@ -47,3 +47,8 @@ assert.ok(period.includes('"WEEKEND" : "MIDWEEK"'), "weekend/midweek pages show 
 assert.ok(!readFileSync("src/app/(public)/multi-bets/page.tsx","utf8").includes('category="BANKER"'), "multi-bets no longer shows Banker codes");
 
 console.log("check-booking-codes PASS");
+const banner = readFileSync("src/components/BankerFreeUnlockBanner.tsx","utf8");
+assert.ok(cat.includes("{needsRegistration && <BankerFreeUnlockBanner />}"), "banner only when logged-out Banker gate applies");
+assert.ok(banner.includes("Free account unlocks Banker"), "banner says unlocking is free, not paid");
+assert.ok(banner.includes("/register?callbackUrl=/predictions/banker") && banner.includes("/login?callbackUrl=/predictions/banker"), "banner returns visitor to Banker after auth");
+assert.ok(strip.includes("/register?callbackUrl=/predictions/banker"), "locked codes strip returns visitor to Banker after signup");

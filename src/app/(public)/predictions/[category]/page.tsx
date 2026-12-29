@@ -41,6 +41,7 @@ import { firstResultsDay } from "@/lib/feedResults";
 import { MarketChips } from "@/components/MarketChips";
 import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import type { BookingCategory } from "@/lib/bookingCodes";
+import { BankerFreeUnlockBanner } from "@/components/BankerFreeUnlockBanner";
 import { loadPaidCardDetails, getPaidPerformance } from "@/lib/paidFeedData";
 import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformancePanel";
 import { EvergreenCategoryEvidence } from "@/components/EvergreenCategoryEvidence";
@@ -300,6 +301,10 @@ export default async function CategoryPage(
           </>
         }
       />
+
+      {/* Logged-out Banker: say plainly at the top that the gate is a free
+          account, not payment (Voclain, 29 Dec 2026). */}
+      {needsRegistration && <BankerFreeUnlockBanner />}
 
       {/* Above the day filter and the grid: the count the header used to carry,
           as a sentence that says what this feed is and how many picks are in
