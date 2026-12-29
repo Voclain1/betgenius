@@ -165,8 +165,10 @@ for (const category of ["GENIUS", "BANKER", "VIP", "GOALS", "PREMIUM"] as const)
   check("paid feed page: covered days render PaidFeedCover instead of the list", /paidCovered \? \([\s\S]*?<PaidFeedCover[\s\S]*?\) : \(\s*<PredictionViewSwitch/.test(page));
   check("paid feed page: no structured data names a paid feed's matches", page.includes("(paidFeed ? [] : rows)"));
   check("paid feed page: every day is covered, a day with no picks included", page.includes("const paidCovered = paidFeed && !canView;"));
-  check("paid feed page: a covered feed shows no picks, competitions or win rate", page.includes("if (paidCovered) stats.length = 0;"));
-  check("paid feed page: a covered feed's summary sentence (with its count) is left out", /\{!paidCovered && \(\s*<AnswerSummary/.test(page));
+  // No hero stat boxes since 29 Dec 2026: count and win rate live in the
+  // hero description, and a covered feed's description is the bare blurb.
+  check("paid feed page: a covered feed shows no win rate", page.includes("!paidCovered && record?.rate != null"));
+  check("paid feed page: a covered feed's summary sentence (with its count) is left out", /const heroBlurb = paidCovered\s*\? blurb\s*:/.test(page));
   check("paid feed page: the description carries no count and is the same on an empty day", /if \(cat === "VIP" \|\| cat === "PREMIUM"\) \{\s*return \{[\s\S]*?\};\s*\}\s*const rows = await getCategoryPredictions/.test(page));
   check("paid feed page: past results are members-only", /paidFeed && !canView \? \(\s*<PaidResultsCover/.test(page));
   const { PaidResultsCover } = require("../src/components/PaidFeedCover");
