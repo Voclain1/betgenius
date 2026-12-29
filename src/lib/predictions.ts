@@ -54,13 +54,62 @@ export function applyCategoryChanges(
  * change it and has not written it yet; otherwise the stored market is used.
  */
 type CategoryDb = Pick<typeof prisma, "prediction" | "predictionCategoryLink">;
+
+/** Paid tags an admin decision locks against automatic curation. */
+export const ADMIN_PROTECTED_PAID_CATEGORIES = ["VIP", "PREMIUM"] as const;
+
+/**
+ * Whether a category link is hand-assigned (survives curation).
+ *
+ * `manualCategories` is the explicit list an admin just chose — re-adding a
+ * tag the row already holds automatically still counts as their decision
+ * (29 Dec 2026: a hand-added VIP pick was stripped because the automatic VIP
+ * tag it already carried was never upgraded to manual). Plain `manual: true`
+ * keeps the older, narrower meaning for generic saves: only tags the save
+ * newly adds become manual, so editing an unrelated field freezes nothing.
+ */
+export function isManualCategoryTag(
+  category: string,
+  state: {
+    heldManual: ReadonlySet<string>;
+    heldAll: ReadonlySet<string>;
+    submitted: readonly string[];
+    manual?: boolean;
+    manualCategories?: readonly string[];
+  },
+): boolean {
+  return state.heldManual.has(category)
+    || (state.manualCategories?.includes(category) ?? false)
+    || (!!state.manual && state.submitted.includes(category) && !state.heldAll.has(category));
+}
+
+/**
+ * Lock a row's existing VIP/PREMIUM tags as hand-assigned. Called inside the
+ * transaction when an admin approves/publishes: publishing a paid pick is
+ * the admin's decision, so curation must never strip it afterwards.
+ * Automatic publishers do not call this.
+ */
+export async function protectPaidCategoryTags(
+  db: Pick<typeof prisma, "predictionCategoryLink">,
+  predictionId: string,
+) {
+  await db.predictionCategoryLink.updateMany({
+    where: { predictionId, category: { in: [...ADMIN_PROTECTED_PAID_CATEGORIES] }, manual: false },
+    data: { manual: true },
+  });
+}
+
 export async function setPredictionCategories(
   predictionId: string,
   categories: string[],
   market?: GoalsMarket,
   db?: CategoryDb,
-  /** `manual`: an admin is saving these; tags they ADD are recorded as hand-assigned and survive curation. */
-  opts: { manual?: boolean } = {},
+  /**
+   * `manual`: an admin is saving these; tags they ADD are recorded as
+   * hand-assigned and survive curation. `manualCategories`: tags the admin
+   * explicitly chose this save — manual even if the row already held them.
+   */
+  opts: { manual?: boolean; manualCategories?: readonly string[] } = {},
 ) {
   const client = db ?? prisma;
   const persisted = await client.prediction.findUnique({
@@ -76,12 +125,16 @@ export async function setPredictionCategories(
   const derived = isPaidOnlyProvenance(persisted?.provenance) ? [...new Set(categories)] : withGoalsCategory(categories, resolvedMarket);
   const unique = withHiddenLegCategories(derived, resolvedMarket.marketType, held);
   if (unique.length === 0) throw new Error("At least one category is required");
-  // Hand-assigned tags: ones already marked stay marked while they remain, and an
-  // admin save marks the tags it adds. Tags curation placed and the admin left
-  // alone stay automatic, so saving an unrelated field freezes nothing.
+  // Hand-assigned tags: ones already marked stay marked while they remain, an
+  // admin save marks the tags it adds, and tags the admin explicitly chose
+  // (manualCategories) are marked even if already held. Tags curation placed
+  // and the admin left alone stay automatic, so saving an unrelated field
+  // freezes nothing.
   const heldManual = new Set(persisted?.categories.filter((c) => c.manual).map((c) => c.category) ?? []);
   const heldAll = new Set(held);
-  const isManual = (category: string) => heldManual.has(category) || (!!opts.manual && categories.includes(category) && !heldAll.has(category));
+  const isManual = (category: string) => isManualCategoryTag(category, {
+    heldManual, heldAll, submitted: categories, manual: opts.manual, manualCategories: opts.manualCategories,
+  });
 
   const writes = [
     client.predictionCategoryLink.deleteMany({ where: { predictionId } }),
@@ -204,7 +257,15 @@ export async function applyReviewAction(
    * the place of (the full-match page). It is archived in this same
    * transaction, before the two-picks cap is checked, so the swap is atomic.
    */
-  opts: { replacing?: string } = {},
+  opts: {
+    replacing?: string;
+    /**
+     * An admin is taking this action (bulk review): APPROVE/PUBLISH locks the
+     * row's VIP/PREMIUM tags as hand-assigned so curation cannot strip a paid
+     * pick the admin put live. Automatic publishers leave this off.
+     */
+    protectPaidTags?: boolean;
+  } = {},
 ) {
   // Every review path goes through here or the single-row route, which makes
   // the same check. The kickoff is re-read, never trusted from the caller.
@@ -215,7 +276,11 @@ export async function applyReviewAction(
       const claimed = await tx.prediction.updateMany({where:{id:row.id,status:row.status,...(row.updatedAt ? {updatedAt:row.updatedAt} : {}),OR:[{kickoff:null},{kickoff:{gt:new Date()}}]},data:{updatedAt:new Date()}});
       if (claimed.count !== 1) throw new Error("REVIEW_STATE_CHANGED");
       const locked = await tx.prediction.findUniqueOrThrow({where:{id:row.id},include:{categories:true}});
-      if (action === "PUBLISH" && locked.status === "PUBLISHED") return locked;
+      if (action === "PUBLISH" && locked.status === "PUBLISHED") {
+        // Re-asserting publish on a live paid pick is still the admin's call.
+        if (opts.protectPaidTags) await protectPaidCategoryTags(tx, row.id);
+        return locked;
+      }
       await assertPublicationFixture(locked, tx);
       if (action === "PUBLISH" && opts.replacing) await archiveReplacedPick(tx, locked, opts.replacing, actorId);
       // At most FREE_SINGLES_PER_MATCH free picks on a match, whoever publishes.
@@ -229,6 +294,9 @@ export async function applyReviewAction(
       data: reviewTransition(action, actorId, row),
       include: { categories: true },
     });
+    if (opts.protectPaidTags && (action === "APPROVE" || action === "PUBLISH")) {
+      await protectPaidCategoryTags(tx, row.id);
+    }
     await recordPredictionEvents(tx, row, updated, action);
     return updated;
   });

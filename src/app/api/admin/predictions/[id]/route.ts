@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { isAdmin } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { assertPublicationFixture, setPredictionCategories, reviewTransition, reviewBlockedByKickoff } from "@/lib/predictions";
+import { assertPublicationFixture, protectPaidCategoryTags, setPredictionCategories, reviewTransition, reviewBlockedByKickoff } from "@/lib/predictions";
 import { GOALS, withGoalsCategory } from "@/lib/goalsCategory";
 import { hiddenLegCategoryEditError, HiddenComboLegError } from "@/lib/comboLegs";
 import { setBetOfTheDay } from "@/lib/betOfTheDay";
@@ -308,7 +308,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     // time anyone saved an unrelated field. mergeEditedCategories carries both
     // through; only the pin action moves BET_OF_THE_DAY. GOALS is not carried
     // at all: it is re-derived from effectiveMarket on every write.
-    await setPredictionCategories(params.id, categoriesToWrite, effectiveMarket, tx, { manual: true });
+    // Only categories the editor explicitly submitted count as hand-assigned;
+    // a market-only rewrite (categoriesToWrite = held tags) freezes nothing.
+    await setPredictionCategories(params.id, categoriesToWrite, effectiveMarket, tx, { manual: true, manualCategories: categories ?? [] });
   }
     // At most two free picks on a match. Checked against what the row WILL be
     // (its edited market and categories), whenever this save makes it a public
@@ -321,6 +323,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       if (before.status !== "PUBLISHED" || !countsAsFreeSingle(before)) await assertFreeSingleRoom(tx, finalRow);
     }
     const row = await tx.prediction.update({ where: { id: params.id }, data, include: { categories: true } });
+    // Admin approve/publish locks existing paid tags against curation.
+    if (action === "APPROVE" || action === "PUBLISH") await protectPaidCategoryTags(tx, params.id);
     if (correction) await tx.jobRun.create({data:{job:"settlement-correction",summary:`Authorized correction ${params.id}`,detail:{actorId:session!.user.id,reason:correctionReason,before:{outcome:before.outcome,home:before.finalHomeScore,away:before.finalAwayScore,settledAt:before.settledAt?.toISOString()??null,evidence:before.marketConfirmation},after:{outcome:row.outcome,home:row.finalHomeScore,away:row.finalAwayScore}}}});
     await recordPredictionEvents(tx, before, row, action);
     return row;

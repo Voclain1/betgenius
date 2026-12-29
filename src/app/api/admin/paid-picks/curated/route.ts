@@ -39,7 +39,7 @@ export async function POST(req: Request) {
       marketProbability: Math.round(1000 / v.odds) / 10, calibratedConfidence: v.confidence,
       reasons: [{ detail: `Admin-curated top game (${v.metal.toLowerCase()}): odds ${v.odds.toFixed(2)} from ${v.bookmakers} bookmaker(s)` }] },
   } });
-  await setPredictionCategories(p.id, ["VIP", "PREMIUM"], undefined, undefined, { manual: true });
+  await setPredictionCategories(p.id, ["VIP", "PREMIUM"], undefined, undefined, { manual: true, manualCategories: ["VIP", "PREMIUM"] });
   await recordAudit({ action: "PAID_CURATED_CREATE", actorId: session.user.id, actorEmail: session.user.email ?? null,
     targetType: "prediction", targetId: p.id, detail: { idempotencyKey: v.idempotencyKey, metal: v.metal, marketType: v.marketType, selection: v.selection, odds: v.odds, bookmakers: v.bookmakers, fixture: `${src.homeTeam} v ${src.awayTeam}` }, req });
   return NextResponse.json({ ok: true, id: p.id, message: `${pick} (${v.metal.toLowerCase()}) is waiting in Paid Picks Review. Approve it there to post to subscribers.` });

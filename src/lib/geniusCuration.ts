@@ -736,7 +736,7 @@ async function curateCategory(category: AutoCategory, now: Date, dayOffset = 0) 
   const plan = planCuration(category, rows, paidClaimed, awaiting, decision?.verdicts, decision?.ordering, pipeline ? { now, minLeadMs: pipeline.PAID_MIN_PUBLISH_LEAD_MS } : undefined);
   await prisma.$transaction([
     ...(plan.added.length ? [prisma.predictionCategoryLink.createMany({ data: plan.added.map((predictionId) => ({ predictionId, category })), skipDuplicates: true })] : []),
-    ...(plan.removed.length ? [prisma.predictionCategoryLink.deleteMany({ where: { predictionId: { in: plan.removed }, category } })] : []),
+    ...(plan.removed.length ? [prisma.predictionCategoryLink.deleteMany({ where: { predictionId: { in: plan.removed }, category, manual: false } })] : []),
   ]);
   // Observation is independent of live mode and runs after category changes commit.
   // Current mode records reliability only; the legacy shadow log stays disabled.
@@ -933,7 +933,7 @@ async function curateBankerDay(now: Date, dayOffset: number): Promise<BankerPlan
   const plan = planBankerCuration(await loadCurationRows(start, end), now);
   await prisma.$transaction([
     ...(plan.added.length ? [prisma.predictionCategoryLink.createMany({ data: plan.added.map((predictionId) => ({ predictionId, category: "BANKER" as const })), skipDuplicates: true })] : []),
-    ...(plan.removed.length ? [prisma.predictionCategoryLink.deleteMany({ where: { predictionId: { in: plan.removed }, category: "BANKER" } })] : []),
+    ...(plan.removed.length ? [prisma.predictionCategoryLink.deleteMany({ where: { predictionId: { in: plan.removed }, category: "BANKER", manual: false } })] : []),
   ]);
   return plan;
 }
