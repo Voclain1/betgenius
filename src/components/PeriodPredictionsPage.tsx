@@ -28,6 +28,7 @@ import {
   type PeriodWindow,
 } from "@/lib/periodPredictions";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 
 /**
  * /predictions/weekend and /predictions/midweek. The rules (which days, which
@@ -160,6 +161,8 @@ export async function PeriodPredictionsPage({ kind }: { kind: PeriodKind }) {
       <p className="max-w-3xl text-sm leading-7 text-gray-400">
         {lead} This is a short list, not the whole card: only picks at {PERIOD_PICK_FLOOR}% confidence or more, the strongest pick per match, and no more than {PERIOD_MAX_GAMES} matches. A thin period gets fewer picks, never weaker ones.
       </p>
+
+      <BookingCodesStrip category={kind === "weekend" ? "WEEKEND" : "MIDWEEK"} />
 
       <section aria-labelledby={`${kind}-banker`}>
         <SectionHead kicker="Strongest calls" title={period.bankerTitle} id={`${kind}-banker`} />

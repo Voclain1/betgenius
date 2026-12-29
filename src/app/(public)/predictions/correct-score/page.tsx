@@ -14,6 +14,7 @@ import { lagosDayLabel } from "@/lib/lagosDate";
 import { feedDayOffset, feedDayText, feedDayTitle } from "@/lib/feedDays";
 import { JsonLd, breadcrumbJsonLd, fixtureSample, sportsEventsForFixtures } from "@/lib/seo";
 import { MarketChips } from "@/components/MarketChips";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { shouldIndexMarketHub } from "@/lib/searchLandingPolicy";
 
 const PATH = "/predictions/correct-score";
@@ -111,6 +112,7 @@ export default async function CorrectScorePage({ searchParams }: { searchParams?
         ]}
       />
       <MarketChips active="CORRECT_SCORE" />
+      {day==="today" && <BookingCodesStrip category="CORRECT_SCORE" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
         detailed={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="detailed" />}

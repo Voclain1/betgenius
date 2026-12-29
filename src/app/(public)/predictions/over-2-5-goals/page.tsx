@@ -15,6 +15,7 @@ import { feedDayOffset, feedDayText, feedDayTitle } from "@/lib/feedDays";
 import { Over25PredictionsEvidence, Over25PredictionsGuide } from "@/components/Over25PredictionsGuide";
 import { JsonLd, breadcrumbJsonLd, fixtureSample, sportsEventsForFixtures } from "@/lib/seo";
 import { MarketChips } from "@/components/MarketChips";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { shouldIndexMarketHub } from "@/lib/searchLandingPolicy";
 
 const PATH = "/predictions/over-2-5-goals";
@@ -113,6 +114,7 @@ export default async function Over25GoalsPage({ searchParams }: { searchParams?:
         ]}
       />
       <MarketChips active="OVER_2_5" />
+      {day==="today" && <BookingCodesStrip category="OVER_2_5" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
         intro=<Over25PredictionsGuide />

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { BOOKING_CATEGORIES, bookingCategoryLabel } from "@/lib/bookingCodes";
 type Row = { id: string; bookmaker: string; code: string; label: string; audience: string; category: string; totalOdds: number | null; validFor: string; expiresAt: string; active: boolean };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
 export default function AdminBookingCodes() {
@@ -23,7 +24,7 @@ export default function AdminBookingCodes() {
       <div className="grid gap-3 sm:grid-cols-3">
         <label>Bookmaker<select className={field} value={form.bookmaker} onChange={(e) => setForm({ ...form, bookmaker: e.target.value })}><option value="SPORTYBET">SportyBet</option><option value="BET9JA">Bet9ja</option><option value="BETKING">BetKing</option><option value="1XBET">1xBet</option></select></label>
         <label>Audience<select className={field} value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="FREE">Free</option><option value="VIP">VIP</option><option value="PREMIUM">Premium only</option></select></label>
-        <label>Category<select className={field} value={form.category} onChange={(e)=>setForm({...form,category:e.target.value,label:e.target.options[e.target.selectedIndex].text})}><option value="GENIUS">Genius</option><option value="GOALS">Goals</option><option value="BTTS">BTTS</option><option value="DOUBLE_CHANCE">Double Chance</option><option value="BANKER">Banker</option><option value="VIP">VIP</option><option value="PREMIUM">Premium</option></select></label><label>Label<input className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+        <label>Category<select className={field} value={form.category} onChange={(e)=>setForm({...form,category:e.target.value,label:bookingCategoryLabel(e.target.value),audience:e.target.value==="VIP"?"VIP":e.target.value==="PREMIUM"?"PREMIUM":"FREE"})}>{BOOKING_CATEGORIES.map((c)=><option key={c} value={c}>{bookingCategoryLabel(c)}</option>)}</select></label><label>Label<input className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
         <label>Booking code<input className={field} placeholder="Paste code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
         <label>Total odds (optional)<input className={field} inputMode="decimal" placeholder="e.g. 4.50" value={form.totalOdds} onChange={(e) => setForm({ ...form, totalOdds: e.target.value })} /></label>
         <label>Valid for (Lagos date)<input type="date" className={field} value={form.validFor} onChange={(e) => setForm({ ...form, validFor: e.target.value })} /></label>

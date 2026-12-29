@@ -15,6 +15,7 @@ import { Prose } from "@/components/Prose";
 import { stripUnsupportedStaff } from "@/lib/ai/staffClaims";
 import { formatOdds } from "@/lib/oddsFormat";
 import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 
 const BLURB = "One pick a day — the strongest call we have at a price worth taking, not the shortest-priced favourite.";
 
@@ -148,6 +149,8 @@ export default async function BetOfTheDayPage() {
           The next pick appears here as soon as it is selected.
         </p>
       )}
+
+      {live && <BookingCodesStrip category="BET_OF_THE_DAY" />}
 
       <PremiumPanel kicker={live ? "Today's pick" : "Latest pick"} title={`${row.homeTeam} vs ${row.awayTeam}`} id="botd-pick" bare>
         <BetOfTheDayCard data={data} variant="page" inactive={!live} />

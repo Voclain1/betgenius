@@ -1567,7 +1567,7 @@ model BookingCode {
   code       String
   label      String
   audience   String // FREE | VIP | PREMIUM
-  category   String @default("BANKER") // GENIUS|GOALS|BTTS|DOUBLE_CHANCE|BANKER|VIP|PREMIUM
+  category   String @default("BANKER") // BOOKING_CATEGORIES in src/lib/bookingCodes.ts (all categories except Today/Featured)
   totalOdds  Float?
   validFor   DateTime // Lagos calendar day, stored midnight UTC
   expiresAt  DateTime
