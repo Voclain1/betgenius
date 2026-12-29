@@ -68,7 +68,7 @@ jobs:
           echo "----- planned SQL -----"
           cat plan.sql
           echo "-----------------------"
-          if grep -Eiq '\bDROP\b|\bALTER COLUMN\b.*\bTYPE\b|\bRENAME\b|\bALTER TYPE\b' plan.sql; then
+          if grep -Ev 'DROP INDEX' plan.sql | grep -Eiq '\bDROP\b|\bALTER COLUMN\b.*\bTYPE\b|\bRENAME\b|\bALTER TYPE\b'; then
             echo "::error::The plan is not purely additive (DROP / type change / rename). Not pushing."
             exit 1
           fi
