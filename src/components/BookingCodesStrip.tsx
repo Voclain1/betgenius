@@ -1,19 +1,17 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/access";
 import { getViewerEntitlement } from "@/lib/viewerEntitlement";
-import { audiencesForTier } from "@/lib/bookingCodes";
+import { audiencesForTier, bookingCategoryLabel, type BookingCategory } from "@/lib/bookingCodes";
 import { BookingCodes } from "@/components/BookingCodes";
-
-/** Server loader for the flashy booking-code strip: audience-filtered
- * server-side (free/logged-out sees Free codes, VIP never Premium codes,
- * expired paid = Free only). Renders nothing when no live code exists. */
-export async function BookingCodesStrip() {
-  const viewer = await getViewerEntitlement();
-  const codes = await prisma.bookingCode.findMany({
-    where: { active: true, expiresAt: { gt: new Date() }, audience: { in: audiencesForTier(viewer.status === "ACTIVE" ? viewer.tier : null, isAdmin(viewer.role)) } },
-    orderBy: [{ audience: "asc" }, { bookmaker: "asc" }],
-    select: { id: true, bookmaker: true, code: true, label: true, audience: true, totalOdds: true },
-  }).catch(() => []);
-  if (!codes.length) return null;
-  return <BookingCodes codes={codes} />;
+/** Per-category strip only (Voclain 29 Dec): Banker locked logged-out, VIP only VIP audience. */
+export async function BookingCodesStrip({category}:{category:BookingCategory}) {
+ const viewer=await getViewerEntitlement();
+ if(category==="BANKER" && !viewer.userId && !isAdmin(viewer.role)) return <section className="rounded-2xl bg-[#06351b] p-5 text-white"><strong>★ Banker booking codes</strong><p className="mt-1 text-sm text-white/80">Sign up free to unlock today's Banker codes.</p><Link className="mt-3 inline-block rounded-lg bg-[#00c853] px-4 py-2 font-bold text-black" href="/register?next=/predictions/banker">Sign up free</Link></section>;
+ const audiences = category==="VIP" ? ["VIP"] : category==="PREMIUM" ? ["PREMIUM"] : audiencesForTier(viewer.status==="ACTIVE"?viewer.tier:null,isAdmin(viewer.role));
+ // Paid categories still require entitlement unless admin
+ if((category==="VIP"||category==="PREMIUM") && !isAdmin(viewer.role) && !(viewer.status==="ACTIVE" && (viewer.tier===category || viewer.tier==="PREMIUM"))) return null;
+ const codes=await prisma.bookingCode.findMany({where:{active:true,category,expiresAt:{gt:new Date()},audience:{in:audiences as any}},orderBy:{bookmaker:"asc"},select:{id:true,bookmaker:true,code:true,label:true,audience:true,totalOdds:true}}).catch(()=>[]);
+ if(!codes.length)return null;
+ return <BookingCodes codes={codes.map(c=>({...c,label:bookingCategoryLabel(category)}))}/>;
 }

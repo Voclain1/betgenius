@@ -20,6 +20,7 @@ const Create = z.object({
   code: z.string().min(3).max(40),
   label: z.string().min(1).max(80),
   audience: z.enum(["FREE", "VIP", "PREMIUM"]),
+  category: z.enum(["GENIUS","GOALS","BTTS","DOUBLE_CHANCE","BANKER","VIP","PREMIUM"]).default("BANKER"),
   totalOdds: z.number().positive().max(10000).nullable().optional(),
   validFor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   expiresAt: z.string().datetime(),
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
   if (!code) return NextResponse.json({ error: "Code format not recognised" }, { status: 400 });
   const validFor = new Date(`${parsed.data.validFor}T00:00:00.000Z`);
   const row = await prisma.bookingCode.upsert({
-    where: { bookmaker_audience_validFor: { bookmaker: parsed.data.bookmaker, audience: parsed.data.audience, validFor } },
+    where: { bookmaker_audience_category_validFor: { bookmaker: parsed.data.bookmaker, audience: parsed.data.audience, category: parsed.data.category, validFor } },
     create: { ...parsed.data, code, validFor, expiresAt: new Date(parsed.data.expiresAt), createdById: s.user.id, active: true },
     update: { code, label: parsed.data.label, totalOdds: parsed.data.totalOdds ?? null, expiresAt: new Date(parsed.data.expiresAt), active: true },
   });

@@ -14,11 +14,14 @@ assert.ok(!/password/i.test(api), "no bookmaker passwords");
 const page = readFileSync("src/app/(public)/multi-bets/page.tsx","utf8");
 assert.ok(page.includes("BookingCodesStrip"), "multi-bets shows strip before first combo");
 const strip = readFileSync("src/components/BookingCodesStrip.tsx","utf8");
-assert.ok(strip.includes('viewer.status === "ACTIVE"'), "expired paid gets free codes only");
+assert.ok(strip.includes('viewer.status==="ACTIVE"'), "expired paid gets free codes only");
 const comp = readFileSync("src/components/BookingCodes.tsx","utf8");
 assert.ok(comp.includes("CopyIcon") && !comp.includes(">Copy code<"), "code on button with copy icon, no copy words");
 const cat = readFileSync("src/app/(public)/predictions/[category]/page.tsx","utf8");
-assert.ok(cat.indexOf("<BookingCodesStrip />") < cat.indexOf("<CategoryPredictionsList"), "strip before first tip");
+assert.ok(cat.indexOf("<BookingCodesStrip") < cat.indexOf("<CategoryPredictionsList"), "strip before first tip");
 const schema = readFileSync("prisma/schema.prisma","utf8");
-assert.ok(schema.includes("model BookingCode") && schema.includes("@@unique([bookmaker, audience, validFor])"));
+assert.ok(schema.includes("model BookingCode") && schema.includes("@@unique([bookmaker, audience, category, validFor])"));
 console.log("check-booking-codes PASS");
+
+assert.ok(strip.includes('category==="VIP"') && strip.includes("Sign up free"),"VIP only + Banker locked");
+assert.ok(!cat.includes('cat === "FEATURED" && <BookingCodesStrip') && !cat.includes('cat === "TODAY" && <BookingCodesStrip'));
