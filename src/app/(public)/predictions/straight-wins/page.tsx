@@ -105,14 +105,12 @@ export default async function StraightWinsPage({ searchParams }: { searchParams?
       <CategoryMasthead
         kicker="Market guide"
         title={`Straight win predictions ${feedDayText(day)}`}
-        blurb={<>{rows.length} straight win {rows.length === 1 ? "pick is" : "picks are"} published for the chosen day.</>}
+        blurb={<>{rows.length} straight win {rows.length === 1 ? "pick is" : "picks are"} published for the chosen day. Each pick names the match winner, with the reasoning behind it.</>}
         dateLabel={`${lagosDayLabel(feedDayOffset(day))} · West Africa Time`}
-        stats={[
-          { label: rows.length === 1 ? "Pick" : "Picks", value: String(rows.length) },
-          { label: "Competitions", value: String(new Set(rows.map((r) => r.leagueApiId ?? r.leagueName)).size) },
-        ]}
+        tipsHref="#tips"
       />
       <MarketChips active="STRAIGHT_WIN" />
+      <div id="tips" className="scroll-mt-24 space-y-6">
       {day==="today" && <BookingCodesStrip category="STRAIGHT_WINS" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
@@ -120,6 +118,7 @@ export default async function StraightWinsPage({ searchParams }: { searchParams?
         detailed={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="detailed" />}
         compact={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="compact" />}
       />
+      </div>
       <StraightWinPredictionsEvidence />
     </div>
   );

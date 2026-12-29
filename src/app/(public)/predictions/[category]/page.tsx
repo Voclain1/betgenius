@@ -24,7 +24,6 @@ import {
 import { FeedDayTabs } from "@/components/FeedDayTabs";
 import { CategoryMasthead } from "@/components/CategoryMasthead";
 import { getCategoryTrackRecord, MIN_SETTLED_SAMPLE_SIZE } from "@/lib/trackRecord";
-import { AnswerSummary } from "@/components/AnswerSummary";
 import { categorySummary } from "@/lib/answerSummary";
 import { JsonLd, breadcrumbJsonLd, sportsEventsForFixtures, fixtureSample, SITE_NAME } from "@/lib/seo";
 import { getFixtureEventContext } from "@/lib/predictionScope";
@@ -46,7 +45,6 @@ import { loadPaidCardDetails, getPaidPerformance } from "@/lib/paidFeedData";
 import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformancePanel";
 import { EvergreenCategoryEvidence } from "@/components/EvergreenCategoryEvidence";
 import { evergreenEmptyDescription, isEvergreenCategory, shouldIndexCategoryFeed } from "@/lib/searchLandingPolicy";
-import { SHOW_PUBLIC_CONFIDENCE } from "@/lib/publicConfidence";
 import { getCorrectScoreCompanions } from "@/lib/marketPredictions";
 import { companionKey } from "@/lib/correctScoreCompanion";
 
@@ -210,20 +208,18 @@ export default async function CategoryPage(
   // category describes what it selects, not when.
   const blurb = cat === "TODAY" && day !== "today" ? "Every match on that day's card." : BLURBS[cat];
 
-  // The masthead's numbers, all read from the rows listed below (or the feed's
-  // settled record, gated on sample size). A locked feed shows no confidence:
-  // the number would describe picks the reader cannot see. A covered paid feed
-  // shows no stats at all (see paidCovered).
+  // No stat boxes in the hero (Voclain, 29 Dec 2026): the summary that used
+  // to sit below the hero is merged into the hero description, and the win
+  // rate is phrased inside it. A covered paid feed shows neither count nor
+  // rate — no number describes picks the reader cannot see.
   const record = await getCategoryTrackRecord(cat);
-  const competitions = new Set(rows.map((r) => r.leagueApiId ?? r.leagueName ?? r.fixture?.league?.name).filter((v) => v != null)).size;
-  const topConfidence = canView ? Math.max(0, ...rows.map((r) => r.confidence ?? 0)) : 0;
-  const stats: { label: string; value: string; accent?: boolean }[] = [
-    { label: shaped.length === 1 ? "Pick" : "Picks", value: String(shaped.length) },
-    { label: competitions === 1 ? "Competition" : "Competitions", value: String(competitions) },
-  ];
-  if (SHOW_PUBLIC_CONFIDENCE && topConfidence > 0) stats.push({ label: "Top confidence", value: `${topConfidence}%` });
-  if (record?.rate != null && (cat !== "BANKER" || record.decided >= MIN_SETTLED_SAMPLE_SIZE)) stats.push({ label: cat === "BANKER" ? "All-time win rate" : "Win rate", value: `${Math.round(record.rate * 100)}%`, accent: true });
-  if (paidCovered) stats.length = 0;
+  const winRate =
+    !paidCovered && record?.rate != null && (cat !== "BANKER" || record.decided >= MIN_SETTLED_SAMPLE_SIZE)
+      ? ` The ${cat === "BANKER" ? "all-time " : "settled "}win rate for this feed is ${Math.round(record.rate * 100)}%.`
+      : "";
+  const heroBlurb = paidCovered
+    ? blurb
+    : `${categorySummary({ name: NAMES[cat], blurb, pickCount: shaped.length, day })}${winRate}`;
   // url points at the match page, so the SportsEvent resolves to the one page
   // that collects every market for the fixture rather than to a feed — and one
   // event per fixture, since this feed lists a row per market.
@@ -282,9 +278,9 @@ export default async function CategoryPage(
       <CategoryMasthead
         kicker="Predictions"
         title={cat === "GOALS" && day === "today" ? "Total goals predictions today" : cat === "TODAY" ? (day === "today" ? "Football predictions today" : `Football predictions — ${feedDayTitle(day)}`) : cat === "BANKER" ? (day === "yesterday" ? "Yesterday's banker predictions" : day === "tomorrow" ? "Banker predictions tomorrow" : day === "today" ? "Banker predictions today" : `Banker predictions — ${feedDayTitle(day)}`) : NAMES[cat]}
-        blurb={blurb}
+        blurb={heroBlurb}
         dateLabel={`${dateLabel} · West Africa Time`}
-        stats={stats}
+        tipsHref="#tips"
         actions={
           <>
             <FollowButton targetType="CATEGORY" targetKey={cat} label={`${NAMES[cat]} tips`} />
@@ -306,23 +302,6 @@ export default async function CategoryPage(
           account, not payment (Voclain, 29 Dec 2026). */}
       {needsRegistration && <BankerFreeUnlockBanner />}
 
-      {/* Above the day filter and the grid: the count the header used to carry,
-          as a sentence that says what this feed is and how many picks are in
-          it for the day being browsed. */}
-      {!paidCovered && (
-      <AnswerSummary
-        text={categorySummary({
-          name: NAMES[cat],
-          // TODAY's shared blurb says "every match happening today", which is
-          // the one line that stops being true on the yesterday/tomorrow tabs.
-          // Every other category describes what it selects, not when.
-          blurb,
-          pickCount: shaped.length,
-          day,
-        })}
-      />
-      )}
-
       {/* The broad free feeds point on to the market pages, one compact line. */}
       {(cat === "TODAY" || cat === "FEATURED" || cat === "GENIUS") && <MarketChips />}
 
@@ -333,6 +312,7 @@ export default async function CategoryPage(
           would be four ads on one feed. */}
       <FeedDayTabs basePath={`/predictions/${slug}`} active={day} />
       {canView && <PredictionDiscovery params={searchParams} basePath={`/predictions/${slug}`} category={cat} fallbackDay={day} results={hasDiscoveryFilters(searchParams)} />}
+      <div id="tips" className="scroll-mt-24 space-y-6 sm:space-y-8">
       {/* Booking codes at the top, just before the first tip (Voclain, 29 Dec 2026). */}
       {day === "today" && bookingCategory && <BookingCodesStrip category={bookingCategory} />}
       {canView && hasDiscoveryFilters(searchParams) ? null : cat === "TODAY" ? (
@@ -362,6 +342,8 @@ export default async function CategoryPage(
         />
         )
       )}
+
+      </div>
 
       {/* End of the tips: the full plan banner, then Telegram. Both used to
           sit above the first pick and pushed the tips down the page. */}

@@ -105,7 +105,7 @@ export default async function FreeTicketPage() {
   if (!row || !isPublic) {
     return (
       <div className="mx-auto max-w-2xl space-y-8">
-        <CategoryMasthead kicker="Free tip" title="Today's free ticket" blurb={BLURB} stats={[]} />
+        <CategoryMasthead kicker="Free tip" title="Today's free ticket" blurb={BLURB} />
         <div className="rounded-3xl border border-brand-border bg-brand-card p-6 text-sm leading-relaxed text-gray-400">
           No free tip is live right now — check back soon. New picks publish through the day, or browse{" "}
           <Link href="/predictions/today" className="font-semibold text-brand hover:underline">today&apos;s predictions</Link>.
@@ -182,8 +182,8 @@ export default async function FreeTicketPage() {
       <CategoryMasthead
         kicker="Free tip"
         title="Today's free ticket"
-        blurb={BLURB}
-        stats={SHOW_PUBLIC_CONFIDENCE ? [{ label: "Confidence", value: `${row.confidence}%`, accent: true }] : []}
+        blurb={`${BLURB}${SHOW_PUBLIC_CONFIDENCE ? ` Confidence ${row.confidence}%.` : ""}`}
+        tipsHref="#free-pick"
       />
 
       <PremiumPanel kicker="The pick" title={home && away ? `${home} vs ${away}` : "Free tip"} id="free-pick" bare>

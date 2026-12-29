@@ -74,3 +74,29 @@ const homeCodes = readFileSync("src/components/HomepageBookingCodes.tsx", "utf8"
 assert.ok(homeCodes.includes('audience: "FREE"') && homeCodes.includes("compact"), "homepage codes free + compact");
 assert.ok(comp.includes("compact"), "compact strip variant exists");
 console.log("check-booking-codes homepage PASS");
+
+// Half-size strips + hero cleanup (Voclain, 29 Dec 2026): no stat boxes on
+// category pages, description merged into hero, win rate phrased in copy,
+// small scroll-to-tips button.
+assert.ok(comp.includes('"p-2"') && comp.includes('"p-2.5"') && !comp.includes("sm:p-5"), "booking strips half size");
+const masthead = readFileSync("src/components/CategoryMasthead.tsx", "utf8");
+assert.ok(masthead.includes("tipsHref") && masthead.includes("See tips"), "small scroll-to-tips button");
+for (const path of [
+  "src/app/(public)/predictions/[category]/page.tsx",
+  "src/app/(public)/predictions/btts/page.tsx",
+  "src/app/(public)/predictions/correct-score/page.tsx",
+  "src/app/(public)/predictions/double-chance/page.tsx",
+  "src/app/(public)/predictions/over-2-5-goals/page.tsx",
+  "src/app/(public)/predictions/straight-wins/page.tsx",
+  "src/app/(public)/predictions/bet-of-the-day/page.tsx",
+  "src/app/(public)/multi-bets/page.tsx",
+  "src/components/PeriodPredictionsPage.tsx",
+]) {
+  const src = readFileSync(path, "utf8");
+  assert.ok(!src.includes("stats={"), `${path}: no hero stat boxes`);
+  assert.ok(src.includes('tipsHref="#tips"') && src.includes('id="tips"'), `${path}: scroll-to-tips wired`);
+}
+assert.ok(!cat.includes("<AnswerSummary"), "below-hero description merged into hero");
+assert.ok(cat.includes("categorySummary({") && cat.includes("win rate for this feed is"), "count + win rate phrased in hero description");
+assert.ok(period.includes("short list, not the whole card") && period.indexOf("short list") < period.indexOf("tipsHref"), "period description merged into hero");
+console.log("check-booking-codes hero PASS");

@@ -117,7 +117,6 @@ export default async function MultiBetsPage() {
       : []),
   ].filter((s) => s.combos.length > 0);
 
-  const tierCount = new Set(tiered.map((c) => c.oddsTier)).size;
 
   return (
     <div className="space-y-10">
@@ -125,18 +124,11 @@ export default async function MultiBetsPage() {
       <CategoryMasthead
         kicker="Accumulators"
         title="Multi bet predictions"
-        blurb="Multi bets, also called accumulators or multiples, combine selections from several football fixtures. Browse combinations built from published BetGenius predictions, compare their combined odds and review the individual markets. Some selections require a subscription; locked cards show the membership needed."
-        stats={
-          combos.length > 0
-            ? [
-                { label: combos.length === 1 ? "Multi bet" : "Multi bets", value: String(combos.length), accent: true },
-                ...(tierCount > 0 ? [{ label: tierCount === 1 ? "Odds tier" : "Odds tiers", value: String(tierCount) }] : []),
-                ...(manual.length > 0 ? [{ label: "Editor's picks", value: String(manual.length) }] : []),
-              ]
-            : []
-        }
+        blurb={`Multi bets, also called accumulators or multiples, combine selections from several football fixtures. Browse combinations built from published BetGenius predictions, compare their combined odds and review the individual markets. Some selections require a subscription; locked cards show the membership needed.${combos.length > 0 ? ` ${combos.length} multi ${combos.length === 1 ? "bet is" : "bets are"} published today.` : ""}`}
+        tipsHref="#tips"
       />
 
+      <div id="tips" className="scroll-mt-24 space-y-10">
       <BookingCodesStrip category="MULTI_BETS" />
       {bookmakers.length > 0 && <AffiliateDisclosure compact />}
 
@@ -179,6 +171,8 @@ export default async function MultiBetsPage() {
           </PremiumPanel>
         ))
       )}
+
+      </div>
 
       <PremiumPanel kicker="Before you bet" title="How to assess a multi bet" id="assess-multi">
         <div className="space-y-3">
