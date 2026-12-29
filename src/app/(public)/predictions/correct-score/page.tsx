@@ -106,18 +106,17 @@ export default async function CorrectScorePage({ searchParams }: { searchParams?
         title={`Correct score predictions ${feedDayText(day)}`}
         blurb={<>{rows.length} exact-scoreline {rows.length === 1 ? "pick is" : "picks are"} published for the chosen day. Each pick gives the exact final score we expect, with the reasoning behind it.</>}
         dateLabel={`${lagosDayLabel(feedDayOffset(day))} · West Africa Time`}
-        stats={[
-          { label: rows.length === 1 ? "Pick" : "Picks", value: String(rows.length) },
-          { label: "Competitions", value: String(new Set(rows.map((r) => r.leagueApiId ?? r.leagueName)).size) },
-        ]}
+        tipsHref="#tips"
       />
       <MarketChips active="CORRECT_SCORE" />
+      <div id="tips" className="scroll-mt-24 space-y-6">
       {day==="today" && <BookingCodesStrip category="CORRECT_SCORE" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
         detailed={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="detailed" />}
         compact={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="compact" />}
       />
+      </div>
     </div>
   );
 }

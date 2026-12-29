@@ -1,24 +1,27 @@
 /**
  * The category feeds' hero, in the team and competition pages' language:
- * kicker, heavy title, the feed's one-line promise, and the day's numbers in
- * a ruled stats strip. Every stat is read from the rows on the page (or the
- * feed's settled record), so nothing here can drift from what is listed.
+ * kicker, heavy title and the feed's description. Category pages carry no
+ * stat boxes (Voclain, 29 Dec 2026): pick count and win rate are phrased
+ * inside the description instead.
  */
 export function CategoryMasthead({
   kicker,
   title,
   blurb,
   dateLabel,
-  stats,
+  stats = [],
   actions,
+  tipsHref,
 }: {
   kicker: string;
   title: string;
   blurb: React.ReactNode;
   dateLabel?: string;
-  stats: { label: string; value: string; accent?: boolean }[];
+  stats?: { label: string; value: string; accent?: boolean }[];
   /** Follow button, unlock or sign-up call. */
   actions?: React.ReactNode;
+  /** Small scroll-down button to the tips (Voclain, 29 Dec 2026). */
+  tipsHref?: string;
 }) {
   return (
     <header className="brand-surface relative overflow-hidden rounded-3xl border border-brand-border bg-brand-card shadow-[0_20px_60px_-30px_rgba(0,0,0,0.6)]">
@@ -31,7 +34,16 @@ export function CategoryMasthead({
         <h1 className="text-3xl font-black leading-[1.05] tracking-tight text-gray-100 sm:text-5xl">{title}</h1>
         {dateLabel && <p className="text-xs font-semibold text-gray-500">{dateLabel}</p>}
         <p className="max-w-2xl text-sm leading-relaxed text-gray-300 sm:text-base">{blurb}</p>
-        {actions && <div className="flex flex-wrap items-center gap-2 pt-1">{actions}</div>}
+        {(actions || tipsHref) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {actions}
+            {tipsHref && (
+              <a href={tipsHref} className="inline-flex items-center gap-1 rounded-full border border-brand-border bg-brand-card px-2.5 py-1 text-xs font-bold text-brand transition hover:border-brand">
+                See tips <span aria-hidden>↓</span>
+              </a>
+            )}
+          </div>
+        )}
       </div>
       {stats.length > 0 && (
         <dl className={`relative grid gap-px border-t border-brand-border bg-brand-border ${stats.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : stats.length === 3 ? "grid-cols-3" : stats.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>

@@ -106,14 +106,12 @@ export default async function Over25GoalsPage({ searchParams }: { searchParams?:
       <CategoryMasthead
         kicker="Market guide"
         title={`Over 2.5 Goals predictions ${feedDayText(day)}`}
-        blurb={<>{rows.length} {rows.length === 1 ? "match" : "matches"} currently meet this market selection for the chosen day.</>}
+        blurb={<>{rows.length} {rows.length === 1 ? "match" : "matches"} currently meet this market selection for the chosen day. Each pick expects three or more goals, with the reasoning behind it.</>}
         dateLabel={`${lagosDayLabel(feedDayOffset(day))} · West Africa Time`}
-        stats={[
-          { label: rows.length === 1 ? "Pick" : "Picks", value: String(rows.length) },
-          { label: "Competitions", value: String(new Set(rows.map((r) => r.leagueApiId ?? r.leagueName)).size) },
-        ]}
+        tipsHref="#tips"
       />
       <MarketChips active="OVER_2_5" />
+      <div id="tips" className="scroll-mt-24 space-y-6">
       {day==="today" && <BookingCodesStrip category="OVER_2_5" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
@@ -121,6 +119,7 @@ export default async function Over25GoalsPage({ searchParams }: { searchParams?:
         detailed={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="detailed" />}
         compact={<CategoryPredictionsList category="FEATURED" rows={shaped as any} withAds view="compact" />}
       />
+      </div>
       <Over25PredictionsEvidence />
     </div>
   );

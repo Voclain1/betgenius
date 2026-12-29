@@ -65,7 +65,7 @@ export default async function BetOfTheDayPage() {
   if (!data) {
     return (
       <div className="space-y-8">
-        <CategoryMasthead kicker="One pick a day" title="Bet of the Day" blurb={BLURB} stats={[]} />
+        <CategoryMasthead kicker="One pick a day" title="Bet of the Day" blurb={BLURB} />
         <div className="rounded-3xl border border-brand-border bg-brand-card p-6 text-sm leading-relaxed text-gray-400">
           No Bet of the Day is selected right now. One pick a day is chosen from the strongest published tips at a
           genuine market price — check back shortly, or browse{" "}
@@ -133,12 +133,8 @@ export default async function BetOfTheDayPage() {
       <CategoryMasthead
         kicker="One pick a day"
         title="Bet of the Day"
-        blurb={BLURB}
-        stats={[
-          ...(SHOW_PUBLIC_CONFIDENCE ? [{ label: "Confidence", value: `${row.confidence}%`, accent: true }] : []),
-          ...(live && formatOdds(data.gate?.price) !== null ? [{ label: "Best odds", value: formatOdds(data.gate?.price)! }] : []),
-          ...(state === "SETTLED" ? [{ label: "Result", value: row.outcome.charAt(0) + row.outcome.slice(1).toLowerCase() }] : []),
-        ]}
+        blurb={`${BLURB}${SHOW_PUBLIC_CONFIDENCE ? ` Confidence ${row.confidence}%.` : ""}${live && formatOdds(data.gate?.price) !== null ? ` Best odds ${formatOdds(data.gate?.price)}.` : ""}${state === "SETTLED" ? ` Result: ${row.outcome.charAt(0) + row.outcome.slice(1).toLowerCase()}.` : ""}`}
+        tipsHref="#tips"
       />
 
       {!live && (
@@ -150,11 +146,13 @@ export default async function BetOfTheDayPage() {
         </p>
       )}
 
+      <div id="tips" className="scroll-mt-24 space-y-8">
       {live && <BookingCodesStrip category="BET_OF_THE_DAY" />}
 
       <PremiumPanel kicker={live ? "Today's pick" : "Latest pick"} title={`${row.homeTeam} vs ${row.awayTeam}`} id="botd-pick" bare>
         <BetOfTheDayCard data={data} variant="page" inactive={!live} />
       </PremiumPanel>
+      </div>
 
       <AdRectangle />
 

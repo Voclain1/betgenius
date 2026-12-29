@@ -146,9 +146,9 @@ export async function PeriodPredictionsPage({ kind }: { kind: PeriodKind }) {
       <CategoryMasthead
         kicker={kind === "weekend" ? "Friday to Sunday" : "Tuesday to Thursday"}
         title={period.title}
-        blurb={period.blurb}
+        blurb={`${period.blurb} ${lead} This is a short list, not the whole card: only picks at ${PERIOD_PICK_FLOOR}% confidence or more, the strongest pick per match, and no more than ${PERIOD_MAX_GAMES} matches. A thin period gets fewer picks, never weaker ones.`}
         dateLabel={periodLabel(window)}
-        stats={[]}
+        tipsHref="#tips"
         actions={
           needsRegistration ? (
             <Link href="/register" className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-black text-on-brand transition hover:bg-brand-dark">
@@ -158,10 +158,7 @@ export async function PeriodPredictionsPage({ kind }: { kind: PeriodKind }) {
         }
       />
 
-      <p className="max-w-3xl text-sm leading-7 text-gray-400">
-        {lead} This is a short list, not the whole card: only picks at {PERIOD_PICK_FLOOR}% confidence or more, the strongest pick per match, and no more than {PERIOD_MAX_GAMES} matches. A thin period gets fewer picks, never weaker ones.
-      </p>
-
+      <div id="tips" className="scroll-mt-24 space-y-8 sm:space-y-10">
       <BookingCodesStrip category={kind === "weekend" ? "WEEKEND" : "MIDWEEK"} />
 
       <section aria-labelledby={`${kind}-banker`}>
@@ -194,6 +191,7 @@ export async function PeriodPredictionsPage({ kind }: { kind: PeriodKind }) {
           </section>
         );
       })}
+      </div>
       {kind === "weekend" ? <WeekendPredictionsGuide /> : <MidweekPredictionsGuide />}
     </div>
   );
