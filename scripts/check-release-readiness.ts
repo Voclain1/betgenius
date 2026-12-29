@@ -55,7 +55,7 @@ for (const tier of ["VIP", "PREMIUM"] as const) {
     const e = checkoutAnalytics(tier, method);
     eq(e.currency, "NGN");
     eq(e.value, PLAN_PRICING[tier].ngn);
-    eq(e.items[0].item_id, tier);
+    eq(e.items[0].item_id, `${tier}_30d`);
     eq(e.payment_type, method.toLowerCase());
   }
   const e = checkoutAnalytics(tier, "USDT");
