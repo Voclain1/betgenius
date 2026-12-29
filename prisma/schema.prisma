@@ -1452,6 +1452,8 @@ model ManualPayment {
   tier           String
   /// BANK | USDT
   method         String
+  /// Days of access this request buys (14/30/180/365).
+  durationDays   Int      @default(30)
   amountNgn      Int
   /// The USDT price, in cents, for method USDT.
   amountUsdCents Int?

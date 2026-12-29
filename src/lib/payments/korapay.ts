@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { PLAN_PRICING, CHECKOUT_PRICE_VERSION, koboFor, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
+import { CHECKOUT_PRICE_VERSION, durationDaysFromCheckoutReference, koboFor, koboForCheckoutReference, planDurationLabel, priceFor, type PaidTier, type PlanDuration } from "@/lib/pricing";
 import { classifyPaymentAttempt } from "@/lib/paystack/failureCategory";
 import { grantPayment } from "@/lib/payments/grant";
 
@@ -23,10 +23,10 @@ import { grantPayment } from "@/lib/payments/grant";
  * Korapay amounts are in naira (major units), unlike Paystack's kobo.
  */
 const BASE = "https://api.korapay.com/merchant/api/v1";
-const REFERENCE = /^kp_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
+const REFERENCE = /^kp_(VIP|PREMIUM)_(?:p3_(?:14d|30d|6mo|1yr)_|p2_)?[0-9a-f]{32}$/;
 
-export function newKorapayReference(tier: PaidTier): string {
-  return `kp_${tier}_${CHECKOUT_PRICE_VERSION}_${crypto.randomBytes(16).toString("hex")}`;
+export function newKorapayReference(tier: PaidTier, duration: PlanDuration = "30d"): string {
+  return `kp_${tier}_${CHECKOUT_PRICE_VERSION}_${duration}_${crypto.randomBytes(16).toString("hex")}`;
 }
 
 export function tierFromKorapayReference(ref: string | null | undefined): PaidTier | null {
@@ -45,8 +45,9 @@ async function kora<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   return json as T;
 }
 
-export async function initializeKorapay(input: { tier: PaidTier; userId: string; email: string }) {
-  const reference = newKorapayReference(input.tier);
+export async function initializeKorapay(input: { tier: PaidTier; duration?: PlanDuration; userId: string; email: string }) {
+  const duration = input.duration ?? "30d";
+  const reference = newKorapayReference(input.tier, duration);
   const site = (process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "");
   // Bind the reference to this account before the customer can pay against it.
   await prisma.paymentAttempt.create({
@@ -57,7 +58,7 @@ export async function initializeKorapay(input: { tier: PaidTier; userId: string;
       tier: input.tier,
       status: "pending",
       category: classifyPaymentAttempt({ status: "pending" }),
-      amountKobo: koboFor(input.tier),
+      amountKobo: koboFor(input.tier, duration),
       currency: "NGN",
       occurredAt: new Date(),
       source: "CHECKOUT",
@@ -67,13 +68,13 @@ export async function initializeKorapay(input: { tier: PaidTier; userId: string;
     method: "POST",
     body: JSON.stringify({
       reference,
-      amount: PLAN_PRICING[input.tier].ngn,
+      amount: priceFor(input.tier, duration).ngn,
       currency: "NGN",
       redirect_url: `${site}/dashboard?paid=1&provider=korapay&reference=${reference}`,
       notification_url: `${site}/api/payments/korapay/webhook`,
-      narration: `BetGenius ${input.tier === "PREMIUM" ? "Premium" : "VIP"}, 30 days`,
+      narration: `BetGenius ${input.tier === "PREMIUM" ? "Premium" : "VIP"}, ${planDurationLabel(duration)}`,
       customer: { email: input.email },
-      metadata: { userId: input.userId, tier: input.tier },
+      metadata: { userId: input.userId, tier: input.tier, duration },
     }),
   }).catch(async (error) => {
     // No checkout exists, so the pending row would be a phantom attempt.
@@ -171,6 +172,7 @@ export async function applyKorapayCharge(reference: string, source: "CALLBACK" |
   const result = await grantPayment({
     reference,
     provider: "KORAPAY",
+    durationDays: durationDaysFromCheckoutReference(reference),
     userId: row.userId,
     tier,
     amountMinor: row.amountKobo ?? koboForCheckoutReference(tier, reference),

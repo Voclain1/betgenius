@@ -314,7 +314,7 @@ async function main() {
   // 1. The price is the server's, in kobo.
   // -------------------------------------------------------------------------
   assert.equal(koboFor("VIP"), 1_490_000, "₦14,900 is 1,490,000 kobo");
-  assert.equal(koboFor("PREMIUM"), 2_990_000, "₦29,900 is 2,990,000 kobo");
+  assert.equal(koboFor("PREMIUM"), 2_490_000, "₦24,900 is 2,490,000 kobo");
   const references = new Set(Array.from({ length: 2000 }, () => newCheckoutReference("VIP")));
   assert.equal(references.size, 2000, "every checkout gets its own reference; a retry cannot collide");
 
@@ -727,7 +727,7 @@ async function main() {
   const call = initialize.slice(initialize.indexOf("initializeTransaction({"), initialize.indexOf("} catch (error)"));
   assert(!/^\s*plan\s*:/m.test(call), "the one-time fallback sends no plan");
   assert(!/channels\s*:/.test(call), "channels are left to the Paystack account, not narrowed in code");
-  assert(/amountKobo:\s*koboFor\(tier\)/.test(call), "the amount is the server's price for the tier");
+  assert(/amountKobo:\s*koboFor\(tier, duration\)/.test(call), "the amount is the server price for tier and duration");
   assert(/reference,/.test(call), "the checkout uses our tier-carrying reference");
   assert(/cancel_action:.*\/pricing\?checkout=cancelled/.test(call), "a cancelled checkout returns to the plans");
   assert(/userId: session\.user\.id/.test(call) && /tier: parsed\.data\.tier/.test(call), "verification metadata is set");

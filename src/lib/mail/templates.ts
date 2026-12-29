@@ -96,11 +96,12 @@ export function formatPaidAmount(amountMinor: number, currency: string | null): 
   return formatNgn(Math.round(amountMinor / 100));
 }
 
-export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountLabel?: string; reference: string; paidAt: Date; accessUntil: Date | null; paidTelegramInviteUrl?: string | null }): RenderedEmail {
+export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountLabel?: string; reference: string; paidAt: Date; accessUntil: Date | null; durationDays?: number; paidTelegramInviteUrl?: string | null }): RenderedEmail {
+  const durationDays = input.durationDays ?? 30;
   const name = TIER_NAME[input.tier];
   const until = input.accessUntil ? formatLagosDate(input.accessUntil) : null;
   const rows: [string, string][] = [
-    ["Plan", `${name}, 30 days`],
+    ["Plan", `${name}, ${durationDays} days`],
     ["Amount", input.amountLabel ?? formatNgn(input.amountNgn)],
     ["Paid on", formatLagosDate(input.paidAt)],
     ...(until ? ([["Access until", until]] as [string, string][]) : []),
@@ -122,14 +123,14 @@ export function receiptEmail(input: { tier: PaidTier; amountNgn: number; amountL
           ? paragraphsHtml(input.tier === "PREMIUM" ? "The private Telegram channel carries the daily VIP Gold, Silver and Bronze picks. Your Premium exclusive picks are not posted there — log in to your BetGenius dashboard every day to get them. Please don't share the invite link." : "Your daily VIP Gold, Silver and Bronze picks also post in our private Telegram channel for active members. Please don't share the invite link.") +
             button("Join BetGenius VIP & Premium on Telegram", input.paidTelegramInviteUrl)
           : "") +
-        paragraphsHtml("This is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends."),
+        paragraphsHtml(`This is a one-time payment for ${durationDays} days. Nothing renews automatically — we will email you before your access ends.`),
     }),
     text:
       `Payment received. ${name} is active.\n\n` +
       rows.map(([k, v]) => `${k}: ${v}`).join("\n") +
       `\n\nOpen your picks: ${absoluteUrl(input.tier === "PREMIUM" ? "/predictions/premium" : "/predictions/vip")}` +
       (input.paidTelegramInviteUrl ? `\n\n${input.tier === "PREMIUM" ? "Telegram carries the daily VIP Gold, Silver and Bronze picks. Your Premium exclusive picks stay on your dashboard — log in every day to get them. Join the private channel (please don't share the invite)" : "Join the private Telegram channel for your daily VIP Gold, Silver and Bronze picks (please don't share the invite)"}: ${input.paidTelegramInviteUrl}` : "") +
-      `\n\nThis is a one-time payment for 30 days. Nothing renews automatically — we will email you before your access ends.` +
+      `\n\nThis is a one-time payment for ${durationDays} days. Nothing renews automatically — we will email you before your access ends.` +
       TEXT_FOOTER,
   };
 }
@@ -205,7 +206,7 @@ export function paymentProblemEmail(input: { tier: PaidTier; problem: PaymentPro
 export function renewalReminderEmail(input: { tier: PaidTier; endsAt: Date }): RenderedEmail {
   const name = TIER_NAME[input.tier];
   const ends = formatLagosDate(input.endsAt);
-  const body = `Your ${name} access ends on ${ends}. Plans don't renew automatically, so to keep your picks coming, renew before then. Renewing early adds 30 days on top of the days you have left — you don't lose any.`;
+  const body = `Your ${name} access ends on ${ends}. Plans don't renew automatically, so to keep your picks coming, renew before then. Renewing early adds the new period on top of the days you have left — you don't lose any.`;
   return {
     subject: `Your ${SITE_NAME} ${name} access ends on ${ends}`,
     html: layout({
@@ -219,7 +220,7 @@ export function renewalReminderEmail(input: { tier: PaidTier; endsAt: Date }): R
 
 export function accessEndedEmail(input: { tier: PaidTier }): RenderedEmail {
   const name = TIER_NAME[input.tier];
-  const body = `Your 30 days of ${name} have ended, so ${name} picks are locked again. Your account and settings are still here — renew any time to pick up where you left off.`;
+  const body = `Your ${name} access period has ended, so ${name} picks are locked again. Your account and settings are still here — renew any time to pick up where you left off.`;
   return {
     subject: `Your ${SITE_NAME} ${name} access has ended`,
     html: layout({

@@ -1,4 +1,4 @@
-import { koboFor, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
+import { durationDaysFromCheckoutReference, koboFor, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
 
 export type PendingEntitlement = {
   userId: string;
@@ -80,8 +80,9 @@ export function validateVerifiedEntitlement(
   return mismatches;
 }
 
-/** One paid month. Every grant path extends by the same amount. */
+/** One paid month — the default period. Longer/shorter plans pass their days. */
 export const PAID_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type PaidPeriod = { start: Date; end: Date };
 
@@ -107,12 +108,13 @@ export type PaidPeriod = { start: Date; end: Date };
 export function nextPaidPeriod(
   sub: { currentPeriodStart?: Date | null; currentPeriodEnd: Date | null },
   now: Date = new Date(),
+  days: number = 30,
 ): PaidPeriod {
   const unexpired = sub.currentPeriodEnd != null && sub.currentPeriodEnd.getTime() > now.getTime();
   const from = unexpired ? sub.currentPeriodEnd! : now;
   return {
     start: unexpired ? sub.currentPeriodStart ?? now : now,
-    end: new Date(from.getTime() + PAID_PERIOD_MS),
+    end: new Date(from.getTime() + days * DAY_MS),
   };
 }
 
@@ -204,6 +206,6 @@ export function decideCheckoutGrant(
   const mismatches = validateVerifiedEntitlement({ ...row, tier: purchasedTier }, transaction);
   if (mismatches.length > 0) return { granted: false, code: "MISMATCH", mismatches };
   if (!paidTier(purchasedTier)) return { granted: false, code: "MISMATCH", mismatches: [{ code: "INVALID_PENDING_TIER" }] };
-  const period = nextPaidPeriod(row, now);
+  const period = nextPaidPeriod(row, now, durationDaysFromCheckoutReference(row.paystackRef));
   return { granted: true, tier: purchasedTier, periodStart: period.start, periodEnd: period.end };
 }

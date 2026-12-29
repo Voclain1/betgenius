@@ -81,12 +81,12 @@ const PROMO_SCRIPT = `
     try{ cur=localStorage.getItem("display-currency"); }catch(e){}
     if(!cur){ try{ cur=TZ[Intl.DateTimeFormat().resolvedOptions().timeZone]||"NGN"; }catch(e){ cur="NGN"; } }
     var fmt=function(ngn,rate){ return "\\u2248 "+new Intl.NumberFormat("en",{style:"currency",currency:cur,maximumFractionDigits:ngn*rate>=100?0:2}).format(ngn*rate); };
-    var priceText={ VIP:"\\u20A614,900", PREMIUM:"\\u20A629,900" };
+    var priceText={ VIP:"\\u20A614,900", PREMIUM:"\\u20A624,900" };
     var applyPrices=function(){
       document.querySelectorAll("[data-local-price]").forEach(function(el){
         var ngn=Number(el.getAttribute("data-local-price"));
         if(ngn===14900) el.textContent=priceText.VIP;
-        if(ngn===29900) el.textContent=priceText.PREMIUM;
+        if(ngn===24900) el.textContent=priceText.PREMIUM;
       });
       var sp=document.getElementById("promo-sticky-price");
       if(sp) sp.textContent=(sp.getAttribute("data-tier")==="VIP"?priceText.PREMIUM:priceText.VIP)+" / 30 days \\u00B7 no auto-renewal";
@@ -94,7 +94,7 @@ const PROMO_SCRIPT = `
     if(cur!=="NGN"){
       fetch("/api/fx").then(function(r){return r.ok?r.json():null;}).then(function(j){
         var rate=j&&j.rates&&j.rates[cur]; if(!rate) return;
-        priceText.VIP=fmt(14900,rate); priceText.PREMIUM=fmt(29900,rate); applyPrices();
+        priceText.VIP=fmt(14900,rate); priceText.PREMIUM=fmt(24900,rate); applyPrices();
       }).catch(function(){});
     }
     // Phone sticky bar: tier-aware, dismissible 7 days, off auth/pricing/pay.

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { applyBachsCheckout } from "@/lib/payments/bachs";
 
-const Body = z.object({ reference: z.string().regex(/^bc_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/) });
+const Body = z.object({ reference: z.string().regex(/^bc_(VIP|PREMIUM)_(?:p3_(?:14d|30d|6mo|1yr)_|p2_)?[0-9a-f]{32}$/) });
 
 /**
  * The payer's return from Bachs. Arriving here grants nothing by itself:
