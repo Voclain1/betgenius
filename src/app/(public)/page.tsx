@@ -58,6 +58,7 @@ import { getTopMatches, predictionSlug } from "@/lib/topMatches";
 import { getLiveSnapshot } from "@/lib/liveSnapshot";
 import { classifyStatus } from "@/lib/matchStatus";
 import { loadFavouredTeams } from "@/lib/favouredClubsLoader";
+import { HomepageGeniusCodes, HomepageFeaturedCodes } from "@/components/HomepageBookingCodes";
 
 export const revalidate = 60;
 
@@ -430,6 +431,9 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
           {/* The same tip table as every feed (crests, Score column, rows
               that open the match), so the homepage never falls behind it. */}
           <PredictionsTable rows={genius as any} linkRows />
+          {/* Genius booking codes, compact, just below the excerpt
+              (Voclain, 29 Dec 2026). Today's codes only. */}
+          {day === "today" && <HomepageGeniusCodes />}
           <div className="mt-4">
             <Link href="/predictions/genius" className="btn btn-primary w-full justify-center sm:w-auto">See all Genius Tips</Link>
           </div>
@@ -490,6 +494,10 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
         ) : (
           <PredictionsTable rows={featuredRows} linkRows />
         )}
+        {/* Two rotating categories' booking codes, compact, below the
+            Featured excerpt (Voclain, 29 Dec 2026). Today's codes only;
+            Featured itself carries no codes. */}
+        {day === "today" && <HomepageFeaturedCodes />}
       </section>
 
       {/* The competitions with tips on the day being browsed, headline ones
