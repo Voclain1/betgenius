@@ -71,7 +71,9 @@ export async function POST(req: NextRequest) {
         });
         return { action, predictionId, replacementId: null };
       }
-      if (!before || before.status !== "PUBLISHED" || !before.publishedAt || !before.kickoff)
+      if (!before || !before.kickoff
+        || (before.status === "PUBLISHED" && !before.publishedAt)
+        || (before.status !== "PUBLISHED" && before.status !== "PENDING_REVIEW"))
         throw new Error("PREDICTION_NOT_PUBLISHED_OR_STARTED");
       if (before.reassessment?.status !== "REVIEW_REQUIRED") throw new Error("NO_OPEN_REASSESSMENT");
       // Settled or live picks are never withdrawn after the fact (issue #232).
@@ -83,7 +85,7 @@ export async function POST(req: NextRequest) {
 
       const previous = {
         market: before.market, pick: before.pick, selection: before.selection,
-        confidence: before.confidence, publishedAt: before.publishedAt.toISOString(),
+        confidence: before.confidence, publishedAt: before.publishedAt?.toISOString() ?? null,
         provenance: before.provenance, status: before.status,
       };
       if (action === "KEEP") {
@@ -104,12 +106,13 @@ export async function POST(req: NextRequest) {
         if (before.categories.some(c => ["BET_OF_THE_DAY", "SAME_GAME_DOUBLE"].includes(c.category)))
           throw new Error("PROTECTED_CATEGORY_REPLACEMENT");
         const revision = before.revisions[0];
-        const proposal = revision?.afterJson as { marketType?: string; selection?: unknown; confidence?: number; reasoning?: string } | null;
+        const proposal = revision?.afterJson as { marketType?: string; selection?: unknown; confidence?: number; reasoning?: string; matchPreview?: string | null } | null;
+        const lateDraft = revision?.kind === "LATE_REVIEW_DRAFT";
         const nextMarket = before.reassessment.proposedMarket;
         const nextSelection = before.reassessment.proposedSelection;
         const nextConfidence = before.reassessment.proposedConfidence;
         const source = parseStoredContext(before.reassessment.lastEvidence);
-        if (!proposal || !nextMarket || !nextSelection || !nextConfidence || nextConfidence < 80
+        if (!proposal || !nextMarket || !nextSelection || !nextConfidence || nextConfidence < (lateDraft ? 65 : 80)
           || !source || !source.coverage.stats || !source.coverage.form
           || !source.teams.home.overall || !source.teams.away.overall
           || !isValidSelection(nextMarket as MarketType, nextSelection)
@@ -141,17 +144,17 @@ export async function POST(req: NextRequest) {
             fixtureApiId: before.fixtureApiId, leagueApiId: before.leagueApiId, leagueName: before.leagueName,
             homeTeam: before.homeTeam, awayTeam: before.awayTeam,
             homeTeamApiId: before.homeTeamApiId, awayTeamApiId: before.awayTeamApiId,
-            kickoff: before.kickoff, category: "FEATURED",
+            kickoff: before.kickoff, category: before.category,
             status: "PUBLISHED", marketType: nextMarket, selection: nextSelection as Prisma.InputJsonValue,
             manualSettlementOnly: false, market, pick, odds: null,
             confidence: nextConfidence, reasoning: proposal.reasoning,
-            // No preview rather than an administrative line ("Updated
-            // assessment based on newer match information") in public copy.
-            matchPreview: null,
+            matchPreview: proposal.matchPreview ?? null,
             contextComplete: true, provenance: "REASSESSED_FREE",
             authorId: session.user.id, approvedById: session.user.id,
             approvedAt: stamped, publishedAt: stamped, aiJobId: job.id,
-            categories: { create: [{ category: "FEATURED", manual: false }] },
+            categories: { create: before.categories.length
+              ? before.categories.map(c => ({ category: c.category, manual: c.manual }))
+              : [{ category: "FEATURED", manual: false }] },
           },
           include: { categories: true },
         });
@@ -161,7 +164,7 @@ export async function POST(req: NextRequest) {
       // Always archive the original when withdrawing or replacing. Its
       // selection, odds snapshot, publishedAt and settlement trail are intact.
       const claim = await tx.prediction.updateMany({
-        where: { id: predictionId, status: "PUBLISHED" },
+        where: { id: predictionId, status: before.status },
         data: { status: "ARCHIVED" },
       });
       if (claim.count !== 1) throw new Error("REVIEW_STATE_CHANGED");

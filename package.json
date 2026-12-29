@@ -216,7 +216,8 @@
     "check:leagues-correct-score": "tsx scripts/check-leagues-correct-score.ts",
     "check:banner-placement": "tsx scripts/check-banner-placement.ts",
     "check:ux-redesign": "tsx scripts/check-ux-redesign.ts",
-    "check:paid-telegram-daily": "tsx scripts/check-paid-telegram-daily.ts"
+    "check:paid-telegram-daily": "tsx scripts/check-paid-telegram-daily.ts",
+    "check:late-review": "tsx scripts/check-late-review.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

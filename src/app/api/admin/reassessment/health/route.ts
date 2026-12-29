@@ -12,7 +12,7 @@ export async function GET() {
   if (!isAdmin(session?.user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const now = new Date();
   const horizon = new Date(now.getTime() + 14 * 86_400_000);
-  const [fixtures, pending, publicationCases, flagged, withdrawn, scheduled, historicalWithdrawals] = await Promise.all([
+  const [fixtures, pending, publicationCases, flagged, withdrawn, scheduled, lateDrafts, historicalWithdrawals] = await Promise.all([
     prisma.upcomingFixture.count({ where: { kickoff: { gt: now, lte: horizon }, status: "NS" } }),
     prisma.generationAttempt.count({ where: { kickoff: { gt: now, lte: horizon }, status: "PENDING" } }),
     prisma.prediction.count({ where: { status: "PENDING_REVIEW", kickoff: { gt: now, lte: horizon } } }),
@@ -27,6 +27,16 @@ export async function GET() {
     prisma.predictionReassessment.count({ where: { nextCheckAt: { lte: now }, prediction: { status: "PUBLISHED", kickoff: { gt: now } } } }),
     // Historical automatic withdrawals from the previous worker remain
     // recoverable; never auto-restore records manually removed by an admin.
+    // Late-review queue: changed-pick drafts awaiting republish/keep.
+    prisma.predictionReassessment.findMany({
+      where: { status: "REVIEW_REQUIRED", proposedMarket: { not: null },
+        prediction: { status: { in: ["PUBLISHED", "PENDING_REVIEW"] }, kickoff: { gt: now } } },
+      include: { prediction: { select: { id: true, homeTeam: true, awayTeam: true, pick: true,
+        kickoff: true, confidence: true, status: true,
+        revisions: { where: { kind: "LATE_REVIEW_DRAFT" }, orderBy: { recordedAt: "desc" }, take: 1,
+          select: { afterJson: true, reason: true, recordedAt: true } } } } },
+      orderBy: { updatedAt: "desc" }, take: 50,
+    }),
     prisma.predictionRevision.findMany({
       where: { kind: "WITHDRAWN", prediction: { status: "ARCHIVED", publishedAt: { not: null } } },
       orderBy: { recordedAt: "desc" }, take: 50,
@@ -50,6 +60,15 @@ export async function GET() {
         kickoff: r.prediction.kickoff, publishedAt: r.prediction.publishedAt,
         archivedAt: r.recordedAt,
       })),
+    lateQueue: lateDrafts.map(({ prediction, ...r }) => {
+      const draft = prediction.revisions[0]?.afterJson as
+        { reasoning?: string; matchPreview?: string | null } | null;
+      return { id: prediction.id, fixture: [prediction.homeTeam, prediction.awayTeam].join(" vs "),
+        kickoff: prediction.kickoff, pick: prediction.pick, confidence: prediction.confidence,
+        predictionStatus: prediction.status, reason: r.summary, checkedAt: r.checkedAt,
+        proposedMarket: r.proposedMarket, proposedConfidence: r.proposedConfidence,
+        draftReasoning: draft?.reasoning ?? null, draftPreview: draft?.matchPreview ?? null };
+    }),
     flagged: flagged.map(({ prediction, ...r }) => ({
       id: prediction.id, fixture: [prediction.homeTeam, prediction.awayTeam].join(" vs "),
       kickoff: prediction.kickoff, pick: prediction.pick, confidence: prediction.confidence,
