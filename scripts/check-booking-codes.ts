@@ -52,3 +52,25 @@ assert.ok(cat.includes("{needsRegistration && <BankerFreeUnlockBanner />}"), "ba
 assert.ok(banner.includes("Free account unlocks Banker"), "banner says unlocking is free, not paid");
 assert.ok(banner.includes("/register?callbackUrl=/predictions/banker") && banner.includes("/login?callbackUrl=/predictions/banker"), "banner returns visitor to Banker after auth");
 assert.ok(strip.includes("/register?callbackUrl=/predictions/banker"), "locked codes strip returns visitor to Banker after signup");
+
+// Homepage codes (Voclain, 29 Dec 2026): Genius below its excerpt, two
+// rotating categories below Featured, compact, free only.
+import { HOMEPAGE_CODE_POOL, pickHomepageCodeCategories } from "../src/lib/bookingCodes";
+assert.ok(!(HOMEPAGE_CODE_POOL as readonly string[]).includes("GENIUS"), "Genius shown separately, not in rotation");
+for (const locked of ["BANKER", "VIP", "PREMIUM", "TODAY", "FEATURED"])
+  assert.ok(!(HOMEPAGE_CODE_POOL as readonly string[]).includes(locked), `${locked} never on homepage rotation`);
+const avail = [...HOMEPAGE_CODE_POOL];
+const pair = pickHomepageCodeCategories("2026-12-29", avail);
+assert.equal(pair.length, 2);
+assert.deepEqual(pair, pickHomepageCodeCategories("2026-12-29", avail), "same pair all day");
+assert.notDeepEqual(pair, pickHomepageCodeCategories("2026-12-30", avail), "rotates tomorrow");
+assert.deepEqual(pickHomepageCodeCategories("2026-12-29", ["GOALS"]), ["GOALS"], "only categories with live codes");
+assert.deepEqual(pickHomepageCodeCategories("2026-12-29", []), []);
+const home = readFileSync("src/app/(public)/page.tsx", "utf8");
+assert.ok(home.indexOf("<HomepageGeniusCodes />") > home.indexOf("rows={genius"), "Genius codes below Genius excerpt");
+assert.ok(home.indexOf("<HomepageFeaturedCodes />") > home.indexOf("rows={featuredRows}"), "rotating codes below Featured excerpt");
+assert.ok(home.includes('day === "today" && <HomepageGeniusCodes />') && home.includes('day === "today" && <HomepageFeaturedCodes />'), "homepage codes today only");
+const homeCodes = readFileSync("src/components/HomepageBookingCodes.tsx", "utf8");
+assert.ok(homeCodes.includes('audience: "FREE"') && homeCodes.includes("compact"), "homepage codes free + compact");
+assert.ok(comp.includes("compact"), "compact strip variant exists");
+console.log("check-booking-codes homepage PASS");

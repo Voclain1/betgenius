@@ -31,3 +31,25 @@ export function isBookingBookmaker(v: string): v is BookingBookmaker {
   return BOOKMAKERS.some((b) => b.id === v);
 }
 export const bookmakerName = (id: string) => BOOKMAKERS.find((b) => b.id === id)?.name ?? id;
+
+/** Homepage (Voclain, 29 Dec 2026): Genius codes sit below the Genius
+ * excerpt; two other categories' codes sit below the Featured excerpt,
+ * rotating daily. Banker (free-account locked) and VIP/Premium (paid)
+ * never appear on the public homepage. */
+export const HOMEPAGE_CODE_POOL = ["GOALS","BTTS","DOUBLE_CHANCE","STRAIGHT_WINS","OVER_2_5","CORRECT_SCORE","COMBO_BETS","BET_OF_THE_DAY","WEEKEND","MIDWEEK","MULTI_BETS"] as const;
+
+/** Two pool categories for the day, seeded by the Lagos date so every
+ * visitor sees the same pair all day and it rotates tomorrow. Only
+ * categories that actually have live codes are eligible. */
+export function pickHomepageCodeCategories(dateKey: string, available: readonly string[]): string[] {
+  const pool = HOMEPAGE_CODE_POOL.filter((c) => available.includes(c));
+  let seed = 0;
+  for (const ch of dateKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, 2);
+}
