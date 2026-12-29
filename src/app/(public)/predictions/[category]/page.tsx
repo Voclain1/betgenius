@@ -40,6 +40,7 @@ import { PREMIUM_CONFIDENCE_FLOOR, VIP_CONFIDENCE_FLOOR } from "@/lib/geniusCura
 import { firstResultsDay } from "@/lib/feedResults";
 import { MarketChips } from "@/components/MarketChips";
 import { BookingCodesStrip } from "@/components/BookingCodesStrip";
+import type { BookingCategory } from "@/lib/bookingCodes";
 import { BankerFreeUnlockBanner } from "@/components/BankerFreeUnlockBanner";
 import { loadPaidCardDetails, getPaidPerformance } from "@/lib/paidFeedData";
 import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformancePanel";
@@ -198,6 +199,12 @@ export default async function CategoryPage(
   // All dates retain the exact same paid and registered-user protections.
 
   const slug = params.category;
+  // Own codes on every category page except Today and Featured (Voclain,
+  // 29 Dec 2026). Combo Bets feed is SAME_GAME_DOUBLE in the database.
+  const bookingCategory: BookingCategory | null =
+    cat === "TODAY" || cat === "FEATURED" ? null
+    : cat === "SAME_GAME_DOUBLE" ? "COMBO_BETS"
+    : (cat as BookingCategory);
   // TODAY's shared blurb says "every match happening today", which is the one
   // line that stops being true on the yesterday/tomorrow tabs. Every other
   // category describes what it selects, not when.
@@ -327,7 +334,7 @@ export default async function CategoryPage(
       <FeedDayTabs basePath={`/predictions/${slug}`} active={day} />
       {canView && <PredictionDiscovery params={searchParams} basePath={`/predictions/${slug}`} category={cat} fallbackDay={day} results={hasDiscoveryFilters(searchParams)} />}
       {/* Booking codes at the top, just before the first tip (Voclain, 29 Dec 2026). */}
-      {day === "today" && ["GENIUS","GOALS","BANKER","VIP","PREMIUM"].includes(cat) && <BookingCodesStrip category={cat as any} />}
+      {day === "today" && bookingCategory && <BookingCodesStrip category={bookingCategory} />}
       {canView && hasDiscoveryFilters(searchParams) ? null : cat === "TODAY" ? (
         <>
           <TodayPredictionsGuide dateLabel={dateLabel} day={day} />

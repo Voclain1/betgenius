@@ -15,6 +15,7 @@ import { feedDayOffset, feedDayText, feedDayTitle } from "@/lib/feedDays";
 import { StraightWinPredictionsEvidence, StraightWinPredictionsGuide } from "@/components/StraightWinPredictionsGuide";
 import { JsonLd, breadcrumbJsonLd, fixtureSample, sportsEventsForFixtures } from "@/lib/seo";
 import { MarketChips } from "@/components/MarketChips";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { shouldIndexMarketHub } from "@/lib/searchLandingPolicy";
 
 const PATH = "/predictions/straight-wins";
@@ -112,6 +113,7 @@ export default async function StraightWinsPage({ searchParams }: { searchParams?
         ]}
       />
       <MarketChips active="STRAIGHT_WIN" />
+      {day==="today" && <BookingCodesStrip category="STRAIGHT_WINS" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
         intro=<StraightWinPredictionsGuide />

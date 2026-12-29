@@ -10,9 +10,11 @@ export const BOOKMAKERS = [
 ] as const;
 export type BookingBookmaker = (typeof BOOKMAKERS)[number]["id"];
 export type BookingAudience = "FREE" | "VIP" | "PREMIUM";
-export const BOOKING_CATEGORIES = ["GENIUS","GOALS","BTTS","DOUBLE_CHANCE","BANKER","VIP","PREMIUM"] as const;
+/** Every category page carries its own codes except Today and Featured
+ * (Voclain, 29 Dec 2026): too many games there for one slip. */
+export const BOOKING_CATEGORIES = ["GENIUS","GOALS","BTTS","DOUBLE_CHANCE","STRAIGHT_WINS","OVER_2_5","CORRECT_SCORE","COMBO_BETS","BET_OF_THE_DAY","BANKER","WEEKEND","MIDWEEK","MULTI_BETS","VIP","PREMIUM"] as const;
 export type BookingCategory = typeof BOOKING_CATEGORIES[number];
-export const bookingCategoryLabel = (c:string)=>({GENIUS:"Genius",GOALS:"Goals",BTTS:"BTTS",DOUBLE_CHANCE:"Double Chance",BANKER:"Banker",VIP:"VIP",PREMIUM:"Premium"} as Record<string,string>)[c]??c;
+export const bookingCategoryLabel = (c:string)=>({GENIUS:"Genius",GOALS:"Goals",BTTS:"BTTS",DOUBLE_CHANCE:"Double Chance",STRAIGHT_WINS:"Straight Wins",OVER_2_5:"Over 2.5 Goals",CORRECT_SCORE:"Correct Score",COMBO_BETS:"Combo Bets",BET_OF_THE_DAY:"Bet of the Day",BANKER:"Banker",WEEKEND:"Weekend",MIDWEEK:"Midweek",MULTI_BETS:"Multi Bets",VIP:"VIP",PREMIUM:"Premium"} as Record<string,string>)[c]??c;
 export const BOOKING_AUDIENCES: BookingAudience[] = ["FREE", "VIP", "PREMIUM"];
 
 /** Audiences a viewer may see: Premium sees all, VIP never Premium codes. */
