@@ -12,6 +12,7 @@ import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
 import Link from "next/link";
 import { CategoryMasthead } from "@/components/CategoryMasthead";
 import { PremiumPanel } from "@/components/PremiumPanel";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { JsonLd, breadcrumbJsonLd } from "@/lib/seo";
 
 // Stable search destination: absence of today's combinations is not a reason
@@ -136,6 +137,7 @@ export default async function MultiBetsPage() {
         }
       />
 
+      <BookingCodesStrip />
       {bookmakers.length > 0 && <AffiliateDisclosure compact />}
 
       {combos.length === 0 ? (

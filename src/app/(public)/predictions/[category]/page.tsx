@@ -39,6 +39,7 @@ import { PaidFeedCover, PaidResultsCover } from "@/components/PaidFeedCover";
 import { PREMIUM_CONFIDENCE_FLOOR, VIP_CONFIDENCE_FLOOR } from "@/lib/geniusCuration";
 import { firstResultsDay } from "@/lib/feedResults";
 import { MarketChips } from "@/components/MarketChips";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { loadPaidCardDetails, getPaidPerformance } from "@/lib/paidFeedData";
 import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformancePanel";
 import { EvergreenCategoryEvidence } from "@/components/EvergreenCategoryEvidence";
@@ -320,6 +321,8 @@ export default async function CategoryPage(
           would be four ads on one feed. */}
       <FeedDayTabs basePath={`/predictions/${slug}`} active={day} />
       {canView && <PredictionDiscovery params={searchParams} basePath={`/predictions/${slug}`} category={cat} fallbackDay={day} results={hasDiscoveryFilters(searchParams)} />}
+      {/* Booking codes at the top, just before the first tip (Voclain, 29 Dec 2026). */}
+      {day === "today" && !paidCovered && <BookingCodesStrip />}
       {canView && hasDiscoveryFilters(searchParams) ? null : cat === "TODAY" ? (
         <>
           <TodayPredictionsGuide dateLabel={dateLabel} day={day} />
