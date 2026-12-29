@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isAdmin } from "@/lib/access";
 import { authOptions } from "@/lib/auth";
 import { runPublishedReassessment } from "@/lib/reassessment/worker";
+import { runLateReview } from "@/lib/reassessment/lateReviewWorker";
 import { JOB_PREDICTION_REASSESSMENT, recordRouteRun } from "@/lib/jobRuns";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,16 @@ async function handle(req: Request) {
   const query = Query.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!query.success) return NextResponse.json({ error: query.error.flatten() }, { status: 400 });
   try {
-    return NextResponse.json(await runPublishedReassessment({ limit: query.data.limit }));
+    const monitoring = await runPublishedReassessment({ limit: query.data.limit });
+    // Late review rides the same cron: stale early tips re-analysed on fresh
+    // data; same pick refreshes in place, changed pick queues a draft.
+    const lateReview = await runLateReview({}).catch(error => ({
+      mode: "error", checked: 0, refreshed: 0, queued: 0, skipped: 0,
+      failures: [error instanceof Error ? error.message : String(error)],
+      summary: "Late review failed",
+    }));
+    return NextResponse.json({ ...monitoring, lateReview,
+      summary: monitoring.summary + "; " + lateReview.summary });
   } catch (error) {
     console.error("[prediction-reassessment]", error);
     return NextResponse.json({ ok: false, error: "Prediction reassessment failed" }, { status: 500 });

@@ -8,6 +8,9 @@ type Dashboard = {
   reviewRequired: number; recentlyWithdrawn: number; monitoringDue: number;
   autoWithdrawn: Array<{ id: string; fixture: string; kickoff: string; pick: string;
     confidence: number; publishedAt: string; archivedAt: string }>;
+  lateQueue: Array<{ id: string; fixture: string; kickoff: string; pick: string; confidence: number;
+    predictionStatus: string; reason: string | null; proposedMarket: string | null;
+    proposedConfidence: number | null; draftReasoning: string | null; draftPreview: string | null }>;
   flagged: Array<{ id: string; fixture: string; kickoff: string; pick: string; confidence: number;
     reason: string | null; checkedAt: string | null; proposedMarket: string | null;
     proposedConfidence: number | null; predictionStatus: string; provenance: string }>;
@@ -111,6 +114,31 @@ function ReviewActions({ id, allowReplacement, onResolved }: { id: string; allow
   );
 }
 
+function LateQueueActions({ id, onResolved }: { id: string; onResolved: () => void }) {
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  async function act(action: "REPLACE" | "KEEP") {
+    if (action === "REPLACE" && !window.confirm("Republish the late-review draft? The original is archived with its full trail.")) return;
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/admin/reassessment/resolve", { method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ predictionId: id, action,
+          note: action === "REPLACE" ? "Late review draft republished by admin." : "Late review draft declined; original retained." }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "Decision failed.");
+      onResolved();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+  return <div className="flex flex-wrap items-center gap-3">
+    <button type="button" disabled={busy} onClick={() => void act("REPLACE")}
+      className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Republish draft</button>
+    <button type="button" disabled={busy} onClick={() => void act("KEEP")}
+      className="rounded-lg border border-brand-border px-4 py-2 text-sm font-semibold text-gray-200 disabled:opacity-50">Keep original</button>
+    {error && <span className="text-xs text-red-400">{error}</span>}
+  </div>;
+}
+
 function RestoreOriginal({ id, onResolved }: { id: string; onResolved: () => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -183,6 +211,30 @@ export default function ReassessmentDashboard() {
           </section>
           <section className="space-y-4">
             <div>
+              <h2 className="text-lg font-semibold">Late-review queue ({data.lateQueue?.length ?? 0})</h2>
+              <p className="mt-1 text-sm text-gray-400">
+                Early tips re-analysed on latest data where the pick changed. Unchanged picks refresh
+                automatically and never appear here. Originals stay live until you republish.
+              </p>
+            </div>
+            {!data.lateQueue?.length && <p className="text-sm text-gray-400">No late-review drafts waiting.</p>}
+            {data.lateQueue?.map(p => (
+              <article key={p.id} className="space-y-3 rounded-2xl border border-amber-500/40 p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h3 className="font-semibold">{p.fixture}</h3>
+                  <span className="text-xs text-gray-400">{new Date(p.kickoff).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })} WAT · {p.predictionStatus}</span>
+                </div>
+                <p className="text-sm text-gray-300">Current: {p.pick} ({p.confidence}%)
+                  {p.proposedConfidence != null ? " → Draft: " + p.proposedConfidence + "%" : ""}</p>
+                <p className="text-sm text-gray-400">{p.reason}</p>
+                {p.draftPreview && <p className="whitespace-pre-wrap text-sm text-gray-300">{p.draftPreview}</p>}
+                {p.draftReasoning && <p className="whitespace-pre-wrap text-sm text-gray-400">{p.draftReasoning}</p>}
+                <LateQueueActions id={p.id} onResolved={() => void refresh()} />
+              </article>
+            ))}
+          </section>
+          <section className="space-y-4">
+            <div>
               <h2 className="text-lg font-semibold">Predictions requiring attention</h2>
               <p className="mt-1 text-sm text-gray-400">
                 Review the evidence, retain the original, request a private rewrite, or explicitly remove a prediction. Monitoring never changes what visitors see.
@@ -204,7 +256,7 @@ export default function ReassessmentDashboard() {
                   <Link className="font-medium underline" href={"/admin/predictions/" + p.id}>Review prediction</Link>
                   <Link className="text-gray-400 underline" href={"/predictions/updates/" + p.id}>Internal review history</Link>
                 </div>
-                <ReviewActions id={p.id} allowReplacement={p.proposedConfidence != null && p.proposedConfidence >= 80}
+                <ReviewActions id={p.id} allowReplacement={p.proposedConfidence != null && p.proposedConfidence >= 65}
                   onResolved={() => void refresh()} />
               </article>
             ))}
