@@ -5,6 +5,7 @@ import { generatePredictionForFixture } from "@/lib/ai/analysis";
 import { buildStoredContext } from "@/lib/ai/context";
 import { hasSubstantiveFootballEvidence, FootballEvidenceUnavailableError, unavailableEvidenceReason } from "@/lib/ai/evidenceReadiness";
 import { buildAnalysis } from "@/lib/predictionAnalysis";
+import { usableCorrectScore } from "@/lib/correctScoreCompanion";
 import { searchTeam } from "@/lib/football/api-football";
 import { buildGenerationDigest } from "@/lib/ai/generationContext";
 import { setPredictionCategories } from "@/lib/predictions";
@@ -562,6 +563,18 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
     throw await rejected(new MarketSanityError(`${input.home} v ${input.away}`, offMarket(payable[0])!));
   }
 
+  // The correct-score companion is re-checked against the drafts that will
+  // actually persist: market selection, the Goals gate or the paid ranking
+  // may have replaced the primary it was written beside. It is also dropped
+  // for a paid-only filing — it is a free-surface companion, never a paid
+  // pick, and the hub excludes paid rows at read time as the second lock.
+  // Dropping it never touches the primary pick.
+  if (output.correctScore) {
+    const paidOnlyFiling = input.intent === "VIP_PREMIUM"
+      || (input.categories.length > 0 && input.categories.every((c) => c === "VIP" || c === "PREMIUM"));
+    output.correctScore = paidOnlyFiling ? null : usableCorrectScore(output.correctScore, persistedDrafts);
+  }
+
   // Deterministic certainty scan, BEFORE anything is persisted.
   //
   // The prompt has forbidden certainty language since the beginning, with
@@ -571,7 +584,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   const certaintyViolations = scanDraftForCertainty({
     matchPreview: output.matchPreview,
     keyFactors: output.keyFactors,
-    reasoning: persistedDrafts.map((p) => p.reasoning).join("\n\n"),
+    reasoning: [...persistedDrafts.map((p) => p.reasoning), output.correctScore?.reasoning].filter(Boolean).join("\n\n"),
   });
   if (certaintyViolations.length > 0) {
     throw await rejected(new CertaintyLanguageError(certaintyViolations));
@@ -584,7 +597,7 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   const voiceViolations = scanDraftForInternalTerminology({
     matchPreview: output.matchPreview,
     keyFactors: output.keyFactors,
-    reasoning: persistedDrafts.map((p) => p.reasoning).join("\n\n"),
+    reasoning: [...persistedDrafts.map((p) => p.reasoning), output.correctScore?.reasoning].filter(Boolean).join("\n\n"),
   });
   if (voiceViolations.length > 0) {
     throw await rejected(new HouseVoiceError(voiceViolations));

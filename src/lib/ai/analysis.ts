@@ -17,6 +17,9 @@ import { applyNarrativeLint, narrativeIssues, verdictKeywords } from "@/lib/ai/n
 import { internalTerminologyProhibitionBlock, editorialStandardsBlock, reviewerDirectionBlock, mandatoryDirectionBlock, evidenceUpdateBlock } from "@/lib/houseVoice";
 import { stripUnsupportedClaims } from "@/lib/ai/evidenceClaims";
 import { isModelUnavailable, isQuotaExhausted } from "@/lib/ai/retry";
+import { usableCorrectScore, type CorrectScoreField } from "@/lib/correctScoreCompanion";
+import { scanDraftForCertainty } from "@/lib/certaintyLanguage";
+import { scanDraftForInternalTerminology } from "@/lib/houseVoice";
 import type { MatchDigest } from "@/lib/ai/digest";
 import { geminiProvider } from "@/lib/ai/providers/gemini";
 import { groqProvider } from "@/lib/ai/providers/groq";
@@ -112,6 +115,14 @@ export type AIPredictionOutput = {
     reasoning: string; // plain text
   }>;
   keyFactors: string[];
+  /**
+   * The correct-score companion: one exact scoreline from this same call,
+   * agreeing with the primary pick and the over/under call. Stored in
+   * analysisJson, never as its own row; null/absent when the model returned
+   * nothing usable — a malformed companion is dropped, never a reason to
+   * lose the primary pick.
+   */
+  correctScore?: CorrectScoreField | null;
   /**
    * Market selection (MARKET_SELECTION_MODE shadow/on only): other markets the
    * model assessed for THIS fixture, each with its own confidence and
@@ -231,6 +242,17 @@ Rules:
 5. Every prediction ALSO has a separate, always-present total-goals over/under call —
    "overUnderLine" (a number, e.g. 2.5) and "overUnderDirection" ("OVER" | "UNDER") —
    independent of whatever the primary marketType/selection is about.
+5b. ALSO return one exact-scoreline companion, "correctScore", for the fixture:
+   { "home": integer >= 0, "away": integer >= 0, "confidence": number, "reasoning": string }.
+   It is a separate, lower-confidence reading of the same match, and it MUST agree
+   with your primary pick and with your over/under call: if the primary backs the
+   home side, the scoreline is a home win; if the over/under call is Over 2.5, the
+   scoreline has at least three goals; and so on for every market. Choose the single
+   scoreline the evidence makes most likely, not a scoreline that merely fits.
+   Its confidence is the honest probability of that EXACT score: usually 8-18,
+   never above 30, and far below the primary pick's confidence. The reasoning is
+   one or two plain-text sentences of football evidence for that scoreline.
+   Return "correctScore": null only when "predictions" is empty.
 6. Write PLAIN TEXT. No markdown anywhere in any string: no **bold**, no *italics*,
    no # headings, no bullet characters, no backticks. Separate paragraphs with a
    blank line. The site renders these strings as prose and does not interpret
@@ -249,7 +271,13 @@ Rules:
       "reasoning": string        // why THIS pick, about 55-90 words, ending in a clear verdict naming the pick, explained clearly from the evidence (see EDITORIAL STANDARDS); plain text, no markdown, no bold, no headings
     }
   ],
-  "keyFactors": string[]           // 3-6 bullet points
+  "keyFactors": string[],          // 3-6 bullet points
+  "correctScore": {                // exact-scoreline companion, see rule 5b; null only if predictions is empty
+    "home": number,                // integer >= 0
+    "away": number,                // integer >= 0
+    "confidence": number,          // honest exact-score probability, never above 30
+    "reasoning": string            // 1-2 plain-text sentences
+  } | null
 }`;
 
 export type GenerationTier = "FEATURED" | "GENIUS" | "BANKER" | "VIP" | "PREMIUM" | "TODAY";
@@ -990,7 +1018,27 @@ export function checkPredictionOutput(d: MatchDigest, label: string, result: AIP
     verdictWords: first ? verdictKeywords(String(first.marketType ?? ""), first.selection, d.fixture.home, d.fixture.away) : [],
   });
   if (issues.length) console.warn(`[ai] ${label}: narrative lint ${issues.map((i) => `${i.code} (${i.field})`).join(", ")}`);
-  return { ...result, output: linted.output };
+  // The correct-score companion passes the same certainty and house-voice
+  // scans as the primary reasoning, and must still agree with the primary
+  // that survived the passes above. A failure drops the companion alone:
+  // it is a secondary reading, and losing the primary pick over it would
+  // throw away a paid-for analysis for a scoreline.
+  let output = linted.output;
+  if (output.correctScore) {
+    const primary = output.predictions?.[0];
+    const usable = primary ? usableCorrectScore(output.correctScore, [primary]) : null;
+    const scan = { reasoning: output.correctScore.reasoning };
+    const violations = usable
+      ? [...scanDraftForCertainty(scan), ...scanDraftForInternalTerminology(scan)]
+      : [];
+    if (!usable || violations.length) {
+      console.warn(`[ai] ${label}: correct-score companion dropped (${usable ? "prose scan" : "malformed or contradicts the primary pick"})`);
+      output = { ...output, correctScore: null };
+    } else {
+      output = { ...output, correctScore: usable };
+    }
+  }
+  return { ...result, output };
 }
 
 /**
@@ -1000,7 +1048,14 @@ export function checkPredictionOutput(d: MatchDigest, label: string, result: AIP
  */
 export function parsePredictionOutput(text: string): AIPredictionOutput {
   const cleaned = text.replace(/^```json\s*|^```\s*|```$/gim, "").trim();
-  return JSON.parse(cleaned) as AIPredictionOutput;
+  const output = JSON.parse(cleaned) as AIPredictionOutput;
+  // The companion is validated here, at the boundary: malformed, dishonestly
+  // confident, or contradicting the primary pick / over-under call means it
+  // is dropped. It never makes the whole answer unparseable — the primary
+  // pick stands exactly as it would have without the extra field.
+  const primary = Array.isArray(output.predictions) ? output.predictions[0] : undefined;
+  output.correctScore = primary ? usableCorrectScore(output.correctScore, [primary]) : null;
+  return output;
 }
 
 /**

@@ -14,6 +14,7 @@ import { setPredictionCategories } from "@/lib/predictions";
 import { GOALS_GENERATED_PROVENANCE, GOALS_MIN_CONFIDENCE, pickGoalsDraft } from "@/lib/goalsGeneration";
 import { isValidSelection, deriveMarketAndPick, deriveOverUnderText, type MarketType, type Selection } from "@/lib/markets";
 import { buildAnalysis } from "@/lib/predictionAnalysis";
+import { usableCorrectScore } from "@/lib/correctScoreCompanion";
 import { resolveGenerationRisk } from "@/lib/ai/generationRisk";
 import { proseViolations, describeProseViolations } from "@/lib/ai/proseGate";
 import { oddsForRows } from "@/lib/reviewQueue";
@@ -193,7 +194,17 @@ export async function rewritePrediction(opts: {
   // The same prose gate first-pass generation applies (certainty language,
   // house terminology, narrated reviewer notes). Checked BEFORE anything is
   // archived or written, so a rejected rewrite leaves the draft untouched.
-  const violations = proseViolations({ matchPreview: output.matchPreview, keyFactors: output.keyFactors, reasoning: draft.reasoning });
+  // The companion moves with the draft it was written beside: re-checked
+  // against the draft actually kept (a re-pick may keep a different market)
+  // and dropped for a paid-only row. Its reasoning joins the prose gate.
+  const paidOnlyRow = prediction.categories.length > 0
+    && prediction.categories.every((c) => c.category === "VIP" || c.category === "PREMIUM");
+  output.correctScore = paidOnlyRow ? null : usableCorrectScore(output.correctScore, [draft]);
+  const violations = proseViolations({
+    matchPreview: output.matchPreview,
+    keyFactors: output.keyFactors,
+    reasoning: [draft.reasoning, output.correctScore?.reasoning].filter(Boolean).join("\n\n"),
+  });
   if (violations.length) {
     throw new RewriteError(
       `The new draft used wording that cannot be published (${describeProseViolations(violations)}); the draft is unchanged. Request the rewrite again.`,
