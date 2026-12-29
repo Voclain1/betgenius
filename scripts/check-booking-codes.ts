@@ -25,3 +25,8 @@ console.log("check-booking-codes PASS");
 
 assert.ok(strip.includes('category==="VIP"') && strip.includes("Sign up free"),"VIP only + Banker locked");
 assert.ok(!cat.includes('cat === "FEATURED" && <BookingCodesStrip') && !cat.includes('cat === "TODAY" && <BookingCodesStrip'));
+const banner = readFileSync("src/components/BankerFreeUnlockBanner.tsx","utf8");
+assert.ok(cat.includes("{needsRegistration && <BankerFreeUnlockBanner />}"), "banner only when logged-out Banker gate applies");
+assert.ok(banner.includes("completely free") && banner.includes("No payment"), "banner says unlocking is free, not paid");
+assert.ok(banner.includes("/register?callbackUrl=/predictions/banker") && banner.includes("/login?callbackUrl=/predictions/banker"), "banner returns visitor to Banker after auth");
+assert.ok(strip.includes("/register?callbackUrl=/predictions/banker"), "locked codes strip returns visitor to Banker after signup");
