@@ -129,7 +129,7 @@ async function main() {
   const describe = (e: MetadataRoute.Sitemap[number]) => `${e.url} | ${lastmodOf(e)} | ${e.changeFrequency ?? ""} | ${e.priority ?? ""}`;
   const ORDERED_TYPES = new Set<SitemapType>(["static", "categories", "cups"]);
 
-  const ADDED_SINCE_FREEZE = (url: string) => /^\/(guides(\/[a-z0-9-]+)?|odds-calculator)$/.test(new URL(url).pathname);
+  const ADDED_SINCE_FREEZE = (url: string) => /^\/(guides(\/[a-z0-9-]+)?|odds-calculator|booking-codes(\/(sportybet|bet9ja|betking|1xbet))?)$/.test(new URL(url).pathname);
   // Category-sitemap entries changed on purpose after the freeze: the weekend
   // and midweek pages (added; gate in scripts/check-period-predictions.ts),
   // and Bet of the Day, now listed only while its pick has not kicked off,
@@ -150,7 +150,8 @@ async function main() {
         .filter((e) => type !== "categories" || !CATEGORY_ADDED_SINCE_FREEZE(e.url))
         .map(describe);
       // Static pages added on purpose after the legacy copy was frozen: the
-      // guides (#39) and the odds calculator (SEO-403); in categories, the
+      // guides (#39), the odds calculator (SEO-403) and the booking-code
+      // pages (#323, entries asserted in check-booking-codes.ts); in categories, the
       // weekend and midweek pages. Parity holds for everything else, in order.
       const actual = fresh
         .filter((e) => type !== "static" || !ADDED_SINCE_FREEZE(e.url))

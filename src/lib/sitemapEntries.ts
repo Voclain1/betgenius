@@ -15,6 +15,7 @@ import { GUIDES } from "@/content/guides";
 import { sitemapType, type SitemapType } from "@/lib/sitemapXml";
 import { isFreeTierRow, isStraightWinSelection } from "@/lib/marketHubs";
 import { isEvergreenCategory, isEvergreenMarketHub } from "@/lib/searchLandingPolicy";
+import { BOOKMAKER_PAGES, PUBLIC_BOOKING_EXCLUDED_CATEGORIES, bookmakerPagePath } from "@/lib/bookingCodePages";
 
 // One builder per child sitemap (/sitemaps/<type>.xml), each reading only what
 // its own URLs need. There used to be a single function that read every
@@ -103,15 +104,47 @@ function staticPagesFor(type: SitemapType): MetadataRoute.Sitemap {
 }
 
 async function staticEntries(): Promise<MetadataRoute.Sitemap> {
-  const [latest, settled] = await Promise.all([
+  const [latest, settled, publicCodes] = await Promise.all([
     prisma.prediction.aggregate({ where: { status: "PUBLISHED" }, _max: { publishedAt: true } }),
     getSettledTotals(),
+    // Public booking-code pages: same FREE-only, no-Banker/VIP/Premium,
+    // active-and-unexpired filter as the pages themselves, so lastModified
+    // only ever moves when a code a visitor can see is published.
+    prisma.bookingCode
+      .findMany({
+        where: {
+          active: true,
+          audience: "FREE",
+          category: { notIn: [...PUBLIC_BOOKING_EXCLUDED_CATEGORIES] },
+          expiresAt: { gt: new Date() },
+        },
+        select: { bookmaker: true, createdAt: true },
+      })
+      .catch(() => []),
   ]);
 
   const entries: MetadataRoute.Sitemap = [
     { url: absoluteUrl("/"), lastModified: latest._max.publishedAt ?? undefined, changeFrequency: "daily", priority: 1 },
     ...staticPagesFor("static"),
   ];
+
+  // Booking-code hub + one page per bookmaker: indexable every day (the
+  // how-to content is evergreen), daily changeFrequency, lastModified from
+  // the newest public code for that page.
+  entries.push({
+    url: absoluteUrl("/booking-codes"),
+    lastModified: maxDate(publicCodes.map((c) => c.createdAt)),
+    changeFrequency: "daily",
+    priority: 0.8,
+  });
+  for (const bookmaker of BOOKMAKER_PAGES) {
+    entries.push({
+      url: absoluteUrl(bookmakerPagePath(bookmaker.slug)),
+      lastModified: maxDate(publicCodes.filter((c) => c.bookmaker === bookmaker.id).map((c) => c.createdAt)),
+      changeFrequency: "daily",
+      priority: 0.8,
+    });
+  }
   entries.push(...GUIDES.map((guide) => ({ url: absoluteUrl(`/guides/${guide.slug}`), lastModified: new Date(`${guide.reviewedAt}T00:00:00Z`), changeFrequency: "monthly" as const, priority: 0.7 })));
 
   // Track record — only when it clears the same sample-size gate that makes
