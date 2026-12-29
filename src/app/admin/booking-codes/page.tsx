@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-type Row = { id: string; bookmaker: string; code: string; label: string; audience: string; totalOdds: number | null; validFor: string; expiresAt: string; active: boolean };
+type Row = { id: string; bookmaker: string; code: string; label: string; audience: string; category: string; totalOdds: number | null; validFor: string; expiresAt: string; active: boolean };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
 export default function AdminBookingCodes() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [form, setForm] = useState({ bookmaker: "SPORTYBET", code: "", label: "Daily multi", audience: "FREE", totalOdds: "", validFor: today(), expiresAt: "" });
+  const [form, setForm] = useState({ bookmaker: "SPORTYBET", code: "", label: "Banker", audience: "FREE", category: "BANKER", totalOdds: "", validFor: today(), expiresAt: "" });
   const [msg, setMsg] = useState("");
   const load = async () => setRows((await fetch("/api/admin/booking-codes").then((r) => r.json())).codes ?? []);
   useEffect(() => { load(); }, []);
@@ -23,7 +23,7 @@ export default function AdminBookingCodes() {
       <div className="grid gap-3 sm:grid-cols-3">
         <label>Bookmaker<select className={field} value={form.bookmaker} onChange={(e) => setForm({ ...form, bookmaker: e.target.value })}><option value="SPORTYBET">SportyBet</option><option value="BET9JA">Bet9ja</option><option value="BETKING">BetKing</option><option value="1XBET">1xBet</option></select></label>
         <label>Audience<select className={field} value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}><option value="FREE">Free</option><option value="VIP">VIP</option><option value="PREMIUM">Premium only</option></select></label>
-        <label>Label<input className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+        <label>Category<select className={field} value={form.category} onChange={(e)=>setForm({...form,category:e.target.value,label:e.target.options[e.target.selectedIndex].text})}><option value="GENIUS">Genius</option><option value="GOALS">Goals</option><option value="BTTS">BTTS</option><option value="DOUBLE_CHANCE">Double Chance</option><option value="BANKER">Banker</option><option value="VIP">VIP</option><option value="PREMIUM">Premium</option></select></label><label>Label<input className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
         <label>Booking code<input className={field} placeholder="Paste code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
         <label>Total odds (optional)<input className={field} inputMode="decimal" placeholder="e.g. 4.50" value={form.totalOdds} onChange={(e) => setForm({ ...form, totalOdds: e.target.value })} /></label>
         <label>Valid for (Lagos date)<input type="date" className={field} value={form.validFor} onChange={(e) => setForm({ ...form, validFor: e.target.value })} /></label>
@@ -33,7 +33,7 @@ export default function AdminBookingCodes() {
       {msg && <p className="text-sm">{msg}</p>}
       <div className="space-y-2">{rows.map((r) => (
         <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border p-3">
-          <span><strong>{r.bookmaker}</strong> · {r.audience} · {r.label} · <span className="font-mono font-bold">{r.code}</span>{r.totalOdds ? ` · ${r.totalOdds}` : ""} · {r.validFor.slice(0, 10)} · {r.active ? "live" : "off"}</span>
+          <span><strong>{r.bookmaker}</strong> · {r.category} · {r.audience} · {r.label} · <span className="font-mono font-bold">{r.code}</span>{r.totalOdds ? ` · ${r.totalOdds}` : ""} · {r.validFor.slice(0, 10)} · {r.active ? "live" : "off"}</span>
           <button className="btn" onClick={() => toggle(r)}>{r.active ? "Switch off" : "Switch on"}</button>
         </div>))}</div>
     </div>

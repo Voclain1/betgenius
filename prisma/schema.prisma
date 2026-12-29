@@ -1567,6 +1567,7 @@ model BookingCode {
   code       String
   label      String
   audience   String // FREE | VIP | PREMIUM
+  category   String @default("BANKER") // GENIUS|GOALS|BTTS|DOUBLE_CHANCE|BANKER|VIP|PREMIUM
   totalOdds  Float?
   validFor   DateTime // Lagos calendar day, stored midnight UTC
   expiresAt  DateTime
@@ -1575,6 +1576,6 @@ model BookingCode {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  @@unique([bookmaker, audience, validFor])
+  @@unique([bookmaker, audience, category, validFor])
   @@index([active, expiresAt, audience])
 }

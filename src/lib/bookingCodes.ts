@@ -10,6 +10,9 @@ export const BOOKMAKERS = [
 ] as const;
 export type BookingBookmaker = (typeof BOOKMAKERS)[number]["id"];
 export type BookingAudience = "FREE" | "VIP" | "PREMIUM";
+export const BOOKING_CATEGORIES = ["GENIUS","GOALS","BTTS","DOUBLE_CHANCE","BANKER","VIP","PREMIUM"] as const;
+export type BookingCategory = typeof BOOKING_CATEGORIES[number];
+export const bookingCategoryLabel = (c:string)=>({GENIUS:"Genius",GOALS:"Goals",BTTS:"BTTS",DOUBLE_CHANCE:"Double Chance",BANKER:"Banker",VIP:"VIP",PREMIUM:"Premium"} as Record<string,string>)[c]??c;
 export const BOOKING_AUDIENCES: BookingAudience[] = ["FREE", "VIP", "PREMIUM"];
 
 /** Audiences a viewer may see: Premium sees all, VIP never Premium codes. */

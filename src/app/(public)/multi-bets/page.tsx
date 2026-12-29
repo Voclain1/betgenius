@@ -137,7 +137,7 @@ export default async function MultiBetsPage() {
         }
       />
 
-      <BookingCodesStrip />
+      <BookingCodesStrip category="BANKER" />
       {bookmakers.length > 0 && <AffiliateDisclosure compact />}
 
       {combos.length === 0 ? (

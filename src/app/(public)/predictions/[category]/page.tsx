@@ -322,7 +322,7 @@ export default async function CategoryPage(
       <FeedDayTabs basePath={`/predictions/${slug}`} active={day} />
       {canView && <PredictionDiscovery params={searchParams} basePath={`/predictions/${slug}`} category={cat} fallbackDay={day} results={hasDiscoveryFilters(searchParams)} />}
       {/* Booking codes at the top, just before the first tip (Voclain, 29 Dec 2026). */}
-      {day === "today" && !paidCovered && <BookingCodesStrip />}
+      {day === "today" && ["GENIUS","GOALS","BANKER","VIP","PREMIUM"].includes(cat) && <BookingCodesStrip category={cat as any} />}
       {canView && hasDiscoveryFilters(searchParams) ? null : cat === "TODAY" ? (
         <>
           <TodayPredictionsGuide dateLabel={dateLabel} day={day} />

@@ -14,6 +14,7 @@ import { lagosDayLabel } from "@/lib/lagosDate";
 import { feedDayOffset, feedDayText, feedDayTitle } from "@/lib/feedDays";
 import { DoubleChancePredictionsEvidence, DoubleChancePredictionsGuide } from "@/components/DoubleChancePredictionsGuide";
 import { JsonLd, breadcrumbJsonLd, fixtureSample, sportsEventsForFixtures } from "@/lib/seo";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { MarketChips } from "@/components/MarketChips";
 import { shouldIndexMarketHub } from "@/lib/searchLandingPolicy";
 
@@ -112,6 +113,7 @@ export default async function DoubleChancePage({ searchParams }: { searchParams?
         ]}
       />
       <MarketChips active="DOUBLE_CHANCE" />
+      {day==="today" && <BookingCodesStrip category="DOUBLE_CHANCE" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
         intro=<DoubleChancePredictionsGuide />

@@ -14,6 +14,7 @@ import { lagosDayLabel } from "@/lib/lagosDate";
 import { feedDayOffset, feedDayText, feedDayTitle } from "@/lib/feedDays";
 import { BttsPredictionsEvidence, BttsPredictionsGuide } from "@/components/BttsPredictionsGuide";
 import { JsonLd, breadcrumbJsonLd, fixtureSample, sportsEventsForFixtures } from "@/lib/seo";
+import { BookingCodesStrip } from "@/components/BookingCodesStrip";
 import { MarketChips } from "@/components/MarketChips";
 import { shouldIndexMarketHub } from "@/lib/searchLandingPolicy";
 
@@ -112,6 +113,7 @@ export default async function BttsPage({ searchParams }: { searchParams?: { date
         ]}
       />
       <MarketChips active="BTTS" />
+      {day==="today" && <BookingCodesStrip category="BTTS" />}
       <PredictionViewSwitch
         tabs={<FeedDayTabs basePath={PATH} active={day} />}
         intro=<BttsPredictionsGuide />
