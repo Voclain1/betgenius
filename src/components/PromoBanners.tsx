@@ -58,7 +58,8 @@ export function PromoBanner({ placement, variant = "inline" }: { placement?: str
           <Link key={cta.label} href="/pricing" className={`btn justify-center px-5 py-2.5 font-bold hover:opacity-90 ${cta.tier === "VIP" ? "bg-vip text-black" : "bg-premium text-white"}`}>{cta.label}</Link>
         ))}
       </div>
-      <p className="mt-3 text-xs text-gray-400">VIP <span data-local-price={PLAN_PRICING.VIP.ngn}>{formatNgn(PLAN_PRICING.VIP.ngn)}</span>{" · "}Premium <span data-local-price={PLAN_PRICING.PREMIUM.ngn}>{formatNgn(PLAN_PRICING.PREMIUM.ngn)}</span>{" / 30 days · no auto-renewal"}</p>
+      <p className="mt-3 text-xs text-gray-400">VIP <span data-local-price={PLAN_PRICING.VIP.ngn}>{formatNgn(PLAN_PRICING.VIP.ngn)}</span>/month{" · "}Premium <span data-local-price={PLAN_PRICING.PREMIUM.ngn}>{formatNgn(PLAN_PRICING.PREMIUM.ngn)}</span>/month</p>
+      <p className="mt-1 text-xs text-gray-400">2-week, 6-month and yearly plans available · no auto-renewal</p>
       <p className="mt-2 text-xs text-gray-500">{copy.foot}</p>
     </section>
   );
@@ -89,7 +90,7 @@ const PROMO_SCRIPT = `
         if(ngn===24900) el.textContent=priceText.PREMIUM;
       });
       var sp=document.getElementById("promo-sticky-price");
-      if(sp) sp.textContent=(sp.getAttribute("data-tier")==="VIP"?priceText.PREMIUM:priceText.VIP)+" / 30 days \\u00B7 no auto-renewal";
+      if(sp) sp.textContent=(sp.getAttribute("data-tier")==="VIP"?priceText.PREMIUM:priceText.VIP)+"/month \\u00B7 other plans available";
     };
     if(cur!=="NGN"){
       fetch("/api/fx").then(function(r){return r.ok?r.json():null;}).then(function(j){

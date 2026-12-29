@@ -37,7 +37,7 @@ export default function StickyPromo() {
     <div className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-3 rounded-2xl border border-brand-border bg-brand-card/95 px-4 py-3 shadow-2xl backdrop-blur sm:hidden">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-gray-100">{vipOnly ? "◆ Go Premium" : "★ Unlock VIP picks"}</p>
-        <p className="text-xs text-gray-400">{price} / 30 days · no auto-renewal</p>
+        <p className="text-xs text-gray-400">{price}/month · other plans available</p>
       </div>
       <Link
         href="/pricing"

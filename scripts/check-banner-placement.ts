@@ -9,6 +9,7 @@ for (const h of ["BET SMARTER. PLAY WITH BETTER INSIGHT.","NOT EVERY PICK MAKES 
 check("benefits sold", ["Daily ranked picks","Odds shown","Clear reasoning","Private Telegram channel","Results settled in public"].every(x=>banner.includes(x)));
 check("copies rotate", banner.includes("PROMO_COPIES[(day + offset) % PROMO_COPIES.length]"));
 check("no guaranteed/sure claim", !/guaranteed odds|sure odds|100%|fixed game/i.test(banner));
+check("monthly prices + other plans note", banner.includes("/month") && banner.includes("2-week, 6-month and yearly plans available"));
 check("honest disclaimer kept", banner.includes("No guarantees") && banner.includes("Play responsibly"));
 check("no banner above tips on category", !category.includes('placement="predictions-category"'));
 check("mid-feed promo wired", category.includes("predictions-category-mid") && list.includes("midFeedPromo"));
