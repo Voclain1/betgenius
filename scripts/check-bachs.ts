@@ -42,7 +42,7 @@ async function main() {
 
   // --- References / amounts / URLs.
   const ref = newBachsReference("PREMIUM");
-  assert.match(ref, /^bc_PREMIUM_p2_[0-9a-f]{32}$/);
+  assert.match(ref, /^bc_PREMIUM_p3_30d_[0-9a-f]{32}$/);
   assert.equal(tierFromBachsReference(ref), "PREMIUM");
   assert.equal(attemptOrigin(ref, "u1"), "CHECKOUT");
   assert.equal(paymentProviderName("bachs"), "Bachs");
@@ -65,7 +65,7 @@ async function main() {
   };
   const good = {
     checkout_id: "chk_1", status: "completed", payment_status: "succeeded",
-    amount: "29900.00", currency: "NGN", reference: ref, recurring: null,
+    amount: "24900.00", currency: "NGN", reference: ref, recurring: null,
     customer_details: { email: "A@x.com" }, metadata: { userId: "u1", tier: "PREMIUM" },
   };
   assert.deepEqual(bachsMismatches(good, intent), []);

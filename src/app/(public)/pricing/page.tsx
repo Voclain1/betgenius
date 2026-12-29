@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PLAN_PRICING, PLAN_TIERS, formatNgn, formatUsd, type PaidTier } from "@/lib/pricing";
+import { PLAN_DURATIONS, PLAN_TIERS, formatNgn, formatUsd, planDurationLabel, priceFor, type PaidTier, type PlanDuration } from "@/lib/pricing";
 import { trackEvent } from "@/lib/clientAnalytics";
 import { CurrencySwitcher, useDisplayCurrency } from "@/components/CurrencySwitcher";
 
@@ -16,7 +16,7 @@ const tiers = PLAN_TIERS;
 
 type Method = "BACHS" | "PAYSTACK" | "KORAPAY" | "FLUTTERWAVE" | "BANK" | "USDT";
 
-function methodCopy(method: Method, tier: PaidTier, usdtNetwork: string): { title: string; detail: string } {
+function methodCopy(method: Method, tier: PaidTier, duration: PlanDuration, usdtNetwork: string): { title: string; detail: string } {
   switch (method) {
     case "BACHS":
       return { title: "Bachs", detail: "Pay on Bachs' secure checkout. Unlocks as soon as it's confirmed." };
@@ -27,9 +27,9 @@ function methodCopy(method: Method, tier: PaidTier, usdtNetwork: string): { titl
     case "FLUTTERWAVE":
       return { title: "Flutterwave", detail: "Pay on Flutterwave's secure checkout. Unlocks as soon as it's confirmed." };
     case "BANK":
-      return { title: "Direct bank transfer", detail: `Pay ${formatNgn(PLAN_PRICING[tier].ngn)} into our registered business account using any banking app. Access unlocks after we verify the transfer.` };
+      return { title: "Direct bank transfer", detail: `Pay ${formatNgn(priceFor(tier, duration).ngn)} into our registered business account using any banking app. Access unlocks after we verify the transfer.` };
     case "USDT":
-      return { title: `USDT (${usdtNetwork})`, detail: `Pay ${formatUsd(PLAN_PRICING[tier].usd)} in USDT. Unlocks once we confirm, usually within a few hours.` };
+      return { title: `USDT (${usdtNetwork})`, detail: `Pay ${formatUsd(priceFor(tier, duration).usd)} in USDT. Unlocks once we confirm, usually within a few hours.` };
   }
 }
 
@@ -44,6 +44,7 @@ export default function Pricing() {
   const [methods, setMethods] = useState<Method[]>([]);
   const [usdtNetwork, setUsdtNetwork] = useState("TRC20");
   const [choosing, setChoosing] = useState<PaidTier | null>(null);
+  const [duration, setDuration] = useState<PlanDuration>("30d");
   const { currency, setCurrency, localEstimate } = useDisplayCurrency();
   // Bachs is the main processor: it gets the prominent panel, every other
   // enabled method sits in a closed disclosure below it. If Bachs is ever
@@ -97,11 +98,11 @@ export default function Pricing() {
       const res = await fetch(manual ? "/api/payments/manual" : `/api/payments/${method.toLowerCase()}/initialize`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(manual ? { tier, method } : { tier }),
+        body: JSON.stringify(manual ? { tier, method, duration } : { tier, duration }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || "Failed to start checkout");
-      trackEvent("begin_checkout", checkoutAnalytics(tier, method));
+      trackEvent("begin_checkout", checkoutAnalytics(tier, method, duration));
       if (manual) router.push(`/pay/${j.id}`);
       else window.location.href = j.authorization_url;
     } catch (e: any) {
@@ -118,14 +119,14 @@ export default function Pricing() {
       const res = await fetch("/api/subscription/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tier }),
+        body: JSON.stringify({ tier, duration }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error?.formErrors?.[0] || "Failed to initialize");
       trackEvent("begin_checkout", {
         currency: "NGN",
-        value: PLAN_PRICING[tier].ngn,
-        items: [{ item_id: tier, item_name: `BetGenius ${tier}`, price: PLAN_PRICING[tier].ngn, quantity: 1 }],
+        value: priceFor(tier, duration).ngn,
+        items: [{ item_id: `${tier}_${duration}`, item_name: `BetGenius ${tier} ${duration}`, price: priceFor(tier, duration).ngn, quantity: 1 }],
       });
       window.location.href = j.authorization_url;
     } catch (e: any) {
@@ -144,11 +145,11 @@ export default function Pricing() {
           Sharper picks. Deeper analysis. One simple price.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-gray-300">
-          Choose VIP or Premium for 30 days of additional prediction categories and analysis tools.
+          Choose VIP or Premium for 2 weeks, a month, 6 months or a year of additional prediction categories and analysis tools.
           One payment, one access period — no automatic renewal, nothing charged again behind your back.
         </p>
         <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-gray-200">
-          <li>✓ 30-day access</li>
+          <li>✓ 2 weeks to 1 year</li>
           <li>✓ No automatic renewal</li>
           <li>✓ Secure checkout</li>
           <li>✓ Unlocks on confirmation</li>
@@ -165,11 +166,27 @@ export default function Pricing() {
       )}
       {err && <div className="card text-red-400">{err}</div>}
 
+      {/* Duration selector: one choice drives both cards and checkout. */}
+      <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Access duration">
+        {PLAN_DURATIONS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setDuration(d.id)}
+            aria-pressed={duration === d.id}
+            className={`rounded-full border px-4 py-2 text-sm font-bold transition ${duration === d.id ? "border-brand bg-brand text-black" : "border-brand-border text-gray-300 hover:border-brand/60"}`}
+          >
+            {d.label}
+            {d.saving && <span className={`ml-2 text-xs font-semibold ${duration === d.id ? "text-black/70" : "text-brand"}`}>{d.saving}</span>}
+          </button>
+        ))}
+      </div>
+
       {/* Plan cards: Premium is the anchor — elevated, ringed, badged —
           VIP stays clean beside it. Prices come from lib/pricing only. */}
       <div className="grid items-stretch gap-5 md:grid-cols-2">
         {tiers.map((t) => {
-          const price = PLAN_PRICING[t.id];
+          const price = priceFor(t.id, duration);
           const featured = t.id === "PREMIUM";
           return (
             <div
@@ -195,7 +212,7 @@ export default function Pricing() {
                 <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">
                   {localEstimate(price.ngn) ?? formatNgn(price.ngn)}
                 </span>
-                <span className="text-sm text-gray-400">/ 30 days</span>
+                <span className="text-sm text-gray-400">/ {planDurationLabel(duration)}</span>
               </div>
               <div className="mt-1 text-sm text-gray-400">
                 {localEstimate(price.ngn)
@@ -215,7 +232,7 @@ export default function Pricing() {
                 onClick={() => choose(t.id)}
                 className={`btn mt-5 w-full justify-center py-3 sm:mt-8 text-base font-bold disabled:opacity-50 ${featured ? "bg-premium text-white hover:opacity-90" : "btn-primary"}`}
               >
-                {busy === t.id ? "Redirecting…" : `Get ${t.name} — 30 days`}
+                {busy === t.id ? "Redirecting…" : `Get ${t.name} — ${planDurationLabel(duration)}`}
               </button>
               <p className="mt-3 text-center text-xs text-gray-500">
                 Secure checkout · No automatic renewal · Access stops on its own
@@ -236,7 +253,7 @@ export default function Pricing() {
             { title: "Results settled in public", body: "Every published pick is settled openly on our track record page — wins and losses, nothing quietly deleted.", href: "/track-record", cta: "See the track record" },
             { title: "Free cards every day", body: "Genius, Goals, Best of the Day and Banker cards post free daily on Telegram from 8am Nigerian time. Judge us before you pay.", href: "https://t.me/betgenius_ng", cta: "Join @betgenius_ng" },
             { title: "Secure, named processors", body: "Payments run on Bachs or Paystack secure checkout. BetGenius never sees your card or bank details.", href: "#pay-with", cta: "How payment works" },
-            { title: "No auto-renewal trap", body: "One payment, 30 days, then access stops on its own. Nothing is charged again and there is no plan to cancel.", href: "/methodology", cta: "Our methodology" },
+            { title: "No auto-renewal trap", body: "One payment for the period you choose, then access stops on its own. Nothing is charged again and there is no plan to cancel.", href: "/methodology", cta: "Our methodology" },
           ].map((item) => (
             <div key={item.title} className="rounded-2xl border border-brand-border p-5">
               <p className="font-bold text-gray-100"><span aria-hidden="true" className="text-brand">✓ </span>{item.title}</p>
@@ -255,7 +272,7 @@ export default function Pricing() {
         <h2 className="text-lg font-bold text-gray-100">Payment questions, answered</h2>
         {[
           ["What happens right after I pay?", "Your plan unlocks as soon as Bachs or Paystack confirms the payment — usually within a minute, even if you close the page. Sign in and your VIP or Premium categories are open."],
-          ["Will I be charged again next month?", "No. There is no automatic renewal and no card kept on file by BetGenius. After 30 days access stops on its own; renew only if you choose to."],
+          ["Will I be charged again when my period ends?", "No. There is no automatic renewal and no card kept on file by BetGenius. When your chosen period ends, access stops on its own; renew only if you choose to."],
           ["I paid but access has not opened. What do I do?", "Wait a few minutes and refresh while signed in. If it is still locked, contact support with your payment reference — every payment is recorded and can be traced and applied to your account."],
           ["Can I pay without a card?", "Yes. Bachs checkout offers bank transfer, OPay, mobile money (including Kenya and Ghana) and crypto, and direct bank transfer is available on this page."],
           ["Is BetGenius a bookmaker?", "No. BetGenius sells football analysis and predictions. We do not accept bets or hold betting balances — you place any bets with your own bookmaker."],
@@ -281,12 +298,12 @@ export default function Pricing() {
           <div className="mx-6 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-border px-5 py-4 sm:mx-8">
             <p className="text-sm text-gray-300">
               <span className="font-bold text-gray-100">{choosing === "PREMIUM" ? "Premium" : "VIP"}</span>
-              {" "}· 30 days · No automatic renewal
+              {" "}· {planDurationLabel(duration)} · No automatic renewal
             </p>
             <p className="text-right">
-              <span className="block text-2xl font-extrabold">{formatNgn(PLAN_PRICING[choosing].ngn)}</span>
-              {localEstimate(PLAN_PRICING[choosing].ngn) && (
-                <span className="block text-xs text-gray-400">{localEstimate(PLAN_PRICING[choosing].ngn)} · final amount at checkout</span>
+              <span className="block text-2xl font-extrabold">{formatNgn(priceFor(choosing, duration).ngn)}</span>
+              {localEstimate(priceFor(choosing, duration).ngn) && (
+                <span className="block text-xs text-gray-400">{localEstimate(priceFor(choosing, duration).ngn)} · final amount at checkout</span>
               )}
             </p>
           </div>
@@ -299,14 +316,14 @@ export default function Pricing() {
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
                     {primaryMethod === "BACHS" ? "Recommended" : "Pay online"}
                   </p>
-                  <h3 className="mt-1 text-2xl font-extrabold">{methodCopy(primaryMethod, choosing, usdtNetwork).title}</h3>
+                  <h3 className="mt-1 text-2xl font-extrabold">{methodCopy(primaryMethod, choosing, duration, usdtNetwork).title}</h3>
                 </div>
                 <span className="text-sm font-semibold text-brand">Fastest unlock →</span>
               </div>
               <p className="mt-3 max-w-xl text-sm leading-6 text-gray-300">
                 {primaryMethod === "BACHS"
                   ? "Pay by card, bank transfer, OPay, mobile money or crypto on Bachs' secure checkout — including mobile money in Kenya, Ghana and other supported countries, shown in your local currency where available. Your plan unlocks as soon as payment is confirmed, even if you close the page."
-                  : methodCopy(primaryMethod, choosing, usdtNetwork).detail}
+                  : methodCopy(primaryMethod, choosing, duration, usdtNetwork).detail}
               </p>
               {primaryMethod === "BACHS" && (
                 <ul className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-gray-200">
@@ -321,7 +338,7 @@ export default function Pricing() {
                 onClick={() => pay(choosing, primaryMethod)}
                 className="btn btn-primary mt-6 w-full justify-center py-3.5 text-base font-bold disabled:opacity-50"
               >
-                {busy === choosing ? "Opening secure checkout…" : `Pay ${primaryMethod === "BACHS" ? (localEstimate(PLAN_PRICING[choosing].ngn) ?? formatNgn(PLAN_PRICING[choosing].ngn)) : formatNgn(PLAN_PRICING[choosing].ngn)} with ${methodCopy(primaryMethod, choosing, usdtNetwork).title}`}
+                {busy === choosing ? "Opening secure checkout…" : `Pay ${primaryMethod === "BACHS" ? (localEstimate(priceFor(choosing, duration).ngn) ?? formatNgn(priceFor(choosing, duration).ngn)) : formatNgn(priceFor(choosing, duration).ngn)} with ${methodCopy(primaryMethod, choosing, duration, usdtNetwork).title}`}
               </button>
               <p className="mt-3 text-center text-xs text-gray-500">
                 BetGenius never sees your card or bank details.
@@ -334,7 +351,7 @@ export default function Pricing() {
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-gray-500">Other ways to pay</p>
                 <div className="mt-3 space-y-2">
                   {alternativeMethods.map((m) => {
-                    const copy = methodCopy(m, choosing, usdtNetwork);
+                    const copy = methodCopy(m, choosing, duration, usdtNetwork);
                     return (
                       <details key={m} className="group rounded-xl border border-brand-border">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-gray-200 [&::-webkit-details-marker]:hidden">
@@ -376,7 +393,7 @@ export default function Pricing() {
       <section className="card space-y-3 p-6 sm:p-8">
         <h2 className="text-lg font-bold">Before choosing a plan</h2>
         <p className="text-sm leading-6 text-gray-300">VIP adds the VIP prediction category plus Bet Builder and StatsPad. Premium includes the VIP features, Premium-category selections, deeper match previews and priority support. Paid access provides analysis; it does not guarantee that any prediction will win.</p>
-        <p className="text-sm leading-6 text-gray-300">Review the public <Link href="/track-record" className="text-brand hover:underline">prediction track record</Link> and <Link href="/methodology" className="text-brand hover:underline">methodology</Link> before paying. Access runs for 30 days from payment and then stops on its own — nothing is charged automatically and there is no plan to cancel. Access remains subject to the current subscription terms.</p>
+        <p className="text-sm leading-6 text-gray-300">Review the public <Link href="/track-record" className="text-brand hover:underline">prediction track record</Link> and <Link href="/methodology" className="text-brand hover:underline">methodology</Link> before paying. Access runs for the period you chose from payment and then stops on its own — nothing is charged automatically and there is no plan to cancel. Access remains subject to the current subscription terms.</p>
         <p className="text-xs leading-5 text-gray-500">Only bet with money you can afford to lose. See our <Link href="/responsible-gambling" className="text-brand hover:underline">responsible gambling guidance</Link>.</p>
       </section>
     </div>

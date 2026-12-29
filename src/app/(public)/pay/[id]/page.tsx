@@ -49,7 +49,7 @@ export default async function PayPage({ params }: { params: { id: string } }) {
       <div className="space-y-3">
         <Link href="/pricing" className="inline-block text-sm font-semibold text-brand">← Back to plans</Link>
         <h1 className="text-3xl font-bold tracking-tight">Pay for {name} {usdt ? "with USDT" : "by bank transfer"}</h1>
-        <div className="rounded-2xl border border-brand/40 bg-brand/5 p-5"><p className="text-sm text-gray-400">{name} · 30-day access</p><p className="mt-2 text-4xl font-bold tracking-tight">{amount}</p><p className="mt-2 text-sm text-gray-400">One-time payment · Access after verification</p></div>
+        <div className="rounded-2xl border border-brand/40 bg-brand/5 p-5"><p className="text-sm text-gray-400">{name} · {row.durationDays}-day access</p><p className="mt-2 text-4xl font-bold tracking-tight">{amount}</p><p className="mt-2 text-sm text-gray-400">One-time payment · Access after verification</p></div>
       </div>
 
       {!usdt && <p className="text-sm leading-6 text-gray-300">Pay by direct transfer from any banking app. Confirm that the recipient name matches the business account shown below before sending. No card details are needed.</p>}

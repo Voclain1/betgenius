@@ -6,7 +6,7 @@ import { hasValidMutationOrigin } from "@/lib/requestSecurity";
 import { enabledMethods } from "@/lib/payments/methods";
 import { initializeBachs } from "@/lib/payments/bachs";
 
-const Body = z.object({ tier: z.enum(["VIP", "PREMIUM"]) });
+const Body = z.object({ tier: z.enum(["VIP", "PREMIUM"]), duration: z.enum(["14d", "30d", "6mo", "1yr"]).default("30d") });
 
 /** Starts a Bachs checkout. Tier only: the price comes from lib/pricing. */
 export async function POST(req: NextRequest) {
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a plan." }, { status: 400 });
   try {
-    const { link } = await initializeBachs({ tier: parsed.data.tier, userId: session.user.id, email: session.user.email! });
+    const { link } = await initializeBachs({ tier: parsed.data.tier, duration: parsed.data.duration, userId: session.user.id, email: session.user.email! });
     return NextResponse.json({ authorization_url: link });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown Bachs error";

@@ -18,8 +18,54 @@ export type PaidTier = Extract<SubscriptionTier, "VIP" | "PREMIUM">;
 
 export const PLAN_PRICING: Record<PaidTier, { ngn: number; usd: number }> = {
   VIP: { ngn: 14_900, usd: 11 },
-  PREMIUM: { ngn: 29_900, usd: 21 },
+  PREMIUM: { ngn: 24_900, usd: 18 },
 };
+
+/**
+ * Access durations sold for each tier. One payment buys the whole period;
+ * nothing renews automatically. Two weeks is exactly half the monthly
+ * price (the low-friction entry); six months saves about 25% against six
+ * monthly payments and a year about 40% against twelve.
+ */
+export type PlanDuration = "14d" | "30d" | "6mo" | "1yr";
+
+export const PLAN_DURATIONS: { id: PlanDuration; days: number; label: string; shortLabel: string; saving: string | null }[] = [
+  { id: "14d", days: 14, label: "2 weeks", shortLabel: "14 days", saving: null },
+  { id: "30d", days: 30, label: "1 month", shortLabel: "30 days", saving: null },
+  { id: "6mo", days: 180, label: "6 months", shortLabel: "180 days", saving: "Save 25%" },
+  { id: "1yr", days: 365, label: "1 year", shortLabel: "365 days", saving: "Save 40%" },
+];
+
+export function isPlanDuration(value: unknown): value is PlanDuration {
+  return value === "14d" || value === "30d" || value === "6mo" || value === "1yr";
+}
+
+export function planDurationDays(duration: PlanDuration): number {
+  return PLAN_DURATIONS.find((d) => d.id === duration)!.days;
+}
+
+export function planDurationLabel(duration: PlanDuration): string {
+  return PLAN_DURATIONS.find((d) => d.id === duration)!.label;
+}
+
+export const PLAN_OPTION_PRICING: Record<PaidTier, Record<PlanDuration, { ngn: number; usd: number }>> = {
+  VIP: {
+    "14d": { ngn: 7_450, usd: 6 },
+    "30d": PLAN_PRICING.VIP,
+    "6mo": { ngn: 66_900, usd: 49 },
+    "1yr": { ngn: 106_900, usd: 79 },
+  },
+  PREMIUM: {
+    "14d": { ngn: 12_450, usd: 9 },
+    "30d": PLAN_PRICING.PREMIUM,
+    "6mo": { ngn: 111_900, usd: 81 },
+    "1yr": { ngn: 178_900, usd: 129 },
+  },
+};
+
+export function priceFor(tier: PaidTier, duration: PlanDuration = "30d"): { ngn: number; usd: number } {
+  return PLAN_OPTION_PRICING[tier][duration];
+}
 
 /**
  * What Paystack is told to charge, in kobo.
@@ -30,28 +76,47 @@ export const PLAN_PRICING: Record<PaidTier, { ngn: number; usd: number }> = {
  * naira by editing the request. The amount now comes from the tier and the
  * table above, and the request body's own amount (if any) is ignored.
  */
-export function koboFor(tier: PaidTier): number {
-  return PLAN_PRICING[tier].ngn * 100;
+export function koboFor(tier: PaidTier, duration: PlanDuration = "30d"): number {
+  return priceFor(tier, duration).ngn * 100;
 }
 
 /**
- * November 2026 price experiment. Pending transactions from the previous
- * prices can settle after deployment and must retain their original quote.
- * Current checkouts carry version p2 in their server-minted reference.
- * Legacy Paystack-minted references also retain the old quote.
- * For future pricing experiments, add a NEW immutable reference version.
+ * Price versions carried in server-minted checkout references, so a pending
+ * checkout always settles at the quote it was created with:
+ *   - no version: the original monthly prices (VIP 20,000 / Premium 50,000)
+ *   - p2: monthly only, VIP 14,900 / Premium 29,900
+ *   - p3: current table, with the duration encoded (p3_14d, p3_30d, ...)
+ * For future pricing changes, add a NEW immutable reference version.
  */
 export const PREVIOUS_PLAN_NGN: Record<PaidTier, number> = {
   VIP: 20_000,
   PREMIUM: 50_000,
 };
-export const CHECKOUT_PRICE_VERSION = "p2";
-const VERSIONED_REFERENCE = /^(bg|fw|kp|bc)_(VIP|PREMIUM)_(p2_)?[0-9a-f]{32}$/;
+export const P2_PLAN_NGN: Record<PaidTier, number> = {
+  VIP: 14_900,
+  PREMIUM: 29_900,
+};
+export const CHECKOUT_PRICE_VERSION = "p3";
+const VERSIONED_REFERENCE = /^(bg|fw|kp|bc)_(VIP|PREMIUM)_(?:(p3)_(14d|30d|6mo|1yr)_|(p2)_)?[0-9a-f]{32}$/;
 
 export function koboForCheckoutReference(tier: PaidTier, reference: string | null | undefined): number {
   const match = VERSIONED_REFERENCE.exec(reference ?? "");
   if (match && match[2] !== tier) return Number.NaN; // reject a reference for a different tier
-  return (match?.[3] ? PLAN_PRICING[tier].ngn : PREVIOUS_PLAN_NGN[tier]) * 100;
+  if (match?.[3] === "p3") return priceFor(tier, match[4] as PlanDuration).ngn * 100;
+  if (match?.[5] === "p2") return P2_PLAN_NGN[tier] * 100;
+  return PREVIOUS_PLAN_NGN[tier] * 100;
+}
+
+/** The duration a checkout reference was minted for; older references are monthly. */
+export function durationFromCheckoutReference(reference: string | null | undefined): PlanDuration | null {
+  const match = VERSIONED_REFERENCE.exec(reference ?? "");
+  if (!match) return null;
+  return match[3] === "p3" ? (match[4] as PlanDuration) : "30d";
+}
+
+export function durationDaysFromCheckoutReference(reference: string | null | undefined): number {
+  const duration = durationFromCheckoutReference(reference);
+  return duration ? planDurationDays(duration) : 30;
 }
 
 /** Format the primary NGN charge. */
@@ -104,3 +169,9 @@ export const PLAN_TIERS: {
     accent: "text-premium",
   },
 ];
+
+/** Duration bought for an amount, for manual payments whose code carries none. */
+export function durationDaysForAmount(tier: PaidTier, ngn: number): number {
+  for (const d of PLAN_DURATIONS) if (PLAN_OPTION_PRICING[tier][d.id].ngn === ngn) return d.days;
+  return 30;
+}

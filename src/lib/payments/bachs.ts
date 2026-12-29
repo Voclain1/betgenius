@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { PLAN_PRICING, CHECKOUT_PRICE_VERSION, koboFor, type PaidTier } from "@/lib/pricing";
+import { CHECKOUT_PRICE_VERSION, durationDaysFromCheckoutReference, durationFromCheckoutReference, koboFor, priceFor, type PaidTier, type PlanDuration } from "@/lib/pricing";
 import { classifyPaymentAttempt } from "@/lib/paystack/failureCategory";
-import { PAID_PERIOD_MS } from "@/lib/paystack/entitlement";
+import { DAY_MS } from "@/lib/paystack/entitlement";
 import { grantPayment } from "@/lib/payments/grant";
 import { bachsConfig, type BachsEnvironment } from "@/lib/payments/methods";
 import { verifyBachsWebhook } from "@/lib/payments/bachs-signature";
 
 /**
- * Bachs hosted checkout (one-time, 30 days, no automatic renewal).
+ * Bachs hosted checkout (one-time access period, no automatic renewal).
  *
  * Contract (official docs, verified 2026-12-16):
  *   - POST /v1/checkout-sessions with exactly one pricing source; we use raw
@@ -43,17 +43,17 @@ import { verifyBachsWebhook } from "@/lib/payments/bachs-signature";
  *     races converge on the ledger claim. A refunded/reversed row is never
  *     resurrected by a stale success event.
  *
- * Our reference carries the tier and price version: bc_<TIER>_p2_<32 hex>.
+ * Our reference carries tier, price version and duration: bc_<TIER>_p3_<duration>_<32 hex>.
  */
 const HOSTS: Record<BachsEnvironment, string> = {
   sandbox: "https://sandbox-api.bachs.io",
   live: "https://api.bachs.io",
 };
-const REFERENCE = /^bc_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
+const REFERENCE = /^bc_(VIP|PREMIUM)_(?:p3_(?:14d|30d|6mo|1yr)_|p2_)?[0-9a-f]{32}$/;
 const TIMEOUT_MS = 10_000;
 
-export function newBachsReference(tier: PaidTier): string {
-  return `bc_${tier}_${CHECKOUT_PRICE_VERSION}_${crypto.randomBytes(16).toString("hex")}`;
+export function newBachsReference(tier: PaidTier, duration: PlanDuration = "30d"): string {
+  return `bc_${tier}_${CHECKOUT_PRICE_VERSION}_${duration}_${crypto.randomBytes(16).toString("hex")}`;
 }
 
 export function tierFromBachsReference(ref: string | null | undefined): PaidTier | null {
@@ -207,10 +207,11 @@ function requireConfig() {
   return config;
 }
 
-export async function initializeBachs(input: { tier: PaidTier; userId: string; email: string }) {
+export async function initializeBachs(input: { tier: PaidTier; duration?: PlanDuration; userId: string; email: string }) {
   const config = requireConfig();
   if (!config.checkoutEnabled) throw new BachsError("Bachs checkout is not enabled", null, false);
-  const reference = newBachsReference(input.tier);
+  const duration = input.duration ?? "30d";
+  const reference = newBachsReference(input.tier, duration);
   const site = (process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "");
   // Reserve the immutable intent BEFORE the external request.
   await prisma.paymentAttempt.create({
@@ -222,7 +223,7 @@ export async function initializeBachs(input: { tier: PaidTier; userId: string; e
       tier: input.tier,
       status: "pending",
       category: classifyPaymentAttempt({ status: "pending" }),
-      amountKobo: koboFor(input.tier),
+      amountKobo: koboFor(input.tier, duration),
       currency: "NGN",
       occurredAt: new Date(),
       source: "CHECKOUT",
@@ -238,21 +239,21 @@ export async function initializeBachs(input: { tier: PaidTier; userId: string; e
         // "BetGenius VIP — 30 days" instead of a bare amount. The pricing
         // override keeps the server amount authoritative; without product
         // IDs we fall back to the raw-amount session.
-        ...((process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (config.environment === "live" ? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c") : undefined))
+        ...((duration === "30d" && (process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (config.environment === "live" ? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c") : undefined)))
           ? {
               product_cart: [
                 {
                   product_id: process.env[input.tier === "PREMIUM" ? "BACHS_PREMIUM_PRODUCT_ID" : "BACHS_VIP_PRODUCT_ID"] ?? (input.tier === "PREMIUM" ? "prod_fd7f7f171ebb4c08a30a" : "prod_7c1dc1916e844453837c"),
                   quantity: 1,
-                  pricing: { price_type: "fixed", amount: `${PLAN_PRICING[input.tier].ngn}.00` },
+                  pricing: { price_type: "fixed", amount: `${priceFor(input.tier, duration).ngn}.00` },
                 },
               ],
             }
-          : { pricing: { amount: `${PLAN_PRICING[input.tier].ngn}.00`, currency: "NGN" } }),
+          : { pricing: { amount: `${priceFor(input.tier, duration).ngn}.00`, currency: "NGN" } }),
         customer_bears_fee: false,
         customer: { email: input.email },
         reference,
-        metadata: { userId: input.userId, tier: input.tier, reference },
+        metadata: { userId: input.userId, tier: input.tier, duration, reference },
         success_url: `${site}/dashboard?paid=1&provider=bachs&reference=${reference}`,
         cancel_url: `${site}/pricing?checkout=cancelled`,
         expires_in_minutes: 60,
@@ -351,7 +352,7 @@ export async function applyBachsCheckout(
     userId: row.userId,
     email: user.email,
     tier,
-    amountKobo: row.amountKobo ?? koboFor(tier),
+    amountKobo: row.amountKobo ?? koboFor(tier, durationFromCheckoutReference(reference) ?? "30d"),
     environment: config.environment,
     providerCheckoutId: checkoutId,
   };
@@ -394,6 +395,7 @@ export async function applyBachsCheckout(
   const result = await grantPayment({
     reference,
     provider: "BACHS",
+    durationDays: durationDaysFromCheckoutReference(reference),
     userId: row.userId,
     tier,
     amountMinor: intent.amountKobo,
@@ -436,7 +438,7 @@ async function revokeGrantedPeriod(reference: string, userId: string, now = new 
       select: { currentPeriodEnd: true, lastPaymentRef: true },
     });
     if (!sub?.currentPeriodEnd || sub.currentPeriodEnd <= now) return false;
-    const shortened = new Date(Math.max(now.getTime(), sub.currentPeriodEnd.getTime() - PAID_PERIOD_MS));
+    const shortened = new Date(Math.max(now.getTime(), sub.currentPeriodEnd.getTime() - durationDaysFromCheckoutReference(reference) * DAY_MS));
     const written = await tx.subscription.updateMany({
       where: { userId, currentPeriodEnd: sub.currentPeriodEnd },
       data: {

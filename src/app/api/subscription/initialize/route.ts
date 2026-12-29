@@ -40,6 +40,7 @@ import { paystackNewCheckoutDisabled } from "@/lib/payments/methods";
 // rather than rejected, so a stale client can't be broken by it.
 const Body = z.object({
   tier: z.enum(["VIP", "PREMIUM"]),
+  duration: z.enum(["14d", "30d", "6mo", "1yr"]).default("30d"),
 });
 
 export async function POST(req: Request) {
@@ -54,11 +55,12 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
   const tier = parsed.data.tier;
+  const duration = parsed.data.duration;
 
   // Our own reference rather than Paystack's, because it carries the tier
   // being bought — see newCheckoutReference. The row can then be left alone
   // for a subscriber who already has paid access.
-  const reference = newCheckoutReference(tier);
+  const reference = newCheckoutReference(tier, duration);
 
   // Paystack rejects checkouts for reasons the visitor can act on (an address
   // it won't accept) and reasons they can't (an outage, a revoked key). An
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
   try {
     init = await initializeTransaction({
       email: session.user.email!,
-      amountKobo: koboFor(tier),
+      amountKobo: koboFor(tier, duration),
       // NO `plan` — see the block comment at the top of this file.
       reference,
       callback_url: `${process.env.NEXTAUTH_URL}/dashboard?paid=1`,
@@ -80,6 +82,7 @@ export async function POST(req: Request) {
       metadata: {
         userId: session.user.id,
         tier: parsed.data.tier,
+        duration,
         cancel_action: `${process.env.NEXTAUTH_URL}/pricing?checkout=cancelled`,
       },
     });

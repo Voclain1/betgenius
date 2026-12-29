@@ -88,7 +88,11 @@ const premiumTxn = {
 const premium = decideCheckoutGrant(freshPremiumRow, "PREMIUM", premiumTxn, NOW);
 assert.equal(premium.granted, true, "a valid Premium one-time payment grants access");
 assert.equal(premium.granted && premium.tier, "PREMIUM", "Premium is granted, not VIP");
-assert.equal(koboFor("PREMIUM"), 2_990_000, "Premium new rate is NGN 29,900");
+assert.equal(koboFor("PREMIUM"), 2_490_000, "Premium monthly is NGN 24,900");
+assert.equal(koboFor("VIP", "14d"), 745_000, "VIP 2 weeks is half the monthly price");
+assert.equal(koboFor("PREMIUM", "14d"), 1_245_000, "Premium 2 weeks is half the monthly price");
+assert.equal(koboFor("VIP", "6mo"), 6_690_000, "VIP 6 months");
+assert.equal(koboFor("PREMIUM", "1yr"), 17_890_000, "Premium 1 year");
 
 // Legacy checkout amounts remain valid if the provider settles after repricing.
 const oldVipRef = "bg_VIP_" + "b".repeat(32);
@@ -101,6 +105,25 @@ assert.equal(
     { ...premiumTxn, reference: oldPremiumRef, amount: 5_000_000 }, NOW).granted,
   true, "pre-change Premium checkout still grants 30 days"
 );
+
+// p2 checkouts (monthly at the old Premium price) retain their quote.
+const p2PremiumRef = "bg_PREMIUM_p2_" + "d".repeat(32);
+const p2Premium = decideCheckoutGrant({ ...freshPremiumRow, paystackRef: p2PremiumRef }, "PREMIUM",
+  { ...premiumTxn, reference: p2PremiumRef, amount: 2_990_000 }, NOW);
+assert.equal(p2Premium.granted, true, "p2 Premium checkout still grants at 29,900");
+assert.equal(p2Premium.granted && p2Premium.periodEnd.getTime(), NOW.getTime() + PAID_PERIOD_MS, "p2 grants 30 days");
+
+// Duration plans: the reference carries the period, the amount must match it.
+for (const [duration, days] of [["14d", 14], ["6mo", 180], ["1yr", 365]] as const) {
+  const ref = newCheckoutReference("VIP", duration);
+  const decided = decideCheckoutGrant({ ...freshVipRow, paystackRef: ref }, "VIP",
+    { ...vipTxn, reference: ref, amount: koboFor("VIP", duration) }, NOW);
+  assert.equal(decided.granted, true, `VIP ${duration} grants`);
+  assert.equal(decided.granted && decided.periodEnd.getTime(), NOW.getTime() + days * DAY, `VIP ${duration} ends in ${days} days`);
+  const underpaid = decideCheckoutGrant({ ...freshVipRow, paystackRef: ref }, "VIP",
+    { ...vipTxn, reference: ref, amount: koboFor("VIP") }, NOW);
+  assert.equal(underpaid.granted, false, `monthly amount does not buy VIP ${duration}`);
+}
 
 
 // ---------------------------------------------------------------------------

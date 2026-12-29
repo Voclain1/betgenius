@@ -93,7 +93,7 @@ async function main() {
   assert.equal(tierFromFlutterwaveReference("bg_VIP_" + "0".repeat(32)), null);
 
   // --- Flutterwave: every check must pass.
-  const good = { status: "successful", tx_ref: fwRef, currency: "NGN", amount: 29900, customer: { email: "A@x.com" } };
+  const good = { status: "successful", tx_ref: fwRef, currency: "NGN", amount: 24900, customer: { email: "A@x.com" } };
   assert.deepEqual(flutterwaveMismatches(good, { reference: fwRef, email: "a@x.com" }), []);
   assert.deepEqual(flutterwaveMismatches({ ...good, status: "failed" }, { reference: fwRef, email: "a@x.com" }), ["NOT_SUCCESSFUL"]);
   assert.deepEqual(flutterwaveMismatches({ ...good, amount: 14900 }, { reference: fwRef, email: "a@x.com" }), ["AMOUNT_MISMATCH"], "a VIP price cannot buy Premium");

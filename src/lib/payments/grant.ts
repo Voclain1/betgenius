@@ -37,6 +37,8 @@ export type GrantInput = {
   occurredAt: Date;
   source: string;
   /** Provider-side ids, stored on the ledger row when the provider has them. */
+  /** Days of access this payment buys (14/30/180/365). Default monthly. */
+  durationDays?: number;
   providerCheckoutId?: string | null;
   providerPaymentId?: string | null;
   providerEnvironment?: string | null;
@@ -90,7 +92,7 @@ export async function grantPayment(input: GrantInput, db = prisma, now: Date = n
           where: { userId: input.userId },
           select: { currentPeriodStart: true, currentPeriodEnd: true },
         });
-        const period = nextPaidPeriod(sub ?? { currentPeriodStart: null, currentPeriodEnd: null }, now);
+        const period = nextPaidPeriod(sub ?? { currentPeriodStart: null, currentPeriodEnd: null }, now, input.durationDays ?? 30);
         const data = {
           tier: input.tier,
           status: "ACTIVE",

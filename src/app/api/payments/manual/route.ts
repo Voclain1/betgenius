@@ -6,7 +6,7 @@ import { hasValidMutationOrigin } from "@/lib/requestSecurity";
 import { enabledMethods } from "@/lib/payments/methods";
 import { openManualPayment } from "@/lib/payments/manual";
 
-const Body = z.object({ tier: z.enum(["VIP", "PREMIUM"]), method: z.enum(["BANK", "USDT"]) });
+const Body = z.object({ tier: z.enum(["VIP", "PREMIUM"]), method: z.enum(["BANK", "USDT"]), duration: z.enum(["14d", "30d", "6mo", "1yr"]).default("30d") });
 
 /** Opens (or reuses) a bank-transfer / USDT payment request and returns its id for /pay/[id]. */
 export async function POST(req: NextRequest) {
@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a plan and a payment method." }, { status: 400 });
   if (!enabledMethods().includes(parsed.data.method)) return NextResponse.json({ error: "That payment method isn't available right now." }, { status: 400 });
-  const id = await openManualPayment(session.user.id, parsed.data.tier, parsed.data.method);
+  const id = await openManualPayment(session.user.id, parsed.data.tier, parsed.data.method, parsed.data.duration);
   return NextResponse.json({ id });
 }

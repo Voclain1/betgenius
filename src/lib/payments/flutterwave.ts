@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { PLAN_PRICING, CHECKOUT_PRICE_VERSION, koboForCheckoutReference, type PaidTier } from "@/lib/pricing";
+import { CHECKOUT_PRICE_VERSION, durationDaysFromCheckoutReference, koboForCheckoutReference, planDurationLabel, priceFor, type PaidTier, type PlanDuration } from "@/lib/pricing";
 import { classifyPaymentAttempt } from "@/lib/paystack/failureCategory";
 import { grantPayment } from "@/lib/payments/grant";
 
@@ -19,10 +19,10 @@ import { grantPayment } from "@/lib/payments/grant";
  * bg_<TIER>_ references: fw_<TIER>_<32 hex>.
  */
 const BASE = "https://api.flutterwave.com/v3";
-const REFERENCE = /^fw_(VIP|PREMIUM)_(?:p2_)?[0-9a-f]{32}$/;
+const REFERENCE = /^fw_(VIP|PREMIUM)_(?:p3_(?:14d|30d|6mo|1yr)_|p2_)?[0-9a-f]{32}$/;
 
-export function newFlutterwaveReference(tier: PaidTier): string {
-  return `fw_${tier}_${CHECKOUT_PRICE_VERSION}_${crypto.randomBytes(16).toString("hex")}`;
+export function newFlutterwaveReference(tier: PaidTier, duration: PlanDuration = "30d"): string {
+  return `fw_${tier}_${CHECKOUT_PRICE_VERSION}_${duration}_${crypto.randomBytes(16).toString("hex")}`;
 }
 
 export function tierFromFlutterwaveReference(ref: string | null | undefined): PaidTier | null {
@@ -41,19 +41,20 @@ async function flw<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   return json as T;
 }
 
-export async function initializeFlutterwave(input: { tier: PaidTier; userId: string; email: string }) {
-  const reference = newFlutterwaveReference(input.tier);
+export async function initializeFlutterwave(input: { tier: PaidTier; duration?: PlanDuration; userId: string; email: string }) {
+  const duration = input.duration ?? "30d";
+  const reference = newFlutterwaveReference(input.tier, duration);
   const site = (process.env.NEXTAUTH_URL ?? "").replace(/\/$/, "");
   const json = await flw<{ data: { link: string } }>("/payments", {
     method: "POST",
     body: JSON.stringify({
       tx_ref: reference,
-      amount: PLAN_PRICING[input.tier].ngn,
+      amount: priceFor(input.tier, duration).ngn,
       currency: "NGN",
       redirect_url: `${site}/dashboard?paid=1&provider=flutterwave`,
       customer: { email: input.email },
-      meta: { userId: input.userId, tier: input.tier },
-      customizations: { title: "BetGenius", description: `${input.tier === "PREMIUM" ? "Premium" : "VIP"}, 30 days` },
+      meta: { userId: input.userId, tier: input.tier, duration },
+      customizations: { title: "BetGenius", description: `${input.tier === "PREMIUM" ? "Premium" : "VIP"}, ${planDurationLabel(duration)}` },
     }),
   });
   return { link: json.data.link, reference };
@@ -165,6 +166,7 @@ export async function applyFlutterwaveTransaction(transactionId: string, source:
   const result = await grantPayment({
     reference,
     provider: "FLUTTERWAVE",
+    durationDays: durationDaysFromCheckoutReference(reference),
     userId: user.id,
     tier,
     amountMinor: koboForCheckoutReference(tier, reference),

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { PLAN_PRICING, type PaidTier } from "@/lib/pricing";
+import { planDurationDays, priceFor, type PaidTier, type PlanDuration } from "@/lib/pricing";
 import { grantPayment } from "@/lib/payments/grant";
 import { manualReference, newManualCode } from "@/lib/payments/methods";
 import { queueEmails, sendDue } from "@/lib/mail/outbox";
@@ -23,16 +23,16 @@ export type ManualMethod = "BANK" | "USDT";
 /** A request stays reusable this long, so refreshing the pricing page does not mint a new code each time. */
 const REUSE_MS = 48 * 60 * 60_000;
 
-export async function openManualPayment(userId: string, tier: PaidTier, method: ManualMethod) {
+export async function openManualPayment(userId: string, tier: PaidTier, method: ManualMethod, duration: PlanDuration = "30d") {
   const existing = await prisma.manualPayment.findFirst({
-    where: { userId, tier, method, status: { in: ["AWAITING_PAYMENT", "SUBMITTED"] }, createdAt: { gte: new Date(Date.now() - REUSE_MS) } },
+    where: { userId, tier, method, durationDays: planDurationDays(duration), status: { in: ["AWAITING_PAYMENT", "SUBMITTED"] }, createdAt: { gte: new Date(Date.now() - REUSE_MS) } },
     orderBy: { createdAt: "desc" },
     select: { id: true, amountNgn: true, amountUsdCents: true },
   });
   // Do not reuse a payment request quoting an old price after a price change.
   // Existing requests retain their original amount and remain payable.
-  const currentNgn = PLAN_PRICING[tier].ngn;
-  const currentUsdCents = method === "USDT" ? Math.round(PLAN_PRICING[tier].usd * 100) : null;
+  const currentNgn = priceFor(tier, duration).ngn;
+  const currentUsdCents = method === "USDT" ? Math.round(priceFor(tier, duration).usd * 100) : null;
   if (existing && existing.amountNgn === currentNgn && existing.amountUsdCents === currentUsdCents) return existing.id;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -42,8 +42,9 @@ export async function openManualPayment(userId: string, tier: PaidTier, method: 
           userId,
           tier,
           method,
-          amountNgn: PLAN_PRICING[tier].ngn,
-          amountUsdCents: method === "USDT" ? Math.round(PLAN_PRICING[tier].usd * 100) : null,
+          durationDays: planDurationDays(duration),
+          amountNgn: currentNgn,
+          amountUsdCents: currentUsdCents,
         },
         select: { id: true },
       });
@@ -95,6 +96,7 @@ export async function approveManualPayment(id: string, adminId: string) {
   const result = await grantPayment({
     reference: manualReference(row.code),
     provider: usdt ? "USDT" : "BANK",
+    durationDays: row.durationDays,
     userId: row.userId,
     tier,
     amountMinor: usdt ? row.amountUsdCents ?? 0 : row.amountNgn * 100,
