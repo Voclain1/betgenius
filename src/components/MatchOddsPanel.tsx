@@ -6,6 +6,10 @@ export function MatchOddsPanel({odds,fetchedAt,kickoff,now=new Date()}: {odds:Fi
   const status=matchOddsState({odds,fetchedAt,kickoff,now});
   const usable=status.state==='current'||status.state==='archived';
   const markets=(odds?.markets??[]).filter(m=>(HEADLINE_MARKETS as readonly string[]).includes(m.market));
+  // Suppress the module entirely when quotes are stale/absent: indexable
+  // "odds withheld" text is a negative snippet signal and tells the reader
+  // nothing. The panel returns the moment fresh quotes land.
+  if(!usable) return null;
   return <PremiumPanel kicker="Prices" title={status.state==='archived'?'Archived pre-match odds':'Bookmaker odds comparison'} id="odds">
     {!usable?<p className="text-sm text-gray-400">{status.state==='stale'?'Cached odds are more than two hours old and are withheld until refreshed.':'No usable bookmaker quotes are available for this fixture.'}</p>:<>
       <p className="mb-4 text-xs text-gray-400">{odds?.update?'Provider quote time':'Cache fetch time (provider timestamp unavailable)'}: {status.asOf!.toLocaleString('en-GB',{timeZone:'Africa/Lagos',dateStyle:'medium',timeStyle:'short'})} WAT. Decimal prices. {status.state==='archived'?'Historical quotes, not current offers.':'Prices can change; verify availability with the bookmaker.'} Coverage varies by selection; these are cached quotes, not a complete market survey.</p>

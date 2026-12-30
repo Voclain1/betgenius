@@ -13,8 +13,19 @@ import { JsonLd, breadcrumbJsonLd, fitMetadataTitleWithSuffix, fitMetaDescriptio
 
 const RECENT_WINDOW = 5;
 
+async function loadH2H(slug: string) {
+  try {
+    return await getH2HBySlug(slug);
+  } catch {
+    // A transient data failure must not 5xx a pairing Google is crawling
+    // (375 h2h server errors in Search Console, Dec 2026). Degrade to the
+    // no-record, noindex state; the next crawl re-reads the real record.
+    return { pair: null, meetings: [], stats: null, fetchedAt: null, rows: [] };
+  }
+}
+
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const { pair, meetings, stats } = await getH2HBySlug(params.slug);
+  const { pair, meetings, stats } = await loadH2H(params.slug);
 
   if (!pair) {
     return {
@@ -92,7 +103,7 @@ function MeetingRow({ m, teamAApiId }: { m: H2HMeeting; teamAApiId: number }) {
 }
 
 export default async function H2HPage({ params }: { params: { slug: string } }) {
-  const { pair, meetings, stats, fetchedAt, rows } = await getH2HBySlug(params.slug);
+  const { pair, meetings, stats, fetchedAt, rows } = await loadH2H(params.slug);
 
   if (!pair) {
     return (

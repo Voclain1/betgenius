@@ -605,11 +605,12 @@ eq("jsonld: carries datePublished", ld.datePublished, "2026-08-16T10:00:00.000Z"
 eq("jsonld: carries dateModified", ld.dateModified, "2026-08-17T09:00:00.000Z");
 eq("jsonld: absolute url", typeof ld.url === "string" && ld.url.startsWith("http"), true);
 
-// Venue must be omitted, not faked, when the cache has none.
+// Incomplete events are omitted entirely, never faked: Google requires
+// startDate + location, and missing-location items were invalid in GSC.
 const noVenue: any = sportsEventJsonLd({ homeTeam: "A", awayTeam: "B", kickoff: null, url: "/x" });
-check("jsonld: omits location when no venue is cached", !("location" in noVenue), noVenue);
-check("jsonld: omits startDate when no kickoff", !("startDate" in noVenue), noVenue);
-check("jsonld: omits dates when unknown", !("datePublished" in noVenue) && !("dateModified" in noVenue), noVenue);
+check("jsonld: no SportsEvent without venue/startDate", noVenue === null, noVenue);
+check("jsonld: no SportsEvent with kickoff but no venue",
+  sportsEventJsonLd({ homeTeam: "A", awayTeam: "B", kickoff: "2026-08-17T12:00:00Z", url: "/x" }) === null);
 
 // The deliberate absences.
 const asString = JSON.stringify([ld, organizationJsonLd(), breadcrumbJsonLd([{ name: "H", path: "/" }])]);
@@ -624,7 +625,7 @@ check("jsonld homepage: omits false crawlable search action", !("potentialAction
 check("jsonld match: competition is not mislabelled as organizer", !("organizer" in ld), ld.organizer);
 
 const feedEvents: any[] = sportsEventsForFixtures([
-  { homeTeam: "A", awayTeam: "B", kickoff: "2026-08-17T12:00:00Z", league: "League", publicPick: null },
+  { homeTeam: "A", awayTeam: "B", kickoff: "2026-08-17T12:00:00Z", league: "League", venue: "Ground", publicPick: null },
   { homeTeam: "A", awayTeam: "B", kickoff: "2026-08-17T12:00:00Z", league: "League", publicPick: { market: "Winner", pick: "A", confidence: 70 } },
 ]);
 eq("jsonld league/team: duplicate market rows produce one event", feedEvents.length, 1);

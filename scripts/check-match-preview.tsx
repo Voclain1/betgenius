@@ -161,9 +161,10 @@ async function main() {
     check(`MatchPreviewPage does not use ${forbidden}`, !view.includes(forbidden));
   check("preview h1 never says prediction", view.includes('headingSuffix="match preview"'));
   check("preview copy carries no 'AI' wording", !/\bAI\b|artificial intelligence/i.test(view + read("src/components/UpcomingPreviews.tsx")));
-  const ld: any = sportsEventJsonLd({ homeTeam: "A", awayTeam: "B", kickoff: NOW, league: "Premier League", description: "d", url: "/x" });
+  const ld: any = sportsEventJsonLd({ homeTeam: "A", awayTeam: "B", kickoff: NOW, league: "Premier League", description: "d", url: "/x", venue: "Ground" });
+  check("SportsEvent omitted when venue unknown (GSC invalid Events)", sportsEventJsonLd({ homeTeam: "A", awayTeam: "B", kickoff: NOW, url: "/x" }) === null);
   check("SportsEvent has no competition-level superEvent", !("superEvent" in ld) && !JSON.stringify(ld).includes("superEvent"));
-  check("SportsEvent has no invented offers, organizer or location", !("offers" in ld) && !("organizer" in ld) && !("location" in ld));
+  check("SportsEvent has no invented offers or organizer", !("offers" in ld) && !("organizer" in ld) && ld.location?.name === "Ground");
   check("SportsEvent keeps startDate and grounded sport", typeof ld.startDate === "string" && ld.sport === "Soccer");
   check("no superEvent anywhere in src", !/superEvent/.test(read("src/lib/seo.tsx").replace(/\/\/.*superEvent.*/g, "")) );
 
