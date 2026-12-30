@@ -148,6 +148,17 @@ async function main() {
       const expected = legacy
         .filter((e) => sitemapType(e.url) === type)
         .filter((e) => type !== "categories" || !CATEGORY_ADDED_SINCE_FREEZE(e.url))
+        // Crawl signals changed on purpose after the freeze (#328): match
+        // pages are the daily freshness surface (weekly -> daily, priority
+        // unchanged) and h2h pairings must not out-signal hubs/matches
+        // (priority 0.6 -> 0.5). URL/lastmod parity still holds exactly.
+        .map((e) =>
+          type === "matches"
+            ? { ...e, changeFrequency: "daily" as const }
+            : type === "h2h"
+              ? { ...e, priority: 0.5 }
+              : e,
+        )
         .map(describe);
       // Static pages added on purpose after the legacy copy was frozen: the
       // guides (#39), the odds calculator (SEO-403) and the booking-code
@@ -173,6 +184,10 @@ async function main() {
         check(`${label}: ${type} output is in stable URL order`, JSON.stringify(urls) === JSON.stringify([...urls].sort()));
       }
       check(`${label}: ${type} builder emits only ${type} URLs`, fresh.every((e) => sitemapType(e.url) === type), fresh.find((e) => sitemapType(e.url) !== type)?.url);
+      if (type === "matches")
+        check(`${label}: matches signal daily freshness`, fresh.every((e) => e.changeFrequency === "daily" && e.priority === 0.7));
+      if (type === "h2h")
+        check(`${label}: h2h priority stays below matches/hubs`, fresh.every((e) => e.changeFrequency === "weekly" && e.priority === 0.5));
     }
     return { legacy, allMatch };
   }
