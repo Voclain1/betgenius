@@ -66,8 +66,8 @@ export function breadcrumbJsonLd(items: BreadcrumbItem[]) {
 }
 
 /** Renders one or more JSON-LD objects as <script> tags. */
-export function JsonLd({ data }: { data: object | object[] }) {
-  const items = Array.isArray(data) ? data : [data];
+export function JsonLd({ data }: { data: object | null | (object | null)[] }) {
+  const items = (Array.isArray(data) ? data : [data]).filter((item): item is object => item != null);
   return (
     <>
       {items.map((item, i) => (
@@ -419,6 +419,12 @@ export function sportsEventJsonLd(input: {
   };
 
   const start = kickoffDate && !isNaN(kickoffDate.getTime()) ? kickoffDate : null;
+  // Google's Event rich result requires startDate AND location; emitting a
+  // SportsEvent without either produced 144 invalid Events items in Search
+  // Console (missing location, Dec 2026). A fixture whose venue we do not
+  // hold gets no event markup at all rather than an invalid claim — the
+  // breadcrumb and visible page still describe it. Never invent a venue.
+  if (!start || !input.venue) return null;
   const startDate = start ? start.toISOString() : null;
   // Derived here rather than asked of every caller: an end time that is always
   // startDate + a constant has exactly one correct value, and letting six call
@@ -553,9 +559,9 @@ export function sportsEventsForFixtures(fixtures: FixtureEventRow[]) {
     if (!group.publicPick && f.publicPick) group.publicPick = f.publicPick;
   }
 
-  return order.map((key) => {
+  return order.flatMap((key) => {
     const { first, slug, markets, publicPick } = groups.get(key)!;
-    return sportsEventJsonLd({
+    const event = sportsEventJsonLd({
       homeTeam: first.homeTeam,
       awayTeam: first.awayTeam,
       kickoff: first.kickoff,
@@ -580,6 +586,7 @@ export function sportsEventsForFixtures(fixtures: FixtureEventRow[]) {
       }),
       ...(slug ? { url: `/predictions/match/${slug}` } : {}),
     });
+    return event ? [event] : [];
   });
 }
 

@@ -47,7 +47,7 @@ assert.equal(matchOddsState({odds,fetchedAt:now,kickoff:new Date('2026-10-29T17:
 assert.equal(matchOddsState({odds,fetchedAt:now,kickoff:new Date('2026-10-29T17:45:00Z'),now}).state,'archived');
 const prices=renderToStaticMarkup(<MatchOddsPanel odds={odds} fetchedAt={now} kickoff={kickoff} now={now}/>);
 for(const value of ['Book A','Book B','2.20','2.10','2.15 / 2','WAT'])assert.ok(prices.includes(value),value);
-const stale=renderToStaticMarkup(<MatchOddsPanel odds={{...odds,update:'2026-10-29T13:00:00Z'}} fetchedAt={now} kickoff={kickoff} now={now}/>);assert.ok(!stale.includes('2.20'));assert.ok(stale.includes('withheld'));
+const stale=renderToStaticMarkup(<MatchOddsPanel odds={{...odds,update:'2026-10-29T13:00:00Z'}} fetchedAt={now} kickoff={kickoff} now={now}/>);assert.ok(!stale.includes('2.20'));assert.equal(stale,''); // stale quotes suppress the module entirely (#328): no indexable 'withheld' text
 const workload=fs.readFileSync('src/lib/enrichmentWorkloads.ts','utf8');assert.ok(workload.includes('lineups.slice(0,8)'));assert.ok(workload.includes('refreshLineupCache(unit.target)'));
 const cache=fs.readFileSync('src/lib/lineupCache.ts','utf8');assert.ok(cache.includes('jsonb_set'));assert.ok(cache.includes('getFixtureLineups(target.fixtureApiId)'));
 console.log('Lineups and odds: complete XIs, identity, retry windows, stale/error states, quote age, named comparisons and cron wiring passed');

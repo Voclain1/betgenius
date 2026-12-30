@@ -99,6 +99,13 @@ function PlainList({ t }: { t: ConfirmedTeamLineup }) {
 
 type LineupsProps = {raw:unknown;fixtureApiId:number|null;homeId:number|null;awayId:number|null;kickoff:Date;supported?:boolean;now?:Date};
 
+/** True only when confirmed XIs for both sides will actually render. */
+export function hasConfirmedLineups({raw,fixtureApiId,homeId,awayId,kickoff,now=new Date()}: LineupsProps) {
+  const snapshot=readLineupSnapshot(raw);
+  const stale=kickoff>now && !!snapshot?.fetchedAt && now.getTime()-Date.parse(snapshot.fetchedAt)>2*60*60_000;
+  return !stale && snapshot?.status==='confirmed' && snapshot.fixtureApiId===fixtureApiId && !!snapshot.teams?.some(t=>t.teamId===homeId) && snapshot.teams.some(t=>t.teamId===awayId);
+}
+
 export function MatchLineups(props: LineupsProps) {
   return <PremiumPanel bare kicker="Teams" title="Starting lineups" id="lineups"><MatchLineupsBody {...props} /></PremiumPanel>;
 }

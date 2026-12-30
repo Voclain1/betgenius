@@ -485,6 +485,31 @@ export const getLeagueClubs = cache(async (standings: { teamId: number | null; t
   }));
 });
 
+/**
+ * meetingsJson is a cached JSON column: older or partial writes can hold a
+ * non-array, null goals or an unparseable date. The H2H page and the sitemap
+ * evidence scan both consume it, and a single malformed row must degrade to
+ * "no record" rather than throw a 5xx for the pairing (Search Console
+ * reported 375 h2h server errors, Dec 2026). Only meetings with numeric ids,
+ * numeric goals and a real date survive — the same shape trimH2H writes.
+ */
+export function sanitizeH2HMeetings(value: unknown): H2HMeeting[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((m): m is H2HMeeting => {
+    if (!m || typeof m !== "object") return false;
+    const r = m as Record<string, unknown>;
+    return (
+      typeof r.fixtureApiId === "number" &&
+      typeof r.homeTeamApiId === "number" &&
+      typeof r.awayTeamApiId === "number" &&
+      typeof r.homeGoals === "number" && Number.isFinite(r.homeGoals) &&
+      typeof r.awayGoals === "number" && Number.isFinite(r.awayGoals) &&
+      typeof r.homeTeam === "string" && typeof r.awayTeam === "string" &&
+      typeof r.date === "string" && !isNaN(new Date(r.date).getTime())
+    );
+  });
+}
+
 export type H2HPageData = {
   /** Null when no published prediction pairs these two teams — the route has nothing to show. */
   pair: {
@@ -533,7 +558,7 @@ export const getH2HBySlug = cache(async (slug: string): Promise<H2HPageData> => 
   const pairKey = h2hPairKey(teamA.id, teamB.id)!;
 
   const cached = await prisma.h2HCache.findUnique({ where: { pairKey } });
-  const meetings = cached?.fetchedAt ? ((cached.meetingsJson as unknown as H2HMeeting[] | null) ?? []) : [];
+  const meetings = cached?.fetchedAt ? sanitizeH2HMeetings(cached.meetingsJson) : [];
 
   return {
     pair: { teamAName: teamA.name, teamBName: teamB.name, teamAApiId: teamA.id, teamBApiId: teamB.id, pairKey },
@@ -600,7 +625,7 @@ export const getSubstantiveH2HSlugs = cache(async (): Promise<Set<string>> => {
       select: { pairKey: true, meetingsJson: true },
     });
     for (const cacheRow of caches) {
-      const meetings = (cacheRow.meetingsJson as unknown as H2HMeeting[] | null) ?? [];
+      const meetings = sanitizeH2HMeetings(cacheRow.meetingsJson);
       if (!isSubstantiveH2H(meetings)) continue;
       for (const slug of slugsByPair.get(cacheRow.pairKey) ?? []) substantive.add(slug);
     }

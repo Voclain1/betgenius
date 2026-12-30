@@ -362,7 +362,9 @@ async function matchEntries(): Promise<MetadataRoute.Sitemap> {
   for (const preview of await getPreviewSitemapEntries()) {
     if (!bySlug.has(preview.slug)) bySlug.set(preview.slug, preview.lastModified);
   }
-  return slugEntries(bySlug, (slug) => `/predictions/match/${slug}`, "weekly", 0.7);
+  // Daily: match pages are the freshness surface ("<teams> prediction"
+  // searches land on today's fixture), so signal the crawl cadence we want.
+  return slugEntries(bySlug, (slug) => `/predictions/match/${slug}`, "daily", 0.7);
 }
 
 async function h2hEntries(): Promise<MetadataRoute.Sitemap> {
@@ -387,7 +389,9 @@ async function h2hEntries(): Promise<MetadataRoute.Sitemap> {
     },
     (p) => p._max.publishedAt,
   );
-  return slugEntries(bySlug, (slug) => `/predictions/h2h/${slug}`, "weekly", 0.6);
+  // Lower than matches/hubs: h2h is supporting context, and 6k+ pairings
+  // must not out-signal the pages that earn clicks.
+  return slugEntries(bySlug, (slug) => `/predictions/h2h/${slug}`, "weekly", 0.5);
 }
 
 /**

@@ -3,7 +3,7 @@ import { PromoBanner } from "@/components/PromoBanners";
 import { PublishedMarketComparison } from "@/components/PublishedMarketComparison";
 import { identityDigest } from "@/lib/predictionExplanation";
 import { lockedPredictionView, rowViewable } from "@/lib/lockedPrediction";
-import { MatchLineupsBody } from "@/components/MatchLineups";
+import { MatchLineupsBody, hasConfirmedLineups } from "@/components/MatchLineups";
 import { LineupsNewsTabs } from "@/components/LineupsNewsTabs";
 import { MatchOddsPanel } from "@/components/MatchOddsPanel";
 import type { FixtureOdds } from "@/lib/odds";
@@ -457,6 +457,31 @@ export default async function MatchPage({ params }: { params: { slug: string } }
 
 
 
+{shaped.some((r) => !("locked" in r && r.locked)) && (
+        <PremiumPanel kicker="Summary" title={`${match.homeTeam} vs ${match.awayTeam} prediction summary`} id="summary">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-gray-400"><tr><th className="p-2">Market</th><th className="p-2">Our pick</th><th className="p-2">Kickoff</th></tr></thead>
+              <tbody>
+                {shaped.filter((r) => !("locked" in r && r.locked)).map((r) => (
+                  <tr key={r.id} className="border-t border-brand-border">
+                    <td className="p-2">{r.market}</td>
+                    <td className="p-2 font-semibold text-gray-100">{r.pick}</td>
+                    <td className="p-2">{match.kickoff.toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })} WAT</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm text-gray-400">
+            More: <Link href="/predictions/today" className="text-brand hover:underline">today&apos;s predictions</Link>
+            {h2hLink && <> · <Link href={h2hLink} className="text-brand hover:underline">{match.homeTeam} vs {match.awayTeam} head-to-head</Link></>}
+            {" "}· <Link href="/booking-codes" className="text-brand hover:underline">today&apos;s booking codes</Link>
+            {" "}· <Link href="/track-record" className="text-brand hover:underline">settled track record</Link>
+          </p>
+        </PremiumPanel>
+      )}
+
       {preview && (
         <PremiumPanel kicker="Preview" title="Match preview" id="preview">
           <Prose text={preview} />
@@ -493,6 +518,7 @@ export default async function MatchPage({ params }: { params: { slug: string } }
       {/* Who is playing, right under the form: the starting lineups first,
           team news on the switch beside them. Without any team news the
           lineups stand alone. */}
+{(hasNews || hasConfirmedLineups({ raw: detail?.lineups, fixtureApiId: fixtureDetail?.fixtureApiId ?? null, homeId: match.homeTeamApiId, awayId: match.awayTeamApiId, kickoff: match.kickoff })) && (
       <PremiumPanel bare kicker="Teams" title={hasNews ? "Lineups & team news" : "Starting lineups"} id="lineups">
         {hasNews ? (
           <LineupsNewsTabs
@@ -501,6 +527,7 @@ export default async function MatchPage({ params }: { params: { slug: string } }
           />
         ) : lineupsBody}
       </PremiumPanel>
+      )}
 
       {/* Between the lineups and the statistics: two reference panels,
           neither of them a call of ours. 320x50 on a phone, 728x90 above. */}
