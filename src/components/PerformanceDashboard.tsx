@@ -383,7 +383,7 @@ export function PerformanceDashboard({
         <p className="mt-3 text-xs leading-relaxed text-gray-400">
           {summary.returnPublishable
             ? `Based on ${summary.eligible} checked results with confirmed odds at publication, assuming 1 point on each. Voids refund the point. These are calculations using recorded odds, not real bets or anyone’s earnings.`
-            : `Not enough confirmed past odds to publish a return. A return is shown only when at least 80% of checked results since 1 January 2027 have confirmed odds at publication and at least 100 such results are included. ${summary.excluded} checked results in this series are left out. Odds are the confirmed price captured when the pick was published; gaps are never filled with later odds. No pick is guaranteed. 18+.`}
+            : `Not enough confirmed past odds to publish a return. A return is shown only when at least 80% of checked results since 1 January 2027 have confirmed odds at publication and at least 100 such results are included. ${summary.excluded} checked results in this series are left out. Odds are the confirmed price captured when the pick was published; gaps are never filled with later odds. Any return shown is a calculation using recorded odds, not real bets or anyone’s earnings. No pick is guaranteed. 18+.`}
         </p>
         {categorySlices.length > 0 && (
           <div className="mt-4 divide-y divide-brand-border border-t border-brand-border">
