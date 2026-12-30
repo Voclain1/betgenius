@@ -53,3 +53,78 @@ export function pickHomepageCodeCategories(dateKey: string, available: readonly 
   }
   return shuffled.slice(0, 2);
 }
+
+/** One selection on a booked slip, stored in BookingCode.legsJson.
+ * kickoffWAT is a Lagos wall-clock label ("31 Dec, 8:00 pm") as entered by
+ * admin / the daily workflow — display only, never parsed for gating. */
+export type BookingLeg = {
+  fixture: string;
+  market: string;
+  selection: string;
+  kickoffWAT: string;
+  odds?: number;
+};
+
+const legText = (v: unknown, max: number) =>
+  typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
+
+/** Sanitise legsJson from the database (or any untrusted JSON) into legs.
+ * Malformed entries are dropped, never rendered raw. */
+export function parseBookingLegs(raw: unknown): BookingLeg[] {
+  if (!Array.isArray(raw)) return [];
+  const legs: BookingLeg[] = [];
+  for (const item of raw.slice(0, 30)) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const fixture = legText(r.fixture, 120);
+    const market = legText(r.market, 80);
+    const selection = legText(r.selection, 80);
+    const kickoffWAT = legText(r.kickoffWAT, 40);
+    if (!fixture || !market || !selection || !kickoffWAT) continue;
+    const odds =
+      typeof r.odds === "number" && Number.isFinite(r.odds) && r.odds > 1 && r.odds <= 1000
+        ? r.odds
+        : undefined;
+    legs.push({ fixture, market, selection, kickoffWAT, ...(odds ? { odds } : {}) });
+  }
+  return legs;
+}
+
+/** First kick-off label on the slip, in entered order (admin enters legs in
+ * kick-off order; we do not guess-parse the label). */
+export const firstKickoffLabel = (legs: readonly BookingLeg[]): string | null =>
+  legs[0]?.kickoffWAT ?? null;
+
+/** Product of leg odds, only when every leg carries odds — a partial product
+ * would understate the slip, so it is never shown. */
+export function legsTotalOdds(legs: readonly BookingLeg[]): number | null {
+  if (!legs.length || legs.some((l) => !l.odds)) return null;
+  return legs.reduce((acc, l) => acc * (l.odds as number), 1);
+}
+
+/** Shown total: the entered totalOdds wins; otherwise the full legs product. */
+export const displayTotalOdds = (
+  totalOdds: number | null | undefined,
+  legs: readonly BookingLeg[],
+): number | null => (totalOdds && totalOdds > 1 ? totalOdds : legsTotalOdds(legs));
+
+/** Plain share text for WhatsApp / copy. No guaranteed-win wording, 18+. */
+export function bookingShareText(input: {
+  label: string;
+  bookmaker: string;
+  code: string;
+  totalOdds?: number | null;
+  legs?: readonly BookingLeg[];
+  bookedLabel?: string | null;
+}): string {
+  const legs = input.legs ?? [];
+  const lines = [
+    `${input.label} booking code (${bookmakerName(input.bookmaker)}): ${input.code}`,
+  ];
+  if (legs.length) lines.push(`${legs.length} ${legs.length === 1 ? "leg" : "legs"}${firstKickoffLabel(legs) ? ` · first kick-off ${firstKickoffLabel(legs)} WAT` : ""}`);
+  const total = displayTotalOdds(input.totalOdds, legs);
+  if (total) lines.push(`Total odds ${total.toFixed(2)} when booked — odds can move when loaded.`);
+  if (input.bookedLabel) lines.push(`Booked ${input.bookedLabel}.`);
+  lines.push("Load it on the bookmaker, check every leg before staking. 18+ · betgenius.ng/booking-codes");
+  return lines.join("\n");
+}

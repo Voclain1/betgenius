@@ -23,3 +23,23 @@ Additive `BookingCode` table needs the approved additive db-push, then
 merge + deploy. Phase 2 (later, separate approval): trial a code
 converter API with human verification of every converted slip before
 publishing; never auto-publish converted codes unverified.
+
+## Legs, hub grid and archive (31 Dec 2026)
+`BookingCode.legsJson` (additive, nullable) stores the slip's selections:
+`[{fixture, market, selection, kickoffWAT, odds?}]`, entered in admin one leg
+per line (`fixture | market | selection | kick-off WAT | odds`) or sent by
+the daily workflow as `legs` on the admin API. `bookedAt` records when the
+slip was booked (defaults to save time). Category strips, homepage strips
+and the hub show legs count, expandable selections, total odds (entered
+total, else the full legs product), booked time and first kick-off, with
+tap-to-copy and share text. `/booking-codes` is a server-rendered category x
+bookmaker grid (SportyBet / Bet9ja / BetKing / 1xBet): free codes public,
+Banker shown but code-gated behind a free account, VIP/Premium existence
+shown with code + selections only for entitled members. Past free codes sit
+in the dated, noindex `/booking-codes/archive` (14 days); admin records
+WON / LOST / VOID after full time (`settledResult`), never inferred.
+
+## Before live (legs)
+Additive `legsJson` / `bookedAt` / `settledResult` / `settledAt` columns
+need the approved additive db-push before merge + deploy. Until then the
+code must not deploy: reads select the new columns.
