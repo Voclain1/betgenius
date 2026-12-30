@@ -41,3 +41,16 @@ daily to take them; they are never posted to Telegram, so VIP members
 never see Premium-only picks. Suggested 11:15 Africa/Lagos. First posts exact preview + Voclain approval;
 standing approval only after template approval. Check:
 `npm run check:paid-telegram-daily`.
+
+## Member prompts (dashboard + payment return)
+Free accounts get a half-sheet for the public channel once after signup,
+plus at most one reminder seven days later (`src/lib/telegramPrompt.ts`).
+Paid members get a full-screen prompt on the verified payment-return
+page and a persistent dashboard banner until they confirm "I've joined".
+There is no per-member single-use invite: no invite creation, storage or
+join record exists, so every paid surface reuses the one shared,
+approval-gated `PAID_TELEGRAM_INVITE_URL`, server-gated to active paid
+access only. "Joined" is therefore the member's own confirmation stored
+on their device, and a Join click alone never clears the banner. Single-
+use approval invites would need Bot API invite creation per member,
+storage, and revocation on lapse/refund — a separate build.
