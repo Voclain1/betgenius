@@ -141,6 +141,24 @@ async function main() {
   async function compareWithLegacy(label: string) {
     fake.reset();
     const legacy = await legacyGetSitemapEntries();
+    // H2H slugs master listed only because a malformed (non-array or
+    // otherwise unusable) meetingsJson still had a length >= 3. #328
+    // sanitises meetings before the substantive test, so those pairings
+    // are deliberately no longer listed (grid objectJson cases: 600).
+    // Parity holds for every pairing with a usable record.
+    const malformedH2HSlugs = new Set<string>();
+    {
+      const cacheByPair = new Map(tables.h2HCache.filter((c) => c.fetchedAt).map((c) => [c.pairKey, c]));
+      for (const p of tables.prediction) {
+        if (p.status !== "PUBLISHED" || !p.h2hSlugKey) continue;
+        const pairKey = h2hPairKey(p.homeTeamApiId, p.awayTeamApiId);
+        const cacheRow = pairKey ? cacheByPair.get(pairKey) : undefined;
+        if (!cacheRow) continue;
+        const legacyCount = (cacheRow.meetingsJson as any)?.length ?? 0;
+        if (legacyCount >= 3 && !isSubstantiveH2H(scope.sanitizeH2HMeetings(cacheRow.meetingsJson)))
+          malformedH2HSlugs.add(p.h2hSlugKey);
+      }
+    }
     let allMatch = true;
     for (const type of SITEMAP_TYPES) {
       fake.reset();
@@ -148,6 +166,7 @@ async function main() {
       const expected = legacy
         .filter((e) => sitemapType(e.url) === type)
         .filter((e) => type !== "categories" || !CATEGORY_ADDED_SINCE_FREEZE(e.url))
+        .filter((e) => type !== "h2h" || !malformedH2HSlugs.has(new URL(e.url).pathname.split("/").pop() ?? ""))
         // Crawl signals changed on purpose after the freeze (#328): match
         // pages are the daily freshness surface (weekly -> daily, priority
         // unchanged) and h2h pairings must not out-signal hubs/matches
