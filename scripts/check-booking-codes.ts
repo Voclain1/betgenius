@@ -16,7 +16,9 @@ assert.ok(page.includes("BookingCodesStrip"), "multi-bets shows strip before fir
 const strip = readFileSync("src/components/BookingCodesStrip.tsx","utf8");
 assert.ok(strip.includes('viewer.status==="ACTIVE"'), "expired paid gets free codes only");
 const comp = readFileSync("src/components/BookingCodes.tsx","utf8");
-assert.ok(comp.includes("CopyIcon") && !comp.includes(">Copy code<"), "code on button with copy icon, no copy words");
+const stripCopy = readFileSync("src/components/BookingStripCopy.tsx","utf8");
+assert.ok(stripCopy.includes("CopyIcon") && !comp.includes(">Copy code<") && !stripCopy.includes(">Copy code<"), "code on button with copy icon, no copy words");
+assert.ok(!comp.includes('"use client"') && stripCopy.includes('"use client"'), "strip is a server component; only copy/share buttons ship JS (perf budget)");
 const cat = readFileSync("src/app/(public)/predictions/[category]/page.tsx","utf8");
 assert.ok(cat.indexOf("<BookingCodesStrip") < cat.indexOf("<CategoryPredictionsList"), "strip before first tip");
 const schema = readFileSync("prisma/schema.prisma","utf8");
