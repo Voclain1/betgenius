@@ -213,6 +213,7 @@
     "check:paid-slate": "tsx scripts/check-paid-slate.ts",
     "check:paid-top-games": "tsx scripts/check-paid-top-games.ts",
     "check:paid-telegram": "tsx scripts/check-paid-telegram.ts",
+    "check:telegram-prompt": "tsx scripts/check-telegram-prompt.ts",
     "check:leagues-correct-score": "tsx scripts/check-leagues-correct-score.ts",
     "check:banner-placement": "tsx scripts/check-banner-placement.ts",
     "check:ux-redesign": "tsx scripts/check-ux-redesign.ts",

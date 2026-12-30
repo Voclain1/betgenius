@@ -17,6 +17,7 @@ import { competitionPredictionsHref } from "@/lib/cupConfig";
 import { CategoryPredictionsList } from "@/components/CategoryPredictionsList";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { SignupUpsellModal } from "@/components/SignupUpsellModal";
+import { FreeTelegramSheet, PaidTelegramBanner } from "@/components/TelegramPrompt";
 import { PaymentConfirmation } from "@/components/PaymentConfirmation";
 import { tierFromFlutterwaveReference } from "@/lib/payments/flutterwave";
 import { tierFromKorapayReference } from "@/lib/payments/korapay";
@@ -345,6 +346,7 @@ async function OverviewSection({
   currentPeriodEnd,
   unlockedCategories,
   paymentNotice,
+  telegramBanner,
   paidTier,
   previewTier = null,
   isAdmin = false,
@@ -358,6 +360,8 @@ async function OverviewSection({
   currentPeriodEnd: Date | null;
   unlockedCategories: PredictionCategory[];
   paymentNotice?: ReactNode;
+  /** Persistent paid-channel banner; server-built only for active paid access with a configured invite. */
+  telegramBanner?: ReactNode;
   paidTier: PaidTier | null;
   previewTier?: PaidTier | null;
   isAdmin?: boolean;
@@ -395,6 +399,7 @@ async function OverviewSection({
       <div className="space-y-8">
         <DashboardViewTracker personalized={personalised} />
         {paymentNotice}
+        {telegramBanner}
         <PaidPicksFirst paidTier={effectivePaidTier} currentPeriodEnd={previewTier ? new Date(now.getTime() + 23 * 86_400_000) : currentPeriodEnd} timezone={tz} preview={!!previewTier} />
         <div className="grid gap-3 sm:grid-cols-3">
           <Link href="/dashboard/saved" className="rounded-2xl border border-brand-border bg-brand-card p-4 font-semibold">Saved predictions <span className="block text-sm font-normal text-gray-400">{saved.total} saved</span></Link>
@@ -601,6 +606,12 @@ export default async function AccountDashboard({
         : hasActivePaidAccess(sub);
 
   const navItems = dashboardNavItems(canViewMap);
+  const paidTier = hasActivePaidAccess(sub) && (sub?.tier === "VIP" || sub?.tier === "PREMIUM") ? (sub.tier as PaidTier) : null;
+  // The paid invite reaches the banner only behind active paid access —
+  // the same gate as the payment confirmation and the picks header. It is
+  // the existing shared, approval-gated invite (lib/paidTelegram.ts);
+  // there is no per-member invite to hand out instead.
+  const paidInvite = paidTier ? paidTelegramInviteUrl() : null;
 
   // Only the sections this page renders; saved/preferences/notifications are their own routes.
   const validKeys = new Set(["overview", "track-record", "account", ...PREDICTION_CATEGORIES.map(categoryKey)]);
@@ -623,7 +634,8 @@ export default async function AccountDashboard({
         status={viewer.status ?? "PENDING"}
         currentPeriodEnd={sub?.currentPeriodEnd ?? null}
         unlockedCategories={unlockedCategories}
-        paidTier={hasActivePaidAccess(sub) && (sub?.tier === "VIP" || sub?.tier === "PREMIUM") ? (sub.tier as PaidTier) : null}
+        paidTier={paidTier}
+        telegramBanner={paidTier && paidInvite ? <PaidTelegramBanner userId={userId} tier={paidTier} inviteUrl={paidInvite} /> : null}
         isAdmin={session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN"}
         previewTier={(session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN") && searchParams.preview === "paid-premium" ? "PREMIUM" : (session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN") && searchParams.preview === "paid-vip" ? "VIP" : null}
         paymentNotice={
@@ -634,6 +646,7 @@ export default async function AccountDashboard({
           // it — a reference in the URL grants nothing by itself.
           searchParams.paid === "1" ? (
             <PaymentConfirmation
+              userId={userId}
               activated={paymentApplied}
               reference={paymentReference}
               provider={searchParams.provider ?? null}
@@ -702,6 +715,13 @@ export default async function AccountDashboard({
           so a customer who paid seconds after registering is never sold a plan
           they already hold. The component decides only whether it was already
           dismissed. */}
+      {/* Free Telegram half-sheet: once after signup / first dashboard,
+          then at most one reminder seven days later. Server-gated to
+          unpaid accounts; the component defers while the plan modal
+          below is still unanswered so the two never stack. */}
+      {account && !hasActivePaidAccess(sub) && (
+        <FreeTelegramSheet userId={userId} createdAt={account.createdAt.toISOString()} paid={false} />
+      )}
       {account && (
         <SignupUpsellModal
           userId={userId}

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { trackEvent } from "@/lib/clientAnalytics";
 import type { PaidTier } from "@/lib/pricing";
+import { PaidTelegramTakeover } from "@/components/TelegramPrompt";
 
 /**
  * Shown on /dashboard?paid=1 — the page Paystack sends a payer back to.
@@ -50,6 +51,7 @@ const ATTEMPTS = 10;
 const INTERVAL_MS = 3000;
 
 export function PaymentConfirmation({
+  userId,
   activated,
   reference,
   tier,
@@ -58,6 +60,8 @@ export function PaymentConfirmation({
   transactionId,
   paidTelegramInviteUrl,
 }: {
+  /** For the paid Telegram prompt's per-payment dismissal key. */
+  userId?: string;
   activated: boolean;
   reference?: string | null;
   tier?: PaidTier | null;
@@ -153,6 +157,7 @@ export function PaymentConfirmation({
 
   if (activated) {
     return (
+      <>
       <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
         Payment received — your subscription is active.
         {paidTelegramInviteUrl && (
@@ -163,6 +168,13 @@ export function PaymentConfirmation({
           </>
         )}
       </div>
+      {/* Full-screen join prompt, only on a server-verified activation
+          with the gated invite present. Dismissing it leaves this inline
+          notice and the persistent dashboard banner behind. */}
+      {paidTelegramInviteUrl && (
+        <PaidTelegramTakeover userId={userId ?? "unknown"} tier={tier ?? null} inviteUrl={paidTelegramInviteUrl} reference={reference} />
+      )}
+      </>
     );
   }
 
