@@ -45,6 +45,9 @@ model User {
   name          String?
   image         String?
   role          String    @default("USER")
+  /// Member-referral code (BG-XXXXXX), minted lazily on first visit to
+  /// /dashboard/referral. Unique; null until minted. See docs/REFERRAL.md.
+  referralCode  String?   @unique
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -69,6 +72,53 @@ model User {
   manualPayments  ManualPayment[]
   preference      UserPreference?
   savedPredictions SavedPrediction[]
+  referralsMade   ReferralAttribution[] @relation("ReferralReferrer")
+  referralReceived ReferralAttribution? @relation("ReferralReferred")
+}
+
+/// Member referral: one row per referred account, ever (referredUserId is
+/// unique), attributing a new sign-up to the member whose /r/[code] link
+/// brought them. Additive only. Qualification is derived by the sweep from
+/// the friend's first granted PaymentAttempt; qualifyingPaymentRef is
+/// unique so one payment can qualify one referral. See docs/REFERRAL.md.
+///
+/// kind:   "MEMBER" (the only kind today; kept so a future partner
+///         programme is never confused with member referral)
+/// status: "PENDING" | "QUALIFIED" | "REWARDED" | "REJECTED" | "CLAWED_BACK"
+model ReferralAttribution {
+  id                    String    @id @default(cuid())
+  kind                  String    @default("MEMBER")
+  referrerId            String
+  referrer              User      @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUserId        String    @unique
+  referred              User      @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Cascade)
+  /// The code as claimed, snapshotted so support can trace a link even if
+  /// codes are ever reissued.
+  code                  String
+  status                String    @default("PENDING")
+  /// Why a row was REJECTED / CLAWED_BACK, e.g. FIRST_PAYMENT_EXCLUDED_PROVIDER
+  /// (bank/USDT first payment, flagged) or QUALIFYING_PAYMENT_REFUNDED.
+  rejectionReason       String?
+  qualifyingPaymentRef  String?   @unique
+  qualifyingProvider    String?
+  qualifyingTier        String?
+  qualifyingAmountMinor Int?
+  qualifiedAt           DateTime?
+  /// qualifiedAt + 48h: rewards land no earlier than this.
+  rewardDueAt           DateTime?
+  rewardedAt            DateTime?
+  clawedBackAt          DateTime?
+  referrerRewardDays    Int       @default(0)
+  referredRewardDays    Int       @default(0)
+  /// True when the referrer had already earned 12 free weeks this Lagos
+  /// year: they got 0, the friend still got their 3 days.
+  referrerRewardCapped  Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([referrerId, status])
+  @@index([status, rewardDueAt])
+  @@index([status, createdAt])
 }
 
 // OAuth provider links (Google, etc.) — required by @auth/prisma-adapter for

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { clientIp } from "@/lib/audit";
 import { signupAllowed } from "@/lib/authThrottle";
+import { claimReferralFromCookieHeader, ensureReferralCode } from "@/lib/referralService";
 
 export async function POST(req: Request) {
   const limit = signupAllowed(clientIp(req.headers));
@@ -29,5 +30,15 @@ export async function POST(req: Request) {
       subscription: { create: { tier: "FREE", status: "ACTIVE" } },
     },
   });
+  // Member referral: attribute this sign-up to the /r/[code] link that
+  // brought them, if any, and mint their own code so they can invite from
+  // day one. Best-effort — a referral failure must never fail a sign-up
+  // that has already succeeded. See docs/REFERRAL.md.
+  try {
+    await claimReferralFromCookieHeader(user.id, req.headers.get("cookie"));
+    await ensureReferralCode(user.id);
+  } catch (error) {
+    console.error("[referral] register claim failed", error);
+  }
   return NextResponse.json({ id: user.id, email: user.email });
 }

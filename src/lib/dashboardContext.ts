@@ -55,6 +55,7 @@ export function dashboardNavItems(canViewMap: Record<PredictionCategory, boolean
     { key: "bet-builder", href: "/bet-builder", label: "Bet Builder", group: "More" },
     { key: "multi-bets", href: "/multi-bets", label: "Multi Bets", group: "More" },
     { key: "notifications", href: "/notifications", label: "Notifications", group: "More" },
+    { key: "referral", href: "/dashboard/referral", label: "Invite a friend", group: "More" },
     { key: "account", href: "/dashboard?section=account", label: "Account", group: "More" },
   ];
 }

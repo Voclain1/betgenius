@@ -10,6 +10,7 @@ import { verifyGoogleIdToken } from "@/lib/googleIdToken";
 import { clientIp, recordAudit } from "@/lib/audit";
 import { isLoginLocked, recordLoginFailure, recordLoginSuccess } from "@/lib/loginThrottle";
 import { currentRole } from "@/lib/sessionRole";
+import { claimReferralFromCookieHeader, ensureReferralCode } from "@/lib/referralService";
 
 const PRIVILEGED = new Set(["ADMIN_PENDING", "ADMIN", "SUPER_ADMIN"]);
 
@@ -193,6 +194,19 @@ export const authOptions: NextAuthOptions = {
           create: { userId: user.id, type: "oauth", provider: "google", providerAccountId: sub },
         });
 
+        // Member referral: a brand-new One Tap account is attributed to
+        // the /r/[code] link that brought them, same as /api/register.
+        // Existing accounts are never claimed here (claimReferral also
+        // refuses old accounts and prior payers). Best-effort.
+        if (!existing) {
+          try {
+            const cookieHeader = (req?.headers as Record<string, string> | undefined)?.cookie;
+            await claimReferralFromCookieHeader(user.id, cookieHeader);
+            await ensureReferralCode(user.id);
+          } catch (error) {
+            console.error("[referral] one-tap claim failed", error);
+          }
+        }
         if (PRIVILEGED.has(user.role)) {
           void recordAudit({ action: "ADMIN_LOGIN", actorId: user.id, actorEmail: user.email, req: req as any, detail: { role: user.role, method: "google-one-tap" } });
         }
@@ -209,6 +223,28 @@ export const authOptions: NextAuthOptions = {
       // allowDangerousEmailAccountLinking: false,
     }),
   ],
+  events: {
+    // The Google BUTTON path: the adapter has just created the account.
+    // Attribute it to the /r/[code] cookie the browser carried through
+    // the OAuth round trip (same-site lax, so it survives the redirect
+    // back), and mint the new member's own code. Best-effort: a referral
+    // failure must never fail a sign-in. The dashboard referral page is
+    // the fallback claim if the cookie is unavailable here.
+    async createUser({ user }) {
+      try {
+        const { cookies } = await import("next/headers");
+        const { REFERRAL_COOKIE } = await import("@/lib/referral");
+        const code = cookies().get(REFERRAL_COOKIE)?.value ?? null;
+        const { claimReferral } = await import("@/lib/referralService");
+        if (user.id) {
+          await claimReferral({ referredUserId: user.id, code });
+          await ensureReferralCode(user.id);
+        }
+      } catch (error) {
+        console.error("[referral] google createUser claim failed", error);
+      }
+    },
+  },
   callbacks: {
     async signIn({ user, account }) {
       // BOTH Google paths, not just the redirect one. The One Tap provider

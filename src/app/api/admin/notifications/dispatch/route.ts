@@ -4,6 +4,7 @@ import { runResultsPass, type ResultsPassOutcome } from "@/lib/resultsPass";
 import { runNotificationDispatch } from "@/lib/notificationDispatch";
 import { runEmailDispatch, summariseEmailDispatch } from "@/lib/mail/dispatch";
 import { runOddsCaptureSweep } from "@/lib/oddsCaptureSweep";
+import { runReferralSweep } from "@/lib/referralSweep";
 
 export const dynamic = "force-dynamic";
 // 120, not 60: the results pass (at most every 10 minutes) now runs first.
@@ -53,6 +54,9 @@ export async function GET(req: NextRequest) {
   // Shadow odds capture rides this schedule; flag off is a no-op and any
   // failure is isolated — it must never block dispatch or publishing.
   const oddsCapture = await runOddsCaptureSweep().catch((error: unknown) => ({ ran: false as const, error: error instanceof Error ? error.message : String(error) }));
+  // Member-referral qualification/reward/clawback rides this schedule too:
+  // derived from the payment ledger, exactly-once, failure isolated.
+  const referral = await runReferralSweep().catch((error: unknown) => ({ ran: false as const, error: error instanceof Error ? error.message : String(error) }));
   if (pushError) throw pushError;
-  return NextResponse.json({ ...result, email, results, oddsCapture });
+  return NextResponse.json({ ...result, email, results, oddsCapture, referral });
 }
