@@ -46,7 +46,7 @@ import { PaidFeedIntro, PaidPerformancePanel } from "@/components/PaidPerformanc
 import { EvergreenCategoryEvidence } from "@/components/EvergreenCategoryEvidence";
 import { evergreenEmptyDescription, isEvergreenCategory, shouldIndexCategoryFeed } from "@/lib/searchLandingPolicy";
 import { getCorrectScoreCompanions } from "@/lib/marketPredictions";
-import { companionKey } from "@/lib/correctScoreCompanion";
+import { lookupCompanion } from "@/lib/correctScoreCompanion";
 
 export async function generateMetadata(
   { params, searchParams }: { params: { category: string }; searchParams?: DiscoveryParams },
@@ -177,7 +177,7 @@ export default async function CategoryPage(
     canView
       // showOutcomes is the ONLY day-dependent branch here. The gating below is
       // identical on all three days by construction — there is no second path.
-      ? { ...r, category: cat, outcome: showOutcomes ? r.outcome : null, paid: paidDetails?.get(r.id) ?? null, correctScore: correctScores && r.marketType !== "CORRECT_SCORE" ? correctScores.get(companionKey(r as any) ?? "") ?? null : null }
+      ? { ...r, category: cat, outcome: showOutcomes ? r.outcome : null, paid: paidDetails?.get(r.id) ?? null, correctScore: correctScores && r.marketType !== "CORRECT_SCORE" ? lookupCompanion(correctScores, r as any) : null }
       : {
           ...r,
           category: cat,

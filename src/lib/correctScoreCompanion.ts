@@ -13,27 +13,74 @@
 import { sanitizeCorrectScore, storedCorrectScore, type CorrectScoreField } from "@/lib/predictionAnalysis";
 import { isFreeTierRow } from "@/lib/marketHubs";
 import { isPaidOnlyProvenance } from "@/lib/paidOnly";
+import { fixtureKeys } from "@/lib/fixtureIdentity";
 
 export type { CorrectScoreField };
 
 /** Display-only companion for the Today/Featured column. */
 export type CorrectScoreCompanion = { pick: string; score: string };
 
-export function companionKey(r: {
+export type CompanionIdentityRow = {
+  id?: string;
   fixtureApiId?: number | null;
+  homeTeamApiId?: number | null;
+  awayTeamApiId?: number | null;
   homeTeam?: string | null;
   awayTeam?: string | null;
   kickoff?: string | Date | null;
-  fixture?: { homeTeam?: { name?: string | null } | null; awayTeam?: { name?: string | null } | null; kickoff?: string | Date | null } | null;
-}): string | null {
-  if (r.fixtureApiId) return `api:${r.fixtureApiId}`;
-  const h = r.homeTeam ?? r.fixture?.homeTeam?.name;
-  const a = r.awayTeam ?? r.fixture?.awayTeam?.name;
-  const k = r.kickoff ?? r.fixture?.kickoff;
-  if (!h || !a || !k) return null;
-  const day = new Date(k);
-  if (Number.isNaN(day.getTime())) return null;
-  return `name:${h.toLowerCase()}|${a.toLowerCase()}|${day.toISOString().slice(0, 10)}`;
+  fixture?: {
+    homeTeam?: { name?: string | null; apiId?: number | null } | null;
+    awayTeam?: { name?: string | null; apiId?: number | null } | null;
+    kickoff?: string | Date | null;
+  } | null;
+};
+
+/** Lagos calendar day (WAT is UTC+1, no DST) for a kickoff, or "" if unknown. */
+function lagosDay(k: string | Date | null | undefined): string {
+  if (!k) return "";
+  const t = new Date(k).getTime();
+  return Number.isFinite(t) ? new Date(t + 60 * 60 * 1000).toISOString().slice(0, 10) : "";
+}
+
+/**
+ * Every identity key a row is known by — provider fixture id, team-id pair
+ * and normalised team-name pair (src/lib/fixtureIdentity.ts) — with the
+ * team keys scoped to the Lagos kickoff day. Two rows are the same match
+ * when they share ANY key: keying on fixtureApiId alone split one match
+ * into two hub rows when one row had the id resolved and another did not
+ * (The New Saints vs Holywell showed both 3-0 and 7-0 on 31 Dec 2026).
+ * The fixture id needs no day: it names one fixture even if rescheduled,
+ * and a kickoff recorded an hour out still lands on the same Lagos day.
+ */
+export function companionKeys(r: CompanionIdentityRow): string[] {
+  const day = lagosDay(r.kickoff ?? r.fixture?.kickoff);
+  return fixtureKeys({
+    id: r.id ?? "",
+    fixtureApiId: r.fixtureApiId,
+    homeTeamApiId: r.homeTeamApiId ?? r.fixture?.homeTeam?.apiId,
+    awayTeamApiId: r.awayTeamApiId ?? r.fixture?.awayTeam?.apiId,
+    homeTeam: r.homeTeam ?? r.fixture?.homeTeam?.name,
+    awayTeam: r.awayTeam ?? r.fixture?.awayTeam?.name,
+  })
+    .filter((k) => k !== "row:")
+    .map((k) => (k.startsWith("fx:") || k.startsWith("row:") || !day ? k : `${k}@${day}`));
+}
+
+/** First identity key, for callers that only need one. Prefer companionKeys. */
+export function companionKey(r: CompanionIdentityRow): string | null {
+  return companionKeys(r)[0] ?? null;
+}
+
+/** The companion for a row, matched on any identity the row carries. */
+export function lookupCompanion(
+  map: ReadonlyMap<string, CorrectScoreCompanion>,
+  r: CompanionIdentityRow,
+): CorrectScoreCompanion | null {
+  for (const k of companionKeys(r)) {
+    const hit = map.get(k);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 export function scoreLabel(selection: unknown, pick: string): string {
@@ -111,13 +158,26 @@ export function correctScoreAgreesWith(field: CorrectScoreField, primary: Compan
 }
 
 /**
+ * Most total goals a companion may carry. Above this the scoreline is not a
+ * reading of the match, it is arithmetic forced by an extreme over/under
+ * call (Over 6.5 + BTTS No can only be satisfied by 7-0 or wider, at a
+ * stated 7% on 31 Dec 2026). Such a companion is dropped whole; the
+ * primary pick and its over/under call stand untouched. Hand-entered
+ * CORRECT_SCORE rows are exempt — an admin entered that scoreline on
+ * purpose (see mapCorrectScoreRows).
+ */
+export const CORRECT_SCORE_MAX_TOTAL_GOALS = 5;
+
+/**
  * The companion as it may be stored/shown beside these primaries, or null.
- * Malformed, missing or contradicting any persisted primary: dropped whole,
- * never repaired, and the primary pick is untouched either way.
+ * Malformed, missing, absurd (over the total-goals cap) or contradicting
+ * any persisted primary: dropped whole, never repaired, and the primary
+ * pick is untouched either way.
  */
 export function usableCorrectScore(raw: unknown, primaries: readonly CompanionPrimary[]): CorrectScoreField | null {
   const field = sanitizeCorrectScore(raw);
   if (!field || primaries.length === 0) return null;
+  if (field.home + field.away > CORRECT_SCORE_MAX_TOTAL_GOALS) return null;
   return primaries.every((p) => correctScoreAgreesWith(field, p)) ? field : null;
 }
 
@@ -149,6 +209,8 @@ export type CompanionSourceRow = {
   ouDirection?: string | null;
   homeTeam?: string | null;
   awayTeam?: string | null;
+  homeTeamApiId?: number | null;
+  awayTeamApiId?: number | null;
   fixtureApiId?: number | null;
   kickoff?: string | Date | null;
   finalHomeScore?: number | null;
@@ -156,7 +218,11 @@ export type CompanionSourceRow = {
   analysisJson?: unknown;
   publishedAt?: string | Date | null;
   createdAt?: string | Date | null;
-  fixture?: { homeTeam?: { name?: string | null } | null; awayTeam?: { name?: string | null } | null; kickoff?: string | Date | null } | null;
+  fixture?: {
+    homeTeam?: { name?: string | null; apiId?: number | null } | null;
+    awayTeam?: { name?: string | null; apiId?: number | null } | null;
+    kickoff?: string | Date | null;
+  } | null;
 };
 
 const isComboLeg = (r: CompanionSourceRow) =>
@@ -192,7 +258,7 @@ const timeOf = (v: string | Date | null | undefined) => {
  * cannot leak the scoreline through its payload.
  */
 export function mapCorrectScoreRows<T extends CompanionSourceRow>(rows: readonly T[]): T[] {
-  const byFixture = new Map<string, { row: T; field: CorrectScoreField }>();
+  const candidates: Array<{ row: T; field: CorrectScoreField }> = [];
   for (const row of rows) {
     if (!isFreeTierRow(row) || isPaidOnlyProvenance(row.provenance)) continue;
     if (row.marketType === "SAME_GAME_DOUBLE" || row.marketType === "OTHER" || isComboLeg(row)) continue;
@@ -205,17 +271,36 @@ export function mapCorrectScoreRows<T extends CompanionSourceRow>(rows: readonly
         : null
       : usableCorrectScore(storedCorrectScore(row.analysisJson), [row]);
     if (!field) continue;
-    const key = companionKey(row) ?? `row:${row.id}`;
-    const current = byFixture.get(key);
-    const better = !current
-      || sourceRank(row) < sourceRank(current.row)
-      || (sourceRank(row) === sourceRank(current.row)
-        && (timeOf(row.publishedAt ?? row.createdAt) > timeOf(current.row.publishedAt ?? current.row.createdAt)
-          || (timeOf(row.publishedAt ?? row.createdAt) === timeOf(current.row.publishedAt ?? current.row.createdAt)
-            && row.id.localeCompare(current.row.id) < 0)));
-    if (better) byFixture.set(key, { row, field });
+    candidates.push({ row, field });
   }
-  return [...byFixture.values()].map(({ row, field }) => {
+  // One hub row per match, matched on ANY shared identity (fixture id,
+  // team-id pair, normalised names + Lagos day) via union-find, mirroring
+  // strongestPerFixture: a row with fixtureApiId resolved and a row without
+  // are still one match, so their companions cannot both surface.
+  const parent = candidates.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const keyOwner = new Map<string, number>();
+  candidates.forEach(({ row }, i) => {
+    for (const key of companionKeys(row)) {
+      const owner = keyOwner.get(key);
+      if (owner === undefined) keyOwner.set(key, i);
+      else parent[find(i)] = find(owner);
+    }
+  });
+  const better = (a: T, b: T) =>
+    sourceRank(a) < sourceRank(b)
+    || (sourceRank(a) === sourceRank(b)
+      && (timeOf(a.publishedAt ?? a.createdAt) > timeOf(b.publishedAt ?? b.createdAt)
+        || (timeOf(a.publishedAt ?? a.createdAt) === timeOf(b.publishedAt ?? b.createdAt)
+          && a.id.localeCompare(b.id) < 0)));
+  const winner = new Map<number, number>();
+  candidates.forEach(({ row }, i) => {
+    const root = find(i);
+    const cur = winner.get(root);
+    if (cur === undefined || better(row, candidates[cur].row)) winner.set(root, i);
+  });
+  const winners = new Set(winner.values());
+  return candidates.filter((_, i) => winners.has(i)).map(({ row, field }) => {
     const home = row.homeTeam ?? row.fixture?.homeTeam?.name ?? "Home";
     const away = row.awayTeam ?? row.fixture?.awayTeam?.name ?? "Away";
     const analysis = row.analysisJson as { v?: unknown; keyFactors?: unknown } | null;
@@ -236,12 +321,17 @@ export function mapCorrectScoreRows<T extends CompanionSourceRow>(rows: readonly
   });
 }
 
-/** Fixture -> companion for the Today/Featured column, from mapped hub rows. */
+/**
+ * Fixture -> companion for the Today/Featured column, from mapped hub rows.
+ * Registered under every identity key the hub row carries, so a feed row
+ * known only by team names still finds a companion sourced from a row that
+ * had its fixture id resolved (and vice versa). Read with lookupCompanion.
+ */
 export function companionMap(rows: readonly CompanionSourceRow[]): Map<string, CorrectScoreCompanion> {
   const map = new Map<string, CorrectScoreCompanion>();
   for (const r of rows) {
-    const k = companionKey(r);
-    if (k && !map.has(k)) map.set(k, { pick: r.pick ?? "", score: scoreLabel(r.selection, r.pick ?? "") });
+    const value = { pick: r.pick ?? "", score: scoreLabel(r.selection, r.pick ?? "") };
+    for (const k of companionKeys(r)) if (!map.has(k)) map.set(k, value);
   }
   return map;
 }
