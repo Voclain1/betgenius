@@ -149,7 +149,8 @@ eq(
   2,
 );
 
-// Thresholds: 20 checked decided for a rate, 20 odds-confirmed for returns.
+// Thresholds: 20 checked decided for a rate. Returns need the clean
+// series from 1 Jan 2027 at >=80% coverage and n>=100 (check-odds-coverage).
 // A no-odds population can now state a win rate without stating returns.
 const rows = Array.from({ length: 20 }, (_, i) => ({
   ...base,
@@ -165,7 +166,8 @@ eq([s.decided, s.rate, s.eligible, s.roi], [20, 0.6, 0, null]);
 eq(performanceSummary(rows.slice(0, 19), now).rate, null);
 const withOdds = rows.map((r) => ({ ...r, marketConfirmation: base.marketConfirmation }));
 s = performanceSummary(withOdds, now);
-eq([s.eligible, s.roi], [20, 0.2]);
+// Dec 2026 picks predate the clean series: checked, but no return figure.
+eq([s.seriesVerified, s.eligible, s.roi, s.units], [0, 0, null, null]);
 
 // Breakdowns inherit the same separation, across category/market/league/month.
 eq(performanceBreakdown(rows, "category", now)[0].rate, 0.6);

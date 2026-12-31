@@ -157,7 +157,7 @@ async function main() {
         "Quarter-line exclusions remain clear",
       );
       if (width !== 320)
-        await shot(p, `${width}-methodology`, "#indicative-returns");
+        await shot(p, `${width}-methodology`, "#odds-coverage");
       await visit(p, `/track-record/prediction/${m.publicId}`);
       ok(
         await p.getByText("Won", { exact: true }).isVisible(),

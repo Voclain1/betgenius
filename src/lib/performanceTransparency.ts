@@ -6,6 +6,13 @@ import {
 } from "./markets";
 import { publicationObservation } from "./predictionExplanation";
 export const PERFORMANCE_CAP = 5000;
+// Clean odds series: only picks published from 1 Jan 2027 (Africa/Lagos)
+// count toward published average/median entry odds, coverage and returns.
+// Earlier picks keep their checked win rate; their returns stay unpublished
+// and are never backfilled with later or closing odds.
+export const ODDS_SERIES_START = new Date("2027-01-01T00:00:00+01:00");
+export const RETURN_MIN_COVERAGE = 0.8;
+export const RETURN_MIN_N = 100;
 export type PerformanceRow = {
   id: string;
   fixtureApiId: number | null;
@@ -30,6 +37,13 @@ export type PerformanceRow = {
   marketConfirmation: unknown;
   rewriteCount: number;
   matchSlugKey: string | null;
+  // ENTRY row from PredictionOddsCapture, attached by performanceData.
+  // CLOSING rows are never attached and never used as entry odds.
+  entryCapture?: {
+    odds: number;
+    capturedAt: Date;
+    bookmakerCount: number;
+  } | null;
 };
 export type PerformanceFilter = {
   months: number;
@@ -127,7 +141,35 @@ export function settlementVerified(r: PerformanceRow, now = new Date()) {
  * returns (`oddsVerified`).
  */
 export function oddsVerified(r: PerformanceRow, now = new Date()) {
-  return settlementVerified(r, now) && historyPrice(r) !== null;
+  return settlementVerified(r, now) && confirmedEntryOdds(r) !== null;
+}
+/**
+ * Confirmed entry odds for one pick: the ENTRY capture taken within 3h of
+ * publication (the sweep window), else the publication quote snapshot.
+ * A capture at/after kickoff, outside the window, or on a rewritten pick
+ * is not entry evidence. Closing odds are never substituted.
+ */
+export function confirmedEntryOdds(r: PerformanceRow): number | null {
+  if (!r.kickoff || !r.publishedAt || r.rewriteCount !== 0) return null;
+  const c = r.entryCapture;
+  if (
+    c &&
+    Number.isFinite(c.odds) &&
+    c.odds > 1 &&
+    c.odds < 100 &&
+    c.bookmakerCount >= 1 &&
+    valid(c.capturedAt) &&
+    +c.capturedAt >= +r.publishedAt &&
+    +c.capturedAt - +r.publishedAt <= 3 * 3600_000 &&
+    +c.capturedAt < +r.kickoff
+  )
+    return c.odds;
+  return historyPrice(r)?.median ?? null;
+}
+/** Entry odds that count toward the clean series from 1 Jan 2027. */
+export function seriesEntryOdds(r: PerformanceRow): number | null {
+  if (!r.publishedAt || +r.publishedAt < +ODDS_SERIES_START) return null;
+  return confirmedEntryOdds(r);
 }
 export type ExclusionReason =
   | "MISSING_FIXTURE"
@@ -194,7 +236,7 @@ export function exclusionReasons(
     reasons.push("SCORE_DISAGREEMENT");
   if (opts.duplicate) reasons.push("DUPLICATE");
   if (r.rewriteCount !== 0) reasons.push("REWRITTEN");
-  else if (historyPrice(r) === null) reasons.push("MISSING_ODDS_SNAPSHOT");
+  else if (confirmedEntryOdds(r) === null) reasons.push("MISSING_ODDS_SNAPSHOT");
   return reasons;
 }
 export const RESULT_EXCLUSION_REASONS: readonly ExclusionReason[] = [
@@ -312,7 +354,7 @@ export function performanceSummary(
     rows.map((r) => {
       const duplicate = duplicates.has(r.id);
       const result = !duplicate && settlementVerified(r, now);
-      const price = result ? historyPrice(r) : null;
+      const price = result ? seriesEntryOdds(r) : null;
       return [r.id, { duplicate, result, price }] as const;
     }),
   );
@@ -320,11 +362,36 @@ export function performanceSummary(
   const won = verified.filter((r) => r.outcome === "WON").length,
     lost = verified.filter((r) => r.outcome === "LOST").length;
   const eligible = verified.flatMap((r) => {
-    const q = assessed.get(r.id)!.price;
-    const net = q ? indicativeReturn(r.outcome, q.median) : null;
-    return net == null ? [] : [{ id: r.id, net }];
+    const odds = assessed.get(r.id)!.price;
+    const net = odds ? indicativeReturn(r.outcome, odds) : null;
+    return net == null || !odds ? [] : [{ id: r.id, net, odds }];
   });
   const net = eligible.reduce((s, r) => s + r.net, 0);
+  // Coverage denominator is checked settled picks in the clean series
+  // (published from 1 Jan 2027), so pre-series history cannot dilute or
+  // inflate the figure and historical returns stay unpublished.
+  const seriesVerified = verified.filter(
+    (r) => r.publishedAt && +r.publishedAt >= +ODDS_SERIES_START,
+  ).length;
+  const oddsCoverage =
+    seriesVerified > 0 ? eligible.length / seriesVerified : null;
+  const entryOdds = eligible.map((r) => r.odds).sort((a, b) => a - b);
+  const avgEntryOdds = entryOdds.length
+    ? entryOdds.reduce((s, o) => s + o, 0) / entryOdds.length
+    : null;
+  const medianEntryOdds = entryOdds.length
+    ? entryOdds.length % 2
+      ? entryOdds[Math.floor(entryOdds.length / 2)]
+      : (entryOdds[entryOdds.length / 2 - 1] +
+          entryOdds[entryOdds.length / 2]) /
+        2
+    : null;
+  // Returns publish only with broad, deep coverage; below either gate the
+  // public figure is coverage alone, never a partial-sample return.
+  const returnPublishable =
+    oddsCoverage !== null &&
+    oddsCoverage >= RETURN_MIN_COVERAGE &&
+    eligible.length >= RETURN_MIN_N;
   const counts = Object.fromEntries(
     ["WON", "LOST", "VOID", "PENDING"].map((o) => [
       o,
@@ -386,9 +453,16 @@ export function performanceSummary(
         !assessed.get(r.id)!.result,
     ).length,
     eligible: eligible.length,
-    excluded: rows.length - eligible.length,
+    excluded: seriesVerified - eligible.length,
+    seriesVerified,
+    oddsCoverage,
+    avgEntryOdds,
+    medianEntryOdds,
+    returnPublishable,
+    // Raw net stays internal; `units`/`roi` are the publishable figures.
     net,
-    roi: eligible.length >= 20 ? net / eligible.length : null,
+    units: returnPublishable ? net : null,
+    roi: returnPublishable ? net / eligible.length : null,
     winStreak,
     lossStreak,
     exclusionReasonCounts,

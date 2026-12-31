@@ -4,7 +4,7 @@ import { MARKET_LABELS, CATEGORY_LABELS } from "@/lib/performanceLabels";
 import {
   performanceSummary,
   performanceBreakdown,
-  historyPrice,
+  confirmedEntryOdds,
   duplicateIds,
   type PerformanceFilter,
   type PerformanceRow,
@@ -12,6 +12,9 @@ import {
 const number = (n: number) => n.toLocaleString("en-NG");
 const pct = (n: number | null) =>
   n == null ? "Not enough results yet" : `${(n * 100).toFixed(1)}%`;
+const oddsFmt = (n: number | null) => (n == null ? "—" : n.toFixed(2));
+const coverageFmt = (n: number | null) =>
+  n == null ? "0.0%" : `${(n * 100).toFixed(1)}%`;
 const date = (d: Date | null) =>
   d
     ? d.toLocaleString("en-GB", {
@@ -77,6 +80,9 @@ export function PerformanceDashboard({
   }).sort(
     (a, b) => a.label.localeCompare(b.label),
   );
+  const categorySlices = performanceBreakdown(filtered, "category", end, {
+    duplicates: allDuplicates,
+  });
   const href = (p: number) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(f))
@@ -110,6 +116,17 @@ export function PerformanceDashboard({
                   {s.won} won · {s.lost} lost · {s.verified} checked /{" "}
                   {s.published} predictions
                 </span>
+                {dimension === "category" && (
+                  <span className="mt-1 block text-xs text-gray-400">
+                    Odds at publication: average {oddsFmt(s.avgEntryOdds)} ·
+                    median {oddsFmt(s.medianEntryOdds)} · coverage{" "}
+                    {coverageFmt(s.oddsCoverage)} ({s.eligible}/
+                    {s.seriesVerified} checked since 1 Jan 2027)
+                    {s.returnPublishable
+                      ? ` · ${pct(s.roi)} estimated return`
+                      : " · return not published yet"}
+                  </span>
+                )}
               </div>
               <span className="text-right text-xs font-semibold text-gray-300">
                 {pct(s.rate)}
@@ -331,24 +348,81 @@ export function PerformanceDashboard({
         </>
       )}
       <section
-        aria-labelledby="indicative-returns"
-        className="border-y border-brand-border py-4"
+        aria-labelledby="odds-coverage"
+        className="border-y border-brand-border py-5"
       >
-        <h2 id="indicative-returns" className="text-base font-bold">
-          Estimated Returns
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="odds-coverage" className="text-base font-bold">
+            Odds Coverage &amp; Estimated Returns
+          </h2>
+          <span className="text-xs text-gray-400">
+            Clean series from 1 January 2027
+          </span>
+        </div>
         <p className="mt-2 text-sm font-semibold">
-          {summary.eligible >= 20
-            ? `${pct(summary.roi)} estimated return`
-            : "Not enough confirmed past odds"}
+          {summary.returnPublishable
+            ? `${pct(summary.roi)} estimated return · ${summary.units!.toFixed(2)} points`
+            : `Return not published yet — odds coverage ${coverageFmt(summary.oddsCoverage)}`}
         </p>
-        <p className="mt-1 text-xs leading-relaxed text-gray-400">
-          Based on {summary.eligible} predictions with confirmed past odds;{" "}
-          {summary.excluded} left out. Estimated profit or loss:{" "}
-          {summary.net.toFixed(2)} points, assuming 1 point on each included
-          prediction. These are calculations using recorded odds, not real bets
-          or anyone’s earnings.
+        <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+          {[
+            ["Average odds at publication", oddsFmt(summary.avgEntryOdds)],
+            ["Median odds at publication", oddsFmt(summary.medianEntryOdds)],
+            ["Odds coverage", coverageFmt(summary.oddsCoverage)],
+            [
+              "Checked with confirmed odds",
+              `${summary.eligible} / ${summary.seriesVerified}`,
+            ],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-gray-400">{label}</dt>
+              <dd className="mt-1 text-xl font-bold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-xs leading-relaxed text-gray-400">
+          {summary.returnPublishable
+            ? `Based on ${summary.eligible} checked results with confirmed odds at publication, assuming 1 point on each. Voids refund the point. These are calculations using recorded odds, not real bets or anyone’s earnings.`
+            : `Not enough confirmed past odds to publish a return. A return is shown only when at least 80% of checked results since 1 January 2027 have confirmed odds at publication and at least 100 such results are included. ${summary.excluded} checked results in this series are left out. Odds are the confirmed price captured when the pick was published; gaps are never filled with later odds. Any return shown is a calculation using recorded odds, not real bets or anyone’s earnings. No pick is guaranteed. 18+.`}
         </p>
+        {categorySlices.length > 0 && (
+          <div className="mt-4 divide-y divide-brand-border border-t border-brand-border">
+            {categorySlices.map((s) => (
+              <div
+                key={s.label}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 text-sm"
+              >
+                <div className="min-w-0 break-words">
+                  {CATEGORY_LABELS[s.label] ?? "Other category"}
+                  <span className="mt-1 block text-xs text-gray-400">
+                    {s.seriesVerified} checked since 1 Jan 2027 · average{" "}
+                    {oddsFmt(s.avgEntryOdds)} · median{" "}
+                    {oddsFmt(s.medianEntryOdds)} · coverage{" "}
+                    {coverageFmt(s.oddsCoverage)}
+                  </span>
+                </div>
+                <span className="text-right text-xs font-semibold text-gray-300">
+                  {s.returnPublishable
+                    ? `${pct(s.roi)} return`
+                    : "Return not published yet"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {months.some((s) => s.seriesVerified > 0) && (
+          <p className="mt-3 text-xs leading-relaxed text-gray-400">
+            By month:{" "}
+            {months
+              .filter((s) => s.seriesVerified > 0)
+              .map(
+                (s) =>
+                  `${s.label} coverage ${coverageFmt(s.oddsCoverage)} (${s.eligible}/${s.seriesVerified}), average ${oddsFmt(s.avgEntryOdds)}, median ${oddsFmt(s.medianEntryOdds)}`,
+              )
+              .join("; ")}
+            .
+          </p>
+        )}
       </section>
       <details className="border-b border-brand-border pb-3">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
@@ -386,12 +460,19 @@ export function PerformanceDashboard({
             part-wins or part-losses and quarter-goal lines.
           </p>
           <p>
-            Estimated Returns assumes a 1-point bet on each included prediction,
-            using confirmed odds recorded at publication. A win adds the odds
-            minus 1 point; a loss subtracts 1 point; a void returns the stake,
-            with no profit or loss. The return percentage is total profit or
-            loss divided by all points staked, including voids. At least 20
-            included predictions are needed to show a percentage.
+            Estimated Returns assumes 1 point on each included prediction,
+            using the confirmed price captured when the pick was published. A
+            win adds the odds minus 1 point; a loss subtracts 1 point; a void
+            refunds the point, with no profit or loss. The return percentage
+            is total profit or loss divided by all points staked, including
+            voids. Returns are published only for the clean series from 1
+            January 2027, and only when odds coverage is at least 80% of
+            checked results in that series with at least 100 included
+            results. Earlier results keep their checked win rate; their
+            returns stay unpublished. Average and median odds at publication
+            and coverage are shown for every category, month and period so
+            the sample behind any return can be seen. No pick is guaranteed.
+            18+.
           </p>
           <p>
             We never fill gaps with today’s odds. Missing or conflicting odds
@@ -448,8 +529,8 @@ export function PerformanceDashboard({
                   {r.market} · {r.pick}
                 </p>
                 <p className="mt-1 text-[11px] text-gray-400">
-                  {historyPrice(r)
-                    ? `Odds at publication ${historyPrice(r)!.median.toFixed(2)}`
+                  {confirmedEntryOdds(r)
+                    ? `Odds at publication ${confirmedEntryOdds(r)!.toFixed(2)}`
                     : "Past odds not available"}
                 </p>
               </div>

@@ -123,9 +123,10 @@ const rows = Array.from({ length: 20 }, (_, i) => ({
 let s = performanceSummary(rows, now);
 eq(s.decided, 20);
 eq(s.rate, 0.6);
-eq(s.eligible, 20);
-eq(s.net, 4);
-eq(s.roi, 0.2);
+// Nov 2026 rows predate the clean odds series from 1 Jan 2027.
+eq(s.eligible, 0);
+eq(s.net, 0);
+eq(s.roi, null);
 eq(s.counts.WON, 12);
 eq(s.counts.LOST, 8);
 eq(s.winStreak, 12);
@@ -134,7 +135,7 @@ eq(performanceSummary(rows.slice(0, 19), now).rate, null);
 eq(performanceSummary(rows.slice(0, 19), now).roi, null);
 s = performanceSummary([...rows, rows[0]], now);
 eq(s.published, 20);
-eq(s.net, 4);
+eq(s.net, 0);
 // Distinct selections in one market are separate picks, not duplicates:
 // the BTTS Yes pick verifies; the BTTS No pick disagrees with the score.
 s = performanceSummary(
@@ -143,7 +144,7 @@ s = performanceSummary(
 );
 eq(s.duplicates, 0);
 eq(s.verified, 1);
-eq(s.eligible, 1);
+eq(s.eligible, 0); // pre-series row
 eq(duplicateIds([base, { ...base, id: "d" }]).size, 2);
 eq(
   performanceSummary([{ ...base, outcome: "PENDING" }], now).recordedSettled,
@@ -266,7 +267,7 @@ for (const text of [
   "How Results Are Calculated",
   "12 won",
   "8 lost",
-  "20 predictions with confirmed past odds",
+  "Odds Coverage",
   "not real bets",
   "Results by Market",
   "Results by Category",

@@ -57,8 +57,9 @@ export async function loadPerformance(
     orderBy: [{ kickoff: "desc" }, { id: "desc" }],
     take: PERFORMANCE_CAP + 1,
   });
+  const capped = rows.slice(0, PERFORMANCE_CAP) as PerformanceRow[];
   return {
-    rows: rows.slice(0, PERFORMANCE_CAP) as PerformanceRow[],
+    rows: await attachEntryCaptures(capped),
     truncated: rows.length > PERFORMANCE_CAP,
     bounds,
   };
@@ -74,4 +75,46 @@ export async function loadPerformanceRecord(id: string, viewer: Entitlement) {
     },
     select: PERFORMANCE_SELECT,
   });
+}
+
+/**
+ * Attach ENTRY odds captures (PredictionOddsCapture) to track-record rows.
+ * There is no Prisma relation on the capture table, so this is a separate
+ * lookup by predictionId. CLOSING rows are never read here: closing odds
+ * must not stand in for the price at publication. If the capture table is
+ * unavailable the record still renders, with coverage honestly at zero —
+ * a missing table must never break or inflate the public record.
+ */
+export async function attachEntryCaptures(
+  rows: PerformanceRow[],
+): Promise<PerformanceRow[]> {
+  if (!rows.length) return rows;
+  try {
+    const captures = await prisma.predictionOddsCapture.findMany({
+      where: { kind: "ENTRY", predictionId: { in: rows.map((r) => r.id) } },
+      select: {
+        predictionId: true,
+        odds: true,
+        capturedAt: true,
+        bookmakerCount: true,
+      },
+    });
+    if (!captures.length) return rows;
+    const byId = new Map(captures.map((c) => [c.predictionId, c]));
+    return rows.map((r) => {
+      const c = byId.get(r.id);
+      return c
+        ? {
+            ...r,
+            entryCapture: {
+              odds: c.odds,
+              capturedAt: c.capturedAt,
+              bookmakerCount: c.bookmakerCount,
+            },
+          }
+        : r;
+    });
+  } catch {
+    return rows;
+  }
 }
