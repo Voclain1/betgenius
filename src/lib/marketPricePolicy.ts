@@ -37,10 +37,6 @@ const fmt = (n: number) => n.toFixed(2);
 
 /** The price verdict for one persisted or drafted pick. */
 export function priceVerdict(odds: FixtureOdds | null, marketType: string, selection: unknown): PriceVerdict {
-  if (marketType === "TEAM_TOTAL") {
-    return { status: "NO_PRICE", median: null, books: null, blocksPublication: true,
-      label: "Team total: no bookmaker price on file, so the real odds are unknown (these are usually 1.05 or less)" };
-  }
   if (marketType === "DRAW_NO_BET") {
     const side = (selection as { value?: string } | null)?.value;
     const h = odds ? devigProbability(odds, "Match Winner", "Home")?.probability : undefined;
@@ -56,7 +52,17 @@ export function priceVerdict(odds: FixtureOdds | null, marketType: string, selec
   const mapped = toBookmakerSelection(marketType, selection);
   const sel = mapped && odds ? findSelection(odds, mapped.market, mapped.value) : null;
   if (!sel || !Number.isFinite(sel.median)) {
-    return { status: "NO_PRICE", median: null, books: null, blocksPublication: false, label: "No price on file" };
+    // A team total with no exact price still fails closed: the unpriced ones
+    // are exactly the near-formalities (team Under 2.5 at ~1.03) this guard
+    // exists for. With a real median it is judged like every other market.
+    return marketType === "TEAM_TOTAL"
+      ? { status: "NO_PRICE", median: null, books: null, blocksPublication: true,
+          label: "Team total: no bookmaker price on file yet, so the real odds are unknown" }
+      : { status: "NO_PRICE", median: null, books: null, blocksPublication: false, label: "No price on file" };
+  }
+  if (marketType === "TEAM_TOTAL" && sel.bookmakers < MIN_QUOTING_BOOKS) {
+    return { status: "NO_PRICE", median: sel.median, books: sel.bookmakers, blocksPublication: true,
+      label: `Team total: only ${sel.bookmakers} bookmaker${sel.bookmakers === 1 ? "" : "s"} quote this line, too thin to verify the price` };
   }
   const books = `${sel.bookmakers} bookmaker${sel.bookmakers === 1 ? "" : "s"}`;
   if (sel.median < MIN_USEFUL_ODDS) {
@@ -73,6 +79,8 @@ function optionLabel(market: string, value: string, home: string, away: string):
   if (market === "Match Winner") return value === "Home" ? `${home} to win` : value === "Away" ? `${away} to win` : "Draw";
   if (market === "Double Chance") return value === "Home/Draw" ? `${home} or Draw` : value === "Draw/Away" ? `${away} or Draw` : `${home} or ${away} (no draw)`;
   if (market === "Both Teams Score") return `Both teams to score: ${value}`;
+  if (market === "Total - Home") return `${home} ${value} goals`;
+  if (market === "Total - Away") return `${away} ${value} goals`;
   return `${value} goals`;
 }
 
@@ -84,8 +92,11 @@ export function pricedOptions(odds: FixtureOdds | null, home: string, away: stri
   if (!odds || !Array.isArray(odds.markets)) return [];
   const out: PricedOption[] = [];
   for (const m of odds.markets) {
-    if (m.market === "Handicap Result") continue;
+    if (m.market === "Handicap Result" || m.market === "Asian Handicap") continue;
     for (const s of m.selections) {
+      // Team Over 2.5 is retained only to de-vig Under 2.5; generation may
+      // not produce it, so the menu must not offer it.
+      if ((m.market === "Total - Home" || m.market === "Total - Away") && s.value.trim().toLowerCase() === "over 2.5") continue;
       if (!Number.isFinite(s.median) || s.median < MIN_USEFUL_ODDS || s.bookmakers < MIN_QUOTING_BOOKS) continue;
       out.push({ market: m.market, value: s.value, label: optionLabel(m.market, s.value, home, away), median: s.median, books: s.bookmakers });
     }
@@ -110,12 +121,13 @@ ${lines.join("\n")}
 A pick priced under ${fmt(MIN_USEFUL_ODDS)} is almost worthless to a punter and
 must not be your pick unless nothing else is supported. Weigh EVERY market the
 evidence supports — match winner, Double Chance, Draw No Bet, win either half,
-match goals over/under, both teams to score — and prefer the supported selection with a real price (${fmt(PREFERRED_ODDS)} or
+match goals over/under, both teams to score, team totals — and prefer the supported selection with a real price (${fmt(PREFERRED_ODDS)} or
 more). When the evidence backs a side at a short Double Chance price, check
 whether it supports that side to WIN, or an Over line, before settling for the
 Double Chance. Never choose a selection only because it pays more than the
-evidence supports. Do not return a team total: its price cannot be verified
-here, and it is usually a near-formality (a team Under 2.5 pays about 1.03).
+evidence supports. A team total is allowed only when the menu above shows its
+exact line clearing the floor; an unlisted team total cannot be verified and
+must not be returned.
 `;
 }
 

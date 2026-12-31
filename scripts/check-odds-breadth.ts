@@ -116,6 +116,28 @@ async function main() {
     "a far fixture that already has a price is NOT re-polled — this is the quota guard",
   );
 
+  // A pending team total whose cache row predates team-total retention has a
+  // fetchedAt but no Total - Home/Away market: due a refetch even 50h out,
+  // or the publish guard can never judge its real price. Once the market is
+  // in the cache, the ordinary once-beyond-24h cadence applies again; and a
+  // refetch attempted minutes ago is not re-spent every cycle.
+  const ttTarget = [{ matchKey: "pending-tt", fixtureApiId: 4, kickoff: new Date(NOW.getTime() + 50 * H), kind: "published" as const, needsTeamTotal: true }];
+  prismaModule.prisma.fixtureOddsCache = {
+    findMany: async () => [{ matchKey: "pending-tt", fetchedAt: new Date(NOW.getTime() - 10 * H), lastAttemptAt: new Date(NOW.getTime() - 10 * H), oddsJson: { markets: [{ market: "Match Winner", selections: [] }] } }],
+  };
+  assert.equal((await selectStaleOddsTargets(ttTarget, NOW)).length, 1,
+    "a pending team total cached without team-total lines is due a refetch");
+  prismaModule.prisma.fixtureOddsCache = {
+    findMany: async () => [{ matchKey: "pending-tt", fetchedAt: new Date(NOW.getTime() - 10 * H), lastAttemptAt: new Date(NOW.getTime() - 10 * H), oddsJson: { markets: [{ market: "Total - Home", selections: [] }] } }],
+  };
+  assert.equal((await selectStaleOddsTargets(ttTarget, NOW)).length, 0,
+    "once team-total lines are cached, a far fixture is not re-polled");
+  prismaModule.prisma.fixtureOddsCache = {
+    findMany: async () => [{ matchKey: "pending-tt", fetchedAt: new Date(NOW.getTime() - 10 * H), lastAttemptAt: new Date(NOW.getTime() - 5 * 60_000), oddsJson: { markets: [] } }],
+  };
+  assert.equal((await selectStaleOddsTargets(ttTarget, NOW)).length, 0,
+    "an unquoted team-total fixture waits out the hourly back-off");
+
   console.log(
     "Odds breadth checks passed: the published horizon spans 72h and matches the candidate horizon; " +
       "unpriced fixtures outrank refreshes so the far end of the horizon is reached; near-kickoff hourly " +

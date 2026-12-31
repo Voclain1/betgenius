@@ -73,6 +73,13 @@ check("BTTS 1.09 rejected", automaticOddsFailure(lowMarkets, "BTTS", { value: "Y
 check("Over 2.5 1.30 allowed", automaticOddsFailure(lowMarkets, "OVER_UNDER", { line: 2.5, direction: "OVER" }) === null);
 check("1.12 exactly allowed", automaticOddsFailure(odds(1.12, 8, 1.12, 3), "DOUBLE_CHANCE", { value: "HOME_OR_DRAW" }) === null);
 check("unpriced team total held, even with no cache", automaticOddsFailure(null, "TEAM_TOTAL", { side: "AWAY", line: 2.5, direction: "UNDER" })?.reason === "TEAM_TOTAL_UNPRICED");
+const ttPriced = { ...lowMarkets, markets: [...lowMarkets.markets,
+  { market: "Total - Home", selections: [sel("Over 1.5", 1.24), sel("Under 2.5", 1.03)] },
+  { market: "Total - Away", selections: [{ ...sel("Over 1.5", 1.15), bookmakers: 2 }] },
+] } as FixtureOdds;
+check("team total at real median 1.24 allowed", automaticOddsFailure(ttPriced, "TEAM_TOTAL", { side: "HOME", line: 1.5, direction: "OVER" }) === null);
+check("team Under 2.5 at 1.03 rejected on its real price", automaticOddsFailure(ttPriced, "TEAM_TOTAL", { side: "HOME", line: 2.5, direction: "UNDER" })?.reason === "BELOW_MINIMUM_ODDS");
+check("team total quoted by under 3 bookmakers held unverified", automaticOddsFailure(ttPriced, "TEAM_TOTAL", { side: "AWAY", line: 1.5, direction: "OVER" })?.reason === "TEAM_TOTAL_UNPRICED");
 check("unmapped odds are not misrepresented as verified", automaticOddsFailure(null, "WIN_EITHER_HALF", { value: "HOME" }) === null);
 const newRetry = automaticOddsRetryBlock([
   automaticOddsFailure(lowMarkets, "OVER_UNDER", { line: 2.5, direction: "UNDER" })!,
