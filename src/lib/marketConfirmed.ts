@@ -162,8 +162,8 @@ export function devigProbability(
     return sel ? { probability: p * 100, bookmakers: sel.bookmakers } : null;
   }
 
-  if (market === "Goals Over/Under") {
-    const sels = marketOf(odds, "Goals Over/Under");
+  if (market === "Goals Over/Under" || market === "Total - Home" || market === "Total - Away") {
+    const sels = marketOf(odds, market);
     if (!sels) return null;
     const want = parseOverUnder(wanted);
     if (!want) return null;

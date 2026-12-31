@@ -9,8 +9,9 @@
  *     "Over 2" is a refund, not a win. Settlement resolves that correctly for
  *     an admin-entered row, but the model must never be offered one.
  *
- *   - Market-Confirmed excludes it at launch. "Total - Home"/"Total - Away"
- *     are not HEADLINE_MARKETS, so there is no stored price to de-vig against.
+ *   - Market-Confirmed excludes it at launch, even though "Total - Home"/
+ *     "Total - Away" half-lines are now retained for price verification:
+ *     retained is not eligible, and the paid gate must not widen by accident.
  *
  * Read-only. Run: npx tsx scripts/check-team-total.ts
  */
@@ -26,6 +27,7 @@ async function main() {
     ADMIN_MARKET_TYPES, AUTO_MARKET_TYPES, TEAM_TOTAL_GENERATABLE_LINES,
   } = await import("../src/lib/markets");
   const { isEligibleMarketType, evaluateMarketConfirmed } = await import("../src/lib/marketConfirmed");
+  const { trimOdds, toBookmakerSelection, affordsBetOfDayPrice } = await import("../src/lib/odds");
 
   let failures = 0;
   const check = (label: string, ok: boolean, detail = "") => {
@@ -96,6 +98,30 @@ async function main() {
   eq("the gate refuses it even at 99% confidence",
     evaluateMarketConfirmed({ marketType: "TEAM_TOTAL", selection: tt("HOME", 1.5, "OVER"), confidence: 99, odds: null, fetchedAt: new Date() }).reason,
     "INELIGIBLE_MARKET");
+
+  console.log("\nprice retention — exact lines kept, the rest trimmed:");
+  const book = (name: string, over15: string) => ({ name, bets: [
+    { name: "Total - Home", values: [
+      { value: "Over 0.5", odd: "1.08" }, { value: "Over 1.5", odd: over15 },
+      { value: "Under 1.5", odd: "3.60" }, { value: "Over 2.5", odd: "3.10" },
+      { value: "Under 2.5", odd: "1.03" }, { value: "Over 3.5", odd: "7.00" },
+      { value: "Over 2", odd: "2.20" },
+    ] },
+    { name: "Total - Away", values: [{ value: "Over 1.5", odd: "2.40" }, { value: "Under 1.5", odd: "1.50" }] },
+  ] });
+  const trimmed = trimOdds({ bookmakers: [book("A", "1.22"), book("B", "1.24"), book("C", "1.26")], update: null } as never);
+  const homeTotal = trimmed?.markets.find((m) => m.market === "Total - Home");
+  eq("home Over 1.5 median is the real middle quote",
+    homeTotal?.selections.find((s) => s.value === "Over 1.5")?.median, 1.24);
+  check("only generatable half-lines are retained",
+    !!homeTotal && homeTotal.selections.every((s) => /^(Over|Under) (0\.5|1\.5|2\.5)$/.test(s.value)),
+    JSON.stringify(homeTotal?.selections.map((s) => s.value)));
+  eq("selection maps to the home market", JSON.stringify(toBookmakerSelection("TEAM_TOTAL", tt("HOME", 1.5, "OVER"))),
+    JSON.stringify({ market: "Total - Home", value: "Over 1.5" }));
+  eq("selection maps to the away market", JSON.stringify(toBookmakerSelection("TEAM_TOTAL", tt("AWAY", 2.5, "UNDER"))),
+    JSON.stringify({ market: "Total - Away", value: "Under 2.5" }));
+  eq("a whole line has no priced mapping", toBookmakerSelection("TEAM_TOTAL", tt("HOME", 2, "OVER")), null);
+  check("team totals never afford a Bet of the Day", !affordsBetOfDayPrice(trimmed).affords);
 
   console.log("\nagainst real finished fixtures:");
   const played = await prisma.prediction.findMany({

@@ -745,8 +745,9 @@ THEN, as extras after those, only when the evidence is strong:
   - WIN_EITHER_HALF for the stronger side
   - TEAM_TOTAL OVER 0.5 or OVER 1.5 for the side expected to score
 
-The extras cannot be checked against the market automatically, so a person has
-to approve them; they never replace a suitable market from the first list.
+Win either half cannot be checked against the market automatically, so a
+person has to approve it; a team total is price-checked on its exact quoted
+line. The extras never replace a suitable market from the first list.
 
 PRICE MATTERS AS WELL AS LIKELIHOOD. A paid pick has to be a real bet: a
 selection the market prices shorter than about 1.15 (roughly 87% or more) cannot

@@ -530,9 +530,10 @@ async function generateUnlogged(rawInput: GenerateFixtureInput) {
   const goalsRejections: GoalsDraftRejection[] = goalsSelection?.rejected ?? [];
   const modelDrafts = goalsSelection ? (goalsSelection.pick ? [goalsSelection.pick] : []) : output.predictions;
   // Reject every mapped selection with median quoted odds below 1.12,
-  // including Double Chance and Goals picks. TEAM_TOTAL is held until its
-  // exact prices can be cached; it cannot evade the price check by being absent
-  // from the current trimmed feed. Market-sanity rejects remain independent.
+  // including Double Chance, Goals and TEAM_TOTAL picks (team-total lines are
+  // retained in the trimmed cache and judged on their real median; an
+  // unquoted team total still fails closed). Market-sanity rejects remain
+  // independent.
   const payable = modelDrafts.filter((p) => !unpayable(p));
   // Nothing priced well enough even after the second ask: keep the strongest
   // draft for the review queue instead of losing the fixture. It lands under

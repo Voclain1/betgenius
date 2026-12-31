@@ -1181,6 +1181,13 @@ export type OddsTarget = {
    * are ever shown to anyone.
    */
   kind: "published" | "candidate";
+  /**
+   * A TEAM_TOTAL pick (published, or pending review awaiting its price) rides
+   * on this fixture. Its exact line must be in the cache before the publish
+   * guard can judge it, so a cache row trimmed before team-total lines were
+   * retained is due a refetch even beyond the near-kickoff window.
+   */
+  needsTeamTotal?: boolean;
 };
 
 /**
@@ -1302,19 +1309,32 @@ export const ODDS_PUBLISHED_HORIZON_MS = 72 * 60 * 60 * 1000;
 async function getPublishedOddsTargets(now: Date = new Date()): Promise<OddsTarget[]> {
   const rows = await prisma.prediction.findMany({
     where: {
-      status: "PUBLISHED",
+      // Published picks, plus PENDING_REVIEW team totals: the publish guard
+      // judges a team total on its exact quoted line, so a pending one whose
+      // fixture was cached before team-total lines were retained can never
+      // publish until its fixture is refetched. Pending rows of other markets
+      // stay out — their prices are not a publication gate.
+      OR: [
+        { status: "PUBLISHED" },
+        { status: "PENDING_REVIEW", marketType: "TEAM_TOTAL" },
+      ],
       kickoff: { gt: now, lte: new Date(now.getTime() + ODDS_PUBLISHED_HORIZON_MS) },
       homeTeamApiId: { not: null },
       awayTeamApiId: { not: null },
     },
-    select: { homeTeamApiId: true, awayTeamApiId: true, leagueApiId: true, kickoff: true },
+    select: { homeTeamApiId: true, awayTeamApiId: true, leagueApiId: true, kickoff: true, marketType: true },
   });
 
-  const byKey = new Map<string, { matchKey: string; kickoff: Date }>();
+  const byKey = new Map<string, { matchKey: string; kickoff: Date; needsTeamTotal: boolean }>();
   for (const r of rows) {
     const key = matchKey(r);
-    if (!key || byKey.has(key) || !r.kickoff || r.kickoff <= now || !cupSupports(r.leagueApiId, "odds")) continue;
-    byKey.set(key, { matchKey: key, kickoff: r.kickoff });
+    if (!key || !r.kickoff || r.kickoff <= now || !cupSupports(r.leagueApiId, "odds")) continue;
+    const existing = byKey.get(key);
+    if (existing) {
+      if (r.marketType === "TEAM_TOTAL") existing.needsTeamTotal = true;
+      continue;
+    }
+    byKey.set(key, { matchKey: key, kickoff: r.kickoff, needsTeamTotal: r.marketType === "TEAM_TOTAL" });
   }
   if (byKey.size === 0) return [];
 
@@ -1326,7 +1346,7 @@ async function getPublishedOddsTargets(now: Date = new Date()): Promise<OddsTarg
   const targets: OddsTarget[] = [];
   for (const d of details) {
     const base = byKey.get(d.matchKey);
-    if (base) targets.push({ matchKey: d.matchKey, fixtureApiId: d.fixtureApiId!, kickoff: base.kickoff, kind: "published" });
+    if (base) targets.push({ matchKey: d.matchKey, fixtureApiId: d.fixtureApiId!, kickoff: base.kickoff, kind: "published", needsTeamTotal: base.needsTeamTotal });
   }
   return targets;
 }
@@ -1367,12 +1387,25 @@ export async function selectStaleOddsTargets(targets: OddsTarget[], now: Date = 
   if (targets.length === 0) return [];
   const existing = await prisma.fixtureOddsCache.findMany({
     where: { matchKey: { in: targets.map((t) => t.matchKey) } },
-    select: { matchKey: true, fetchedAt: true, lastAttemptAt: true },
+    select: { matchKey: true, fetchedAt: true, lastAttemptAt: true, oddsJson: true },
   });
   const byKey = new Map(existing.map((r) => [r.matchKey, r]));
+  const hasTeamTotal = (matchKey: string) => {
+    const markets = (byKey.get(matchKey)?.oddsJson as { markets?: Array<{ market?: string }> } | null)?.markets;
+    return Array.isArray(markets) && markets.some((m) => m?.market === "Total - Home" || m?.market === "Total - Away");
+  };
 
   const due = targets.filter((t) => {
     const row = byKey.get(t.matchKey);
+    // A team-total pick whose cached row carries no team-total market was
+    // trimmed before those lines were retained (or the books do not quote
+    // them yet): due a refetch so the publish guard can judge the real price,
+    // on the same hourly back-off as a failed fetch so an unquoted fixture is
+    // not re-spent every cycle.
+    if (t.needsTeamTotal && row?.fetchedAt && !hasTeamTotal(t.matchKey)) {
+      const lastTry = row.lastAttemptAt ?? row.fetchedAt;
+      return now.getTime() - lastTry.getTime() >= ODDS_FAILED_RETRY_MS;
+    }
     if (!row?.fetchedAt) {
       // Never fetched, or every attempt so far failed. New targets are due
       // immediately; ones that already failed wait out the back-off rather than
@@ -1407,9 +1440,11 @@ export async function selectStaleOddsTargets(targets: OddsTarget[], now: Date = 
    * merely slightly stale. Within each group the old order is kept, so
    * near-kickoff freshness still wins among equals.
    */
+  const priced = (t: OddsTarget) =>
+    byKey.get(t.matchKey)?.fetchedAt != null && (!t.needsTeamTotal || hasTeamTotal(t.matchKey));
   return due.sort(
     (a, b) =>
-      Number(byKey.get(a.matchKey)?.fetchedAt != null) - Number(byKey.get(b.matchKey)?.fetchedAt != null) ||
+      Number(priced(a)) - Number(priced(b)) ||
       Number(a.kind === "candidate") - Number(b.kind === "candidate") ||
       a.kickoff.getTime() - b.kickoff.getTime(),
   );

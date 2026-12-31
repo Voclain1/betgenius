@@ -52,7 +52,19 @@ export type HandicapMarket = typeof HANDICAP_MARKET;
 
 /** Everything trimOdds retains: the display four, plus handicap for its line. */
 export const ASIAN_HANDICAP_MARKET = "Asian Handicap" as const;
-export const TRIMMED_MARKETS = [...HEADLINE_MARKETS, HANDICAP_MARKET, ASIAN_HANDICAP_MARKET] as const;
+/**
+ * Team totals, as api-football names them. Retained for PRICE VERIFICATION
+ * only, like handicap: a generated TEAM_TOTAL pick must be judged on its real
+ * median (Brighton Over 1.5 at 1.22+ is a good tip; a team Under 2.5 at ~1.03
+ * is not), and before this the lines were trimmed away so every team total
+ * was blanket-blocked as unpriced. Not headline/display markets, and
+ * isProducibleSelection keeps them out of Bet of the Day.
+ */
+export const TEAM_TOTAL_HOME_MARKET = "Total - Home" as const;
+export const TEAM_TOTAL_AWAY_MARKET = "Total - Away" as const;
+export const TRIMMED_MARKETS = [...HEADLINE_MARKETS, HANDICAP_MARKET, ASIAN_HANDICAP_MARKET, TEAM_TOTAL_HOME_MARKET, TEAM_TOTAL_AWAY_MARKET] as const;
+/** The only team-total lines generation may produce; trimming keeps just these. */
+export const TEAM_TOTAL_PRICED_LINES = [0.5, 1.5, 2.5] as const;
 export type TrimmedMarket = (typeof TRIMMED_MARKETS)[number];
 
 /**
@@ -198,6 +210,11 @@ export function trimOdds(response: OddsResponse | null | undefined): FixtureOdds
       const bet = (book.bets ?? []).find((b) => b.name === marketName);
       if (!bet) continue;
       for (const v of bet.values ?? []) {
+        // Team-total markets quote a dozen lines per side; only the
+        // generatable half-lines can ever be tipped or price-checked, so the
+        // rest would be cache weight with no reader.
+        if ((marketName === TEAM_TOTAL_HOME_MARKET || marketName === TEAM_TOTAL_AWAY_MARKET)
+          && !/^(Over|Under)\s+(0\.5|1\.5|2\.5)$/.test(v.value.trim())) continue;
         const odd = Number(v.odd);
         if (!Number.isFinite(odd) || odd <= UNPAYABLE) continue;
         const list = bySelection.get(v.value) ?? [];
@@ -307,6 +324,16 @@ export function toBookmakerSelection(
       // Formatting differences between "3" and "3.0" are reconciled numerically
       // by findSelection, so the label is written the plain way here.
       return { market: "Goals Over/Under", value: `${s.direction === "OVER" ? "Over" : "Under"} ${s.line}` };
+    }
+    case "TEAM_TOTAL": {
+      const s = selection as { side?: string; line?: number; direction?: string } | undefined;
+      if ((s?.side !== "HOME" && s?.side !== "AWAY") || typeof s?.line !== "number"
+        || !(TEAM_TOTAL_PRICED_LINES as readonly number[]).includes(s.line)
+        || (s?.direction !== "OVER" && s?.direction !== "UNDER")) return null;
+      return {
+        market: s.side === "HOME" ? TEAM_TOTAL_HOME_MARKET : TEAM_TOTAL_AWAY_MARKET,
+        value: `${s.direction === "OVER" ? "Over" : "Under"} ${s.line}`,
+      };
     }
     case "BTTS": {
       const v = (selection as BttsSelection)?.value;
@@ -476,7 +503,8 @@ function isProducibleSelection(market: TrimmedMarket, value: string): boolean {
   // left to fall through the Over/Under regex below, which rejects "Home -1"
   // only by accident — an accident that would silently stop protecting this
   // the moment that regex is touched.
-  if (market === HANDICAP_MARKET) return false;
+  if (market === HANDICAP_MARKET || market === ASIAN_HANDICAP_MARKET
+    || market === TEAM_TOTAL_HOME_MARKET || market === TEAM_TOTAL_AWAY_MARKET) return false;
   if (market === "Match Winner") return ["Home", "Draw", "Away"].includes(v);
   if (market === "Double Chance") return ["Home/Draw", "Draw/Away", "Home/Away"].includes(v);
   if (market === "Both Teams Score") return ["Yes", "No"].includes(v);

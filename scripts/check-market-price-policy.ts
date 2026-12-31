@@ -1,7 +1,8 @@
 /**
  * Price policy (src/lib/marketPricePolicy.ts, src/lib/reviewQueue.ts): a pick
  * under 1.10 is "too short" and blocks publication of a generated pick; team
- * totals have no verifiable price; the prompt menu lists real quotes only.
+ * totals are judged on their exact quoted line (unquoted still blocks); the
+ * prompt menu lists real quotes only.
  * Pure, no database.
  *
  * Run: npx tsx scripts/check-market-price-policy.ts
@@ -36,7 +37,15 @@ check("Double Chance at 1.04 is too short and blocks", (() => { const v = priceV
 check("Match Winner at 1.30 is good", priceVerdict(odds, "MATCH_WINNER", dc("HOME")).status === "GOOD");
 check("Over 1.5 at 1.30 is good", priceVerdict(odds, "OVER_UNDER", { line: 1.5, direction: "OVER" }).status === "GOOD");
 check("Home/Away at 1.15 is low but allowed", (() => { const v = priceVerdict(odds, "DOUBLE_CHANCE", dc("HOME_OR_AWAY")); return v.status === "LOW" && !v.blocksPublication; })());
-check("a team total has no verifiable price and blocks", (() => { const v = priceVerdict(odds, "TEAM_TOTAL", { side: "AWAY", line: 2.5, direction: "UNDER" }); return v.status === "NO_PRICE" && v.blocksPublication; })());
+check("an unquoted team total still blocks", (() => { const v = priceVerdict(odds, "TEAM_TOTAL", { side: "AWAY", line: 2.5, direction: "UNDER" }); return v.status === "NO_PRICE" && v.blocksPublication; })());
+const ttOdds: FixtureOdds = { bookmakerCount: 9, update: null, markets: [
+  { market: "Total - Home", selections: [sel("Over 1.5", 1.24, 9), sel("Under 1.5", 3.6, 9), sel("Over 2.5", 3.1, 9), sel("Under 2.5", 1.03, 9)] },
+  { market: "Total - Away", selections: [sel("Over 1.5", 1.15, 2), sel("Under 1.5", 4.8, 2)] },
+]};
+check("team total at a real 1.24 is good and publishable", (() => { const v = priceVerdict(ttOdds, "TEAM_TOTAL", { side: "HOME", line: 1.5, direction: "OVER" }); return v.status === "GOOD" && !v.blocksPublication && v.median === 1.24; })());
+check("team Under 2.5 at 1.03 is too short and blocks", (() => { const v = priceVerdict(ttOdds, "TEAM_TOTAL", { side: "HOME", line: 2.5, direction: "UNDER" }); return v.status === "TOO_SHORT" && v.blocksPublication; })());
+check("team total quoted by under 3 bookmakers blocks as unverifiable", (() => { const v = priceVerdict(ttOdds, "TEAM_TOTAL", { side: "AWAY", line: 1.5, direction: "OVER" }); return v.status === "NO_PRICE" && v.blocksPublication; })());
+check("menu labels team totals with the team and never offers Over 2.5", (() => { const o = pricedOptions(ttOdds, "Brighton", "Man Utd"); return o.some((x) => x.label === "Brighton Over 1.5 goals") && !o.some((x) => x.value === "Over 2.5"); })(), pricedOptions(ttOdds, "Brighton", "Man Utd"));
 check("no odds on file: no price, does not block", (() => { const v = priceVerdict(null, "MATCH_WINNER", dc("HOME")); return v.status === "NO_PRICE" && !v.blocksPublication; })());
 
 const opts = pricedOptions(odds, "Wolves", "Lincoln");
@@ -45,7 +54,7 @@ check("menu excludes selections quoted by under 3 bookmakers", !opts.some((o) =>
 check("menu is highest price first", opts.every((o, i) => i === 0 || opts[i - 1].median >= o.median), opts);
 check("menu names the team", opts.some((o) => o.label === "Wolves to win"), opts);
 const block = betterMarketBlock(odds, "Wolves", "Lincoln");
-check("prompt block lists real quotes and forbids team totals", /Wolves to win — 1\.30/.test(block) && /Do not return a team total/.test(block), block);
+check("prompt block lists real quotes and allows only menu-shown team totals", /Wolves to win — 1\.30/.test(block) && /team total is allowed only when the menu/.test(block), block);
 check("no usable quote: no prompt block", betterMarketBlock(null, "A", "B") === "");
 
 const row = (over: Partial<QueueRow>): QueueRow => ({ id: "p1", marketType: "DOUBLE_CHANCE", selection: dc("HOME_OR_DRAW"), market: "Double Chance", pick: "Wolves or Draw", confidence: 74,
