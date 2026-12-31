@@ -4,6 +4,7 @@ import {
   companionMap,
   correctScoreAgreesWith,
   correctScoreOutcome,
+  lookupCompanion,
   mapCorrectScoreRows,
   usableCorrectScore,
   type CompanionSourceRow,
@@ -134,7 +135,58 @@ check("stale companion contradicting edited primary dropped at read", mapCorrect
   ...baseRow, id: "edited", selection: { value: "AWAY_OR_DRAW" },
 }]).length === 0);
 const column = companionMap(hub);
-check("today/featured column map reuses hub rows", column.get("api:12345")?.score === "2-1");
+check("today/featured column map reuses hub rows", lookupCompanion(column, baseRow)?.score === "2-1");
+check("column lookup by names alone finds fixture-id-sourced companion",
+  lookupCompanion(column, { ...baseRow, fixtureApiId: null })?.score === "2-1");
+
+// --- One match, mixed identities: never two scorelines (31 Dec 2026) -------
+const saintsFeatured: CompanionSourceRow = {
+  ...baseRow, id: "saints-featured", category: "FEATURED", categories: [{ category: "FEATURED" }],
+  marketType: "BTTS", selection: { value: "NO" }, ouLine: 6.5, ouDirection: "OVER",
+  homeTeam: "The New Saints", awayTeam: "Holywell", fixtureApiId: 1576059,
+  kickoff: new Date("2026-12-31T12:30:00Z"), publishedAt: new Date("2026-12-31T08:00:00Z"),
+  analysisJson: { v: 1, keyFactors: ["x"], correctScore: { home: 7, away: 0, confidence: 7, reasoning: "One-sided." } },
+};
+const saintsBanker: CompanionSourceRow = {
+  ...baseRow, id: "saints-banker", category: "BANKER", categories: [{ category: "BANKER" }],
+  marketType: "DOUBLE_CHANCE", selection: { value: "HOME_OR_DRAW" }, ouLine: 2.5, ouDirection: "OVER",
+  homeTeam: "The New Saints", awayTeam: "Holywell", fixtureApiId: null,
+  kickoff: new Date("2026-12-31T13:30:00Z"), publishedAt: new Date("2026-12-31T07:00:00Z"),
+  analysisJson: { v: 1, keyFactors: ["x"], correctScore: { home: 3, away: 0, confidence: 12, reasoning: "Comfortable home win." } },
+};
+const saintsHub = mapCorrectScoreRows([saintsFeatured, saintsBanker]);
+check("mixed identity + absurd 7-0: one hub row, the 3-0", saintsHub.length === 1 && saintsHub[0].pick === "The New Saints 3-0 Holywell");
+check("mixed identity dedupe holds without the absurd guard", mapCorrectScoreRows([
+  { ...saintsFeatured, ouLine: 3.5, analysisJson: { v: 1, keyFactors: ["x"], correctScore: { home: 4, away: 0, confidence: 9, reasoning: "One-sided." } } },
+  saintsBanker,
+]).length === 1);
+check("team-id pair merges despite a name variant", mapCorrectScoreRows([
+  { ...saintsBanker, id: "ids-a", homeTeamApiId: 101, awayTeamApiId: 202 },
+  { ...saintsBanker, id: "ids-b", homeTeam: "New Saints", homeTeamApiId: 101, awayTeamApiId: 202, publishedAt: new Date("2026-12-31T09:00:00Z") },
+]).length === 1);
+check("same pairing on a different Lagos day stays two matches", mapCorrectScoreRows([
+  baseRow,
+  { ...baseRow, id: "next-day", fixtureApiId: null, kickoff: new Date("2026-12-31T15:00:00Z") },
+]).length === 2);
+
+// --- Absurd scoreline guard -------------------------------------------------
+check("absurd: 7-0 forced by Over 6.5 + BTTS No dropped", usableCorrectScore(
+  { home: 7, away: 0, confidence: 7, reasoning: "One-sided." },
+  [{ marketType: "BTTS", selection: { value: "NO" }, overUnderLine: 6.5, overUnderDirection: "OVER" }],
+) === null);
+check("absurd: six total goals dropped", usableCorrectScore(
+  { home: 4, away: 2, confidence: 8, reasoning: "Open game." },
+  [{ marketType: "OVER_UNDER", selection: { line: 3.5, direction: "OVER" } }],
+) === null);
+check("five total goals still usable", usableCorrectScore(
+  { home: 5, away: 0, confidence: 8, reasoning: "One-sided." },
+  [{ marketType: "BTTS", selection: { value: "NO" }, overUnderLine: 3.5, overUnderDirection: "OVER" }],
+)?.home === 5);
+check("hand-entered extreme scoreline still surfaces", mapCorrectScoreRows([{
+  ...baseRow, id: "manual-7-0", marketType: "CORRECT_SCORE", selection: { home: 7, away: 0 },
+  pick: "Arsenal 7-0 Chelsea", confidence: 6, reasoning: "Entered on purpose.", analysisJson: null,
+}])[0]?.pick === "Arsenal 7-0 Chelsea");
+check("prompt carries the five-goal cap", read("src/lib/ai/analysis.ts").includes("more than five total goals"));
 
 // --- Scans include companion reasoning --------------------------------------
 check("certainty scan catches companion wording", scanDraftForCertainty({ reasoning: "A guaranteed 2-1 win." }).length > 0);

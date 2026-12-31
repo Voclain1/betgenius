@@ -249,10 +249,13 @@ Rules:
    home side, the scoreline is a home win; if the over/under call is Over 2.5, the
    scoreline has at least three goals; and so on for every market. Choose the single
    scoreline the evidence makes most likely, not a scoreline that merely fits.
+   Never return a scoreline with more than five total goals: if your
+   over/under call can only be satisfied above five total goals, return
+   "correctScore": null instead of forcing an extreme scoreline.
    Its confidence is the honest probability of that EXACT score: usually 8-18,
    never above 30, and far below the primary pick's confidence. The reasoning is
    one or two plain-text sentences of football evidence for that scoreline.
-   Return "correctScore": null only when "predictions" is empty.
+   Return "correctScore": null only when "predictions" is empty or the five-goal cap above applies.
 6. Write PLAIN TEXT. No markdown anywhere in any string: no **bold**, no *italics*,
    no # headings, no bullet characters, no backticks. Separate paragraphs with a
    blank line. The site renders these strings as prose and does not interpret
@@ -272,7 +275,7 @@ Rules:
     }
   ],
   "keyFactors": string[],          // 3-6 bullet points
-  "correctScore": {                // exact-scoreline companion, see rule 5b; null only if predictions is empty
+  "correctScore": {                // exact-scoreline companion, see rule 5b; null only if predictions is empty or the five-goal cap applies
     "home": number,                // integer >= 0
     "away": number,                // integer >= 0
     "confidence": number,          // honest exact-score probability, never above 30
