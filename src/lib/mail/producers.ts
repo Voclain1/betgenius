@@ -21,7 +21,7 @@ import {
 import { durationDaysForAmount, durationFromCheckoutReference, planDurationDays, type PaidTier } from "@/lib/pricing";
 import { metalOf, paidMetalsEnabled } from "@/lib/paidMetals";
 import { paidTelegramInviteUrl } from "@/lib/paidTelegram";
-import { PROBLEM_CATEGORIES, REMINDER_LEAD_MS, inDailyPicksWindow, lagosHour, problemFor, problemsToEmail, type ProblemAttempt } from "@/lib/mail/rules";
+import { PROBLEM_CATEGORIES, REMINDER_LEAD_MS, inDailyPicksWindow, isOurCheckoutReference, lagosHour, problemFor, problemsToEmail, type ProblemAttempt } from "@/lib/mail/rules";
 
 /**
  * The automatic emails. Each producer asks one question of the live data —
@@ -34,7 +34,6 @@ import { PROBLEM_CATEGORIES, REMINDER_LEAD_MS, inDailyPicksWindow, lagosHour, pr
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
-const OUR_REFERENCE = /^bg_(VIP|PREMIUM)_[0-9a-f]{32}$/;
 
 // ---------------------------------------------------------------------------
 // Paystack sync. Paystack only sends a webhook for SUCCESSFUL payments, so a
@@ -264,8 +263,8 @@ export async function queueDailyPicks(now: Date): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
-// Admin alert: Paystack says a BetGenius checkout was paid, and no access was
-// granted for it half an hour later. This is the "charged and locked out"
+// Admin alert: a processor says a BetGenius checkout was paid, and no access
+// was granted for it half an hour later. This is the "charged and locked out"
 // case, and it is the one an admin must hear about without having to look.
 // ---------------------------------------------------------------------------
 
@@ -274,7 +273,9 @@ export async function queueAdminPaymentAlerts(now: Date): Promise<number> {
     where: {
       status: "success",
       entitlementGrantedAt: null,
-      reference: { startsWith: "bg_" },
+      // One prefix per processor we mint references for; the exact shape is
+      // checked below with the same predicate the recovery email uses.
+      OR: [{ reference: { startsWith: "bg_" } }, { reference: { startsWith: "bc_" } }, { reference: { startsWith: "fw_" } }, { reference: { startsWith: "kp_" } }],
       occurredAt: { gte: new Date(now.getTime() - 7 * DAY), lte: new Date(now.getTime() - 30 * 60_000) },
     },
     select: { reference: true, tier: true, amountKobo: true, entitlementError: true, verifyError: true },
@@ -284,7 +285,7 @@ export async function queueAdminPaymentAlerts(now: Date): Promise<number> {
   const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { id: true, email: true } });
   const queue: QueueInput[] = [];
   for (const s of stuck) {
-    if (!OUR_REFERENCE.test(s.reference)) continue;
+    if (!isOurCheckoutReference(s.reference)) continue;
     for (const admin of admins) {
       queue.push({
         key: `admin-payment-alert:${s.reference}:${admin.id}`,
