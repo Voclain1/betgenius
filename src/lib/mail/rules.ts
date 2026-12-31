@@ -8,7 +8,19 @@ import type { PaymentProblem } from "@/lib/mail/templates";
  */
 
 const DAY = 24 * 60 * 60_000;
-const OUR_REFERENCE = /^bg_(VIP|PREMIUM)_[0-9a-f]{32}$/;
+
+// Every checkout reference we mint, across processors: bg_ Paystack, bc_ Bachs,
+// fw_ Flutterwave, kp_ Korapay. The optional segment is p2_ (monthly, from
+// before duration pricing) or p3_<duration>_; legacy references carry neither.
+// Keep in step with the shapes minted in lib/paystack/checkoutReference and
+// lib/payments/* — a shape missing here silently loses both its payment-problem
+// email and its admin alert, which is how Bachs abandonments went unmailed.
+const OUR_REFERENCE = /^(?:bg|bc|fw|kp)_(VIP|PREMIUM)_(?:p3_(?:14d|30d|6mo|1yr)_|p2_)?[0-9a-f]{32}$/;
+
+/** Whether a reference is a checkout BetGenius started, on any processor. */
+export function isOurCheckoutReference(reference: string): boolean {
+  return OUR_REFERENCE.test(reference);
+}
 
 export const REMINDER_LEAD_MS = 3 * DAY;
 
