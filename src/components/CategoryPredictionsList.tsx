@@ -72,14 +72,26 @@ export function CategoryPredictionsList({
   if (promoAfter != null) insertions.push({ after: promoAfter, node: midFeedPromo });
   insertions.sort((a, b) => a.after - b.after);
 
+  // Said once above the list, never repeated on every card/row: the
+  // scoreline is its own correct-score pick and does not change whether
+  // the main tip wins (hybrid display, Voclain 31 Dec 2026).
+  const predictedScoreNote = rows.some((r) => r.correctScore && !r.locked) ? (
+    <p className="mb-3 text-xs leading-5 text-gray-500">
+      Predicted score is a separate correct-score pick. It does not change whether the main tip wins.
+    </p>
+  ) : null;
+
   if (category === "TODAY" || view === "compact") {
     return (
-      <PredictionsTable
-        showCorrectScore={showCorrectScore}
-        rows={rows}
-        linkRows={linkRows}
-        ads={insertions}
-      />
+      <>
+        {predictedScoreNote}
+        <PredictionsTable
+          showCorrectScore={showCorrectScore}
+          rows={rows}
+          linkRows={linkRows}
+          ads={insertions}
+        />
+      </>
     );
   }
 
@@ -87,10 +99,13 @@ export function CategoryPredictionsList({
   // one-chunk wrapper that would alter the markup for no reason.
   if (insertions.length === 0) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {rows.map((p) => (
-          <PredictionCard key={p.id} p={p} reasoningExcerpt={reasoningExcerpt} />
-        ))}
+      <div>
+        {predictedScoreNote}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {rows.map((p) => (
+            <PredictionCard key={p.id} p={p} reasoningExcerpt={reasoningExcerpt} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -109,6 +124,7 @@ export function CategoryPredictionsList({
 
   return (
     <div className="space-y-4">
+      {predictedScoreNote}
       {groups.map((group, i) => (
         <Fragment key={i}>
           {group.length > 0 && (

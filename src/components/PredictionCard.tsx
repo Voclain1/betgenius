@@ -160,7 +160,7 @@ export function PredictionCard({
       <div className="rounded-2xl bg-brand-bg/70 p-4 ring-1 ring-brand-border">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{p.locked ? "Market" : p.market}</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{p.locked ? "Market" : p.correctScore ? `Main tip · ${p.market}` : p.market}</div>
             <div className="mt-1 flex items-center gap-1.5 break-words text-xl font-black leading-tight text-brand">
               {p.locked ? <><Lock size={16} /> Locked</> : p.pick}
             </div>
@@ -194,7 +194,32 @@ export function PredictionCard({
       {/* Below the pick, above the reasoning: the badge qualifies the number
           before it is relied on. Locked rows never reach here — a reader who
           cannot see the pick is not shown its evidence. */}
-      {p.correctScore && !p.locked && <div className="flex justify-between rounded-xl bg-brand-bg/50 px-3 py-2 text-xs ring-1 ring-brand-border"><span className="font-bold uppercase tracking-wide text-gray-500">Correct score · separate</span><span className="font-black text-gray-100">{p.correctScore.score}</span></div>}
+      {/* Hybrid correct-score display (Voclain, 31 Dec 2026): the main tip
+          is labelled as such above, and the scoreline sits in its own
+          right-hand block captioned "predicted score" — an extra pick, not
+          part of the main tip and not a condition of it winning. Narrow
+          cards stack it as one plain line so long team names keep their
+          width. No scoreline confidence here: a low exact-score percentage
+          beside the main tip's invites comparing two different markets;
+          it belongs on the Correct Score hub and match page. */}
+      {p.correctScore && !p.locked && (
+        <div className="rounded-xl bg-brand-bg/50 px-3 py-2 ring-1 ring-brand-border">
+          <div className="text-xs font-semibold text-gray-400 sm:hidden">
+            Extra pick · Correct score{" "}
+            <span className="font-black text-gray-100">{p.correctScore.score.replace("-", "–")}</span>
+          </div>
+          <div className="hidden items-center justify-between gap-3 sm:flex">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Extra pick</div>
+              <div className="mt-0.5 text-sm font-bold text-gray-200">Correct score</div>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className="text-lg font-black leading-none tabular-nums text-gray-100">{p.correctScore.score.replace("-", "–")}</div>
+              <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Predicted score</div>
+            </div>
+          </div>
+        </div>
+      )}
       {p.paid && !p.locked && <PaidDetails paid={p.paid} />}
       {p.marketConfirmation && !p.locked && <MarketConfirmedBadge confirmation={badgeConfirmation(p.marketConfirmation)} />}
       {/*
