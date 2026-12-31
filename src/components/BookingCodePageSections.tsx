@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { bookingCategoryLabel, bookmakerName } from "@/lib/bookingCodes";
+import { bookingCategoryLabel, bookingShareText, bookmakerName, displayTotalOdds, firstKickoffLabel, BOOKMAKERS, type BookingLeg } from "@/lib/bookingCodes";
 import {
   BOOKMAKER_PAGES,
   PUBLIC_BOOKING_CATEGORIES,
@@ -10,7 +10,7 @@ import {
   type BookmakerPage,
   type BookingFaq,
 } from "@/lib/bookingCodePages";
-import type { PublicBookingCode } from "@/lib/publicBookingCodes";
+import type { GatedBookingCode, PublicBookingCode } from "@/lib/publicBookingCodes";
 import { BookingCodeCopyButton } from "@/components/BookingCodeCopyButton";
 import { TELEGRAM_CHANNEL_HANDLE, TELEGRAM_CHANNEL_URL } from "@/lib/telegram";
 
@@ -45,24 +45,60 @@ export function BookingCodesHeader({
   );
 }
 
+export function LegsDetails({ legs }: { legs: BookingLeg[] }) {
+  if (!legs.length) return null;
+  return (
+    <details className="min-w-0">
+      <summary className="cursor-pointer text-xs font-bold text-brand">See {legs.length} {legs.length === 1 ? "selection" : "selections"}</summary>
+      <ul className="mt-1.5 space-y-1.5">
+        {legs.map((leg, i) => (
+          <li key={i} className="text-xs leading-snug text-gray-300">
+            <span className="font-bold text-gray-100">{leg.fixture}</span>
+            <span className="block text-gray-500">{leg.market} · {leg.selection}{leg.odds ? ` · ${leg.odds.toFixed(2)}` : ""} · {leg.kickoffWAT} WAT</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const bookedMeta = (bookedAt: Date | null) => (bookedAt ? `Booked ${lagosTimeLabel(bookedAt)} · ` : "");
+const legsMeta = (legs: BookingLeg[]) =>
+  legs.length ? `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${firstKickoffLabel(legs) ? ` · first kick-off ${firstKickoffLabel(legs)} WAT` : ""} · ` : "";
+
+function ShareLinks({ label, bookmaker, code, totalOdds, legs, bookedAt }: {
+  label: string; bookmaker: string; code: string; totalOdds: number | null; legs: BookingLeg[]; bookedAt: Date | null;
+}) {
+  const text = bookingShareText({ label, bookmaker, code, totalOdds, legs, bookedLabel: bookedAt ? lagosTimeLabel(bookedAt) : null });
+  return (
+    <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"
+      className="text-xs font-bold text-brand hover:underline">Share on WhatsApp</a>
+  );
+}
+
 function CodeRow({ code, showBookmaker }: { code: PublicBookingCode; showBookmaker: boolean }) {
   const categoryPath = bookingCategoryPath(code.category);
   const label = bookingCategoryLabel(code.category);
+  const total = displayTotalOdds(code.totalOdds, code.legs);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
-      <div className="min-w-36 flex-1">
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+      <div className="min-w-0 flex-1 basis-56">
         {categoryPath ? (
-          <Link href={categoryPath} className="font-bold text-gray-100 hover:text-brand hover:underline">
-            {label}
-          </Link>
+          <Link href={categoryPath} className="font-bold text-gray-100 hover:text-brand hover:underline">{label}</Link>
         ) : (
           <span className="font-bold text-gray-100">{label}</span>
         )}
         <p className="text-xs text-gray-500">
           {showBookmaker ? `${bookmakerName(code.bookmaker)} · ` : ""}
-          {code.totalOdds ? `${code.totalOdds.toFixed(2)} odds when published · ` : ""}
+          {legsMeta(code.legs)}
+          {total ? `${total.toFixed(2)} total odds when booked · ` : ""}
+          {bookedMeta(code.bookedAt)}
           Expires {lagosExpiryLabel(code.expiresAt)}
         </p>
+        <div className="mt-1 flex flex-wrap items-start gap-x-4 gap-y-1">
+          <LegsDetails legs={code.legs} />
+          <ShareLinks label={label} bookmaker={code.bookmaker} code={code.code} totalOdds={code.totalOdds} legs={code.legs} bookedAt={code.bookedAt} />
+        </div>
       </div>
       <BookingCodeCopyButton bookmaker={code.bookmaker} code={code.code} />
     </li>
@@ -223,5 +259,137 @@ export function BookingCrossLinks({ currentSlug }: { currentSlug: string | null 
         .
       </p>
     </section>
+  );
+}
+
+type HubCell = {
+  id: string; bookmaker: string; code: string | null; totalOdds: number | null;
+  legs: BookingLeg[]; legsCount: number; bookedAt: Date | null; gate: string | null;
+};
+
+function HubCellView({ cell, label }: { cell: HubCell | undefined; label: string }) {
+  if (!cell) return <div className="min-w-0 rounded-2xl border border-brand-border/60 bg-brand-bg/40 p-3 text-xs text-gray-600">No code today</div>;
+  const total = displayTotalOdds(cell.totalOdds, cell.legs);
+  return (
+    <div className="min-w-0 space-y-1.5 rounded-2xl border border-brand-border bg-brand-card p-3">
+      <p className="text-[11px] font-black uppercase tracking-widest text-brand">{bookmakerName(cell.bookmaker)}</p>
+      {cell.code ? (
+        <BookingCodeCopyButton bookmaker={cell.bookmaker} code={cell.code} />
+      ) : (
+        <p className="text-sm font-black text-gray-100">
+          {cell.gate === "BANKER" ? "Free account unlocks" : `${cell.gate === "VIP" ? "VIP" : "Premium"} members only`}
+        </p>
+      )}
+      <p className="text-xs leading-5 text-gray-500">
+        {cell.legsCount ? `${cell.legsCount} ${cell.legsCount === 1 ? "leg" : "legs"} · ` : ""}
+        {cell.code && firstKickoffLabel(cell.legs) ? `first kick-off ${firstKickoffLabel(cell.legs)} WAT · ` : ""}
+        {total ? `${total.toFixed(2)} total odds · ` : ""}
+        {cell.bookedAt ? `booked ${lagosTimeLabel(cell.bookedAt)}` : ""}
+      </p>
+      {cell.code ? (
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+          <LegsDetails legs={cell.legs} />
+          <ShareLinks label={label} bookmaker={cell.bookmaker} code={cell.code} totalOdds={cell.totalOdds} legs={cell.legs} bookedAt={cell.bookedAt} />
+        </div>
+      ) : cell.gate === "BANKER" ? (
+        <Link href="/register?callbackUrl=/booking-codes" className="text-xs font-bold text-brand hover:underline">Sign up free</Link>
+      ) : (
+        <Link href="/pricing" className="text-xs font-bold text-brand hover:underline">See plans</Link>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Server-rendered category x bookmaker grid for the hub: every category with
+ * a live code today, one column per bookmaker (SportyBet, Bet9ja, BetKing,
+ * 1xBet). Free codes are public; Banker/VIP/Premium rows show that a code
+ * exists, and the code itself only reaches an entitled viewer.
+ */
+export function BookingHubGrid({ codes, gated }: { codes: PublicBookingCode[]; gated: GatedBookingCode[] }) {
+  const rows: { category: string; cells: Map<string, HubCell> }[] = [];
+  const rowFor = (category: string) => {
+    let row = rows.find((r) => r.category === category);
+    if (!row) { row = { category, cells: new Map() }; rows.push(row); }
+    return row;
+  };
+  for (const c of codes) rowFor(c.category).cells.set(c.bookmaker, { ...c, legsCount: c.legs.length, gate: null });
+  for (const g of gated) rowFor(g.category).cells.set(g.bookmaker, { ...g });
+  const order = [...PUBLIC_BOOKING_CATEGORIES, "BANKER", "VIP", "PREMIUM"];
+  rows.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+  if (!rows.length) return <BookingCodesList codes={codes} bookmaker={null} />;
+  return (
+    <section aria-labelledby="today-codes-heading" className="space-y-5">
+      <h2 id="today-codes-heading" className="text-xl font-black tracking-tight text-gray-100">Today&apos;s booking codes by category</h2>
+      {rows.map((row) => {
+        const label = bookingCategoryLabel(row.category);
+        const path = bookingCategoryPath(row.category);
+        return (
+          <div key={row.category} className="space-y-2">
+            <h3 className="text-sm font-black uppercase tracking-wide text-gray-300">
+              {path ? <Link href={path} className="hover:text-brand hover:underline">{label}</Link> : label}
+              {row.category === "BANKER" ? <span className="ml-2 normal-case text-gray-500">free account</span> : null}
+              {(row.category === "VIP" || row.category === "PREMIUM") ? <span className="ml-2 normal-case text-gray-500">members</span> : null}
+            </h3>
+            <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-4">
+              {BOOKMAKERS.map((b) => <HubCellView key={b.id} cell={row.cells.get(b.id)} label={label} />)}
+            </div>
+          </div>
+        );
+      })}
+      <p className="text-xs leading-5 text-gray-500">
+        Odds shown are the total when the code was booked; they reload live on the bookmaker and can move. A code
+        only loads on the bookmaker named beside it. No code guarantees a result — check every leg before you stake.{" "}
+        <Link href="/booking-codes/archive" className="font-semibold text-brand hover:underline">Past codes archive</Link>
+      </p>
+    </section>
+  );
+}
+
+const RESULT_LABEL: Record<string, string> = { WON: "Won", LOST: "Lost", VOID: "Void" };
+
+/** Dated archive of past public codes, newest day first. */
+export function BookingArchiveList({ codes }: { codes: PublicBookingCode[] }) {
+  if (!codes.length) {
+    return (
+      <div className="rounded-3xl border border-brand-border bg-brand-card p-5 sm:p-6">
+        <p className="text-sm leading-7 text-gray-300">No past free codes in the archive yet. Today&apos;s live codes are on the{" "}
+          <Link href="/booking-codes" className="font-semibold text-brand hover:underline">booking codes hub</Link>.</p>
+      </div>
+    );
+  }
+  const days = [...new Set(codes.map((c) => c.validFor.toISOString().slice(0, 10)))];
+  return (
+    <div className="space-y-6">
+      {days.map((day) => (
+        <section key={day} aria-label={`Codes for ${day}`} className="space-y-2">
+          <h2 className="text-sm font-black uppercase tracking-wide text-gray-300">
+            {new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${day}T00:00:00.000Z`))}
+          </h2>
+          <ul className="divide-y divide-brand-border rounded-3xl border border-brand-border bg-brand-card">
+            {codes.filter((c) => c.validFor.toISOString().slice(0, 10) === day).map((code) => {
+              const total = displayTotalOdds(code.totalOdds, code.legs);
+              return (
+                <li key={code.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <span className="font-bold text-gray-100">{bookingCategoryLabel(code.category)}</span>
+                    {code.settledResult && RESULT_LABEL[code.settledResult] ? (
+                      <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-black ${code.settledResult === "WON" ? "bg-[#00c853]/20 text-[#7dffb0]" : code.settledResult === "LOST" ? "bg-red-500/15 text-red-300" : "bg-white/10 text-gray-300"}`}>{RESULT_LABEL[code.settledResult]}</span>
+                    ) : null}
+                    <p className="text-xs text-gray-500">
+                      {bookmakerName(code.bookmaker)} · {legsMeta(code.legs)}
+                      {total ? `${total.toFixed(2)} total odds when booked · ` : ""}{bookedMeta(code.bookedAt)}
+                      {code.settledResult ? "" : "result not recorded"}
+                    </p>
+                    <LegsDetails legs={code.legs} />
+                  </div>
+                  <span className="font-mono text-sm font-black tracking-wider text-gray-400">{code.code}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

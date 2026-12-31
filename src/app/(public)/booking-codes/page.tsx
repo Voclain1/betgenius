@@ -10,12 +10,14 @@ import {
   lagosShortDate,
   presentCategoryLabels,
 } from "@/lib/bookingCodePages";
-import { getPublicBookingCodes, newestCodeUpdate } from "@/lib/publicBookingCodes";
+import { getGatedBookingCodes, getPublicBookingCodes, newestCodeUpdate } from "@/lib/publicBookingCodes";
+import { getViewerEntitlement } from "@/lib/viewerEntitlement";
+import { isAdmin } from "@/lib/access";
 import {
   BookingCodesHeader,
-  BookingCodesList,
   BookingCrossLinks,
   BookingFaqSection,
+  BookingHubGrid,
 } from "@/components/BookingCodePageSections";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function BookingCodesHubPage() {
   const codes = await getPublicBookingCodes();
+  const viewer = await getViewerEntitlement();
+  const gated = await getGatedBookingCodes({
+    signedIn: Boolean(viewer.userId), tier: viewer.tier, status: viewer.status, isAdmin: isAdmin(viewer.role),
+  });
   const faqs = bookingFaqs(null);
   return (
     <div className="space-y-8">
@@ -75,7 +81,7 @@ export default async function BookingCodesHubPage() {
         })}
       </nav>
 
-      <BookingCodesList codes={codes} bookmaker={null} />
+      <BookingHubGrid codes={codes} gated={gated} />
 
       <section aria-labelledby="how-loading-works-heading" className="space-y-3">
         <h2 id="how-loading-works-heading" className="text-xl font-black tracking-tight text-gray-100">

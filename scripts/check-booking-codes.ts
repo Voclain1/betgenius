@@ -16,7 +16,9 @@ assert.ok(page.includes("BookingCodesStrip"), "multi-bets shows strip before fir
 const strip = readFileSync("src/components/BookingCodesStrip.tsx","utf8");
 assert.ok(strip.includes('viewer.status==="ACTIVE"'), "expired paid gets free codes only");
 const comp = readFileSync("src/components/BookingCodes.tsx","utf8");
-assert.ok(comp.includes("CopyIcon") && !comp.includes(">Copy code<"), "code on button with copy icon, no copy words");
+const stripCopy = readFileSync("src/components/BookingStripCopy.tsx","utf8");
+assert.ok(stripCopy.includes("CopyIcon") && !comp.includes(">Copy code<") && !stripCopy.includes(">Copy code<"), "code on button with copy icon, no copy words");
+assert.ok(!comp.includes('"use client"') && stripCopy.includes('"use client"'), "strip is a server component; only copy/share buttons ship JS (perf budget)");
 const cat = readFileSync("src/app/(public)/predictions/[category]/page.tsx","utf8");
 assert.ok(cat.indexOf("<BookingCodesStrip") < cat.indexOf("<CategoryPredictionsList"), "strip before first tip");
 const schema = readFileSync("prisma/schema.prisma","utf8");
@@ -172,3 +174,40 @@ assert.ok(sitemap.includes('audience: "FREE"'), "sitemap lastModified from publi
 const footer = readFileSync("src/components/SiteFooter.tsx", "utf8");
 assert.ok(footer.includes('["Booking codes", "/booking-codes"]'), "footer links the hub");
 console.log("check-booking-codes public pages PASS");
+
+// Booking hub legs (31 Dec 2026): legsJson + bookedAt + settled result,
+// admin accepts legs, hub grid, gated existence, dated archive, share text.
+import { parseBookingLegs, legsTotalOdds, displayTotalOdds, firstKickoffLabel, bookingShareText } from "../src/lib/bookingCodes";
+const legs = parseBookingLegs([
+  { fixture: "Arsenal vs Chelsea", market: "Over 2.5 Goals", selection: "Over 2.5", kickoffWAT: "31 Dec, 8:00 pm", odds: 1.85 },
+  { fixture: "Real Madrid vs Sevilla", market: "Both Teams To Score", selection: "Yes", kickoffWAT: "31 Dec, 9:00 pm", odds: 1.7 },
+  { fixture: "", market: "x", selection: "y", kickoffWAT: "z" },
+  "junk",
+]);
+assert.equal(legs.length, 2, "malformed legs dropped");
+assert.deepEqual(parseBookingLegs(null), []);
+assert.deepEqual(parseBookingLegs({ legs: [] }), []);
+assert.equal(firstKickoffLabel(legs), "31 Dec, 8:00 pm");
+assert.ok(Math.abs((legsTotalOdds(legs) ?? 0) - 3.145) < 0.001, "legs product");
+assert.equal(legsTotalOdds([{ ...legs[0], odds: undefined }]), null, "partial odds never shown as total");
+assert.equal(displayTotalOdds(4.5, legs), 4.5, "entered total wins");
+assert.equal(displayTotalOdds(null, legs), legsTotalOdds(legs));
+const share = bookingShareText({ label: "Genius", bookmaker: "SPORTYBET", code: "AB12CD", legs, bookedLabel: "4:05 am WAT" });
+assert.ok(share.includes("AB12CD") && share.includes("SportyBet") && share.includes("2 legs") && share.includes("18+"), "share text carries code, bookmaker, legs, 18+");
+assert.ok(!/guaranteed|sure|fixed|\bAI\b/i.test(share), "share text: no guaranteed or AI wording");
+assert.ok(schema.includes("legsJson") && schema.includes("Json?") && schema.includes("bookedAt") && schema.includes("settledResult"), "additive legs/booked/settled columns");
+assert.ok(api.includes("legs: z.array(Leg)") && api.includes("settledResult: z.enum"), "admin API accepts legs + settled result");
+assert.ok(admin.includes("one per line") && admin.includes("settle"), "admin form accepts legs, settle controls");
+assert.ok(loader.includes("getGatedBookingCodes") && loader.includes("getPublicBookingArchive"), "gated summary + archive loaders");
+assert.ok(loader.includes("code: open ? r.code : null") && loader.includes("legs: open ? legs : []"), "gated code/legs never leave server unentitled");
+assert.ok(hub.includes("BookingHubGrid") && hub.includes("getViewerEntitlement"), "hub renders grid with viewer entitlement");
+assert.ok(sections.includes("BookingHubGrid") && sections.includes("BOOKMAKERS.map") && sections.includes("No code today"), "category x bookmaker grid, all four bookmakers");
+assert.ok(sections.includes("See") && sections.includes("selections") && sections.includes("Share on WhatsApp"), "expandable selections + share");
+assert.ok(sections.includes("Free account unlocks") && sections.includes("members only"), "Banker free-gated, VIP/Premium gated on hub");
+assert.ok(comp.includes("See selections") && comp.includes("bookingShareText") && comp.includes("firstKickoffLabel"), "category strips expand legs + share");
+assert.ok(homeCodes.includes("legsJson") && strip.includes("legsJson"), "homepage + category strips read legs");
+const archive = readFileSync("src/app/(public)/booking-codes/archive/page.tsx", "utf8");
+assert.ok(archive.includes("index: false"), "dated archive noindex");
+assert.ok(!sitemap.includes("/booking-codes/archive"), "archive not in sitemap");
+assert.ok(!/\bAI\b|artificial intelligence/i.test(archive + sections + comp), "no AI wording on booking surfaces");
+console.log("check-booking-codes hub legs PASS");

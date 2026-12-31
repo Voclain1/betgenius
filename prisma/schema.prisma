@@ -1571,6 +1571,10 @@ model BookingCode {
   audience   String // FREE | VIP | PREMIUM
   category   String @default("BANKER") // BOOKING_CATEGORIES in src/lib/bookingCodes.ts (all categories except Today/Featured)
   totalOdds  Float?
+  legsJson   Json? // BookingLeg[] in src/lib/bookingCodes.ts: [{fixture,market,selection,kickoffWAT,odds?}]
+  bookedAt   DateTime? // when the slip was booked on the bookmaker (display/share)
+  settledResult String? // WON | LOST | VOID, set by admin after full time; null = not recorded
+  settledAt  DateTime?
   validFor   DateTime // Lagos calendar day, stored midnight UTC
   expiresAt  DateTime
   active     Boolean  @default(true)

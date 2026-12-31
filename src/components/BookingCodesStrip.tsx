@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/access";
 import { getViewerEntitlement } from "@/lib/viewerEntitlement";
-import { audiencesForTier, bookingCategoryLabel, type BookingCategory } from "@/lib/bookingCodes";
+import { audiencesForTier, bookingCategoryLabel, parseBookingLegs, type BookingCategory } from "@/lib/bookingCodes";
 import { BookingCodes } from "@/components/BookingCodes";
 /** Per-category strip only (Voclain 29 Dec): Banker locked logged-out, VIP only VIP audience. */
 export async function BookingCodesStrip({category}:{category:BookingCategory}) {
@@ -11,7 +11,7 @@ export async function BookingCodesStrip({category}:{category:BookingCategory}) {
  const audiences = category==="VIP" ? ["VIP"] : category==="PREMIUM" ? ["PREMIUM"] : audiencesForTier(viewer.status==="ACTIVE"?viewer.tier:null,isAdmin(viewer.role));
  // Paid categories still require entitlement unless admin
  if((category==="VIP"||category==="PREMIUM") && !isAdmin(viewer.role) && !(viewer.status==="ACTIVE" && (viewer.tier===category || viewer.tier==="PREMIUM"))) return null;
- const codes=await prisma.bookingCode.findMany({where:{active:true,category,expiresAt:{gt:new Date()},audience:{in:audiences as any}},orderBy:{bookmaker:"asc"},select:{id:true,bookmaker:true,code:true,label:true,audience:true,totalOdds:true}}).catch(()=>[]);
+ const codes=await prisma.bookingCode.findMany({where:{active:true,category,expiresAt:{gt:new Date()},audience:{in:audiences as any}},orderBy:{bookmaker:"asc"},select:{id:true,bookmaker:true,code:true,label:true,audience:true,totalOdds:true,legsJson:true,bookedAt:true}}).catch(()=>[]);
  if(!codes.length)return null;
- return <BookingCodes codes={codes.map(c=>({...c,label:bookingCategoryLabel(category)}))}/>;
+ return <BookingCodes codes={codes.map(c=>({...c,legs:parseBookingLegs(c.legsJson),bookedAt:c.bookedAt?.toISOString()??null,label:bookingCategoryLabel(category)}))}/>;
 }
