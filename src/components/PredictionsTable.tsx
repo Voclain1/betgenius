@@ -131,8 +131,8 @@ export function PredictionsTable({
           <tr>
             <th className="px-3 py-3">League</th>
             <th className="px-3 py-3">Match</th>
-            <th className="px-3 py-3">Pick</th>
-            {showCorrectScore && <th className="hidden px-3 py-3 sm:table-cell">Correct score</th>}
+            <th className="px-3 py-3">{showCorrectScore ? "Main tip" : "Pick"}</th>
+            {showCorrectScore && <th className="hidden px-3 py-3 sm:table-cell">Predicted score</th>}
             <th className="px-3 py-3">Score</th>
             {showOutcome && <th className="px-3 py-3">Result</th>}
             {/* The model's general goals view, not a second priced tip: a muted
@@ -208,13 +208,13 @@ export function PredictionsTable({
                     that space so a long status beside the teams cannot squeeze
                     the selection into several extra lines. Desktop columns stay the same. */}
                 <td className={`col-start-1 row-start-3 min-w-0 text-sm font-black text-brand sm:px-3 sm:py-3 sm:text-sm ${!p.outcome || p.outcome === "PENDING" ? "col-span-2 sm:col-span-1" : ""}`}>
-                  <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-gray-500 sm:hidden">Tip</span>
+                  <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-gray-500 sm:hidden">{showCorrectScore ? "Main tip" : "Tip"}</span>
                   {matchHref ? (
                     <Link href={matchHref} className="hover:underline">{p.locked ? "LOCKED" : standalonePickText(p.pick, p.marketType, p.market)}</Link>
                   ) : p.locked ? "LOCKED" : standalonePickText(p.pick, p.marketType, p.market)}
-                  {showCorrectScore && p.correctScore && !p.locked && <span className="block text-[11px] font-semibold text-gray-400 sm:hidden">Correct score: {p.correctScore.score} <span className="text-gray-500">(separate)</span></span>}
+                  {showCorrectScore && p.correctScore && !p.locked && <span className="block text-[11px] font-semibold text-gray-400 sm:hidden">Extra pick · Correct score <span className="font-black text-gray-200">{p.correctScore.score.replace("-", "–")}</span></span>}
                 </td>
-                {showCorrectScore && <td className="hidden px-3 py-3 sm:table-cell"><span className="text-xs font-bold text-gray-300">{p.locked ? "—" : p.correctScore?.score ?? "—"}</span>{p.correctScore && !p.locked && <span className="block text-[10px] text-gray-500">separate pick</span>}</td>}
+                {showCorrectScore && <td className="hidden px-3 py-3 sm:table-cell"><span className="text-sm font-black tabular-nums text-gray-100">{p.locked ? "—" : p.correctScore?.score.replace("-", "–") ?? "—"}</span>{p.correctScore && !p.locked && <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">Extra pick</span>}</td>}
                 <td className="col-start-2 row-start-2 whitespace-nowrap text-right sm:px-3 sm:py-3 sm:text-left">
                   <ScoreCell
                     homeTeamApiId={p.homeTeamApiId}

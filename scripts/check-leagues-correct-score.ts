@@ -31,7 +31,16 @@ check("no sure/guaranteed claim", !/guaranteed correct score tips|sure odds/i.te
 const cat=read("src/app/(public)/predictions/[category]/page.tsx");
 check("correct score column today/featured only", cat.includes('cat === "TODAY" || cat === "FEATURED"') && cat.includes("showCorrectScore"));
 check("homepage no correct score column", !home.includes("showCorrectScore") && !home.includes("correctScore"));
-check("separate settlement label", read("src/components/PredictionsTable.tsx").includes("separate pick") && read("src/lib/correctScoreCompanion.ts").includes("never"));
+check("hybrid display: main tip + predicted score + extra pick, no cryptic separate label",
+  read("src/components/PredictionCard.tsx").includes("Main tip ·")
+  && read("src/components/PredictionCard.tsx").includes("Predicted score")
+  && read("src/components/PredictionCard.tsx").includes("Extra pick · Correct score")
+  && !read("src/components/PredictionCard.tsx").includes("Correct score · separate")
+  && read("src/components/PredictionsTable.tsx").includes("Predicted score")
+  && read("src/components/PredictionsTable.tsx").includes("Extra pick · Correct score")
+  && !read("src/components/PredictionsTable.tsx").includes("(separate)")
+  && read("src/components/CategoryPredictionsList.tsx").includes("Predicted score is a separate correct-score pick. It does not change whether the main tip wins.")
+  && read("src/lib/correctScoreCompanion.ts").includes("never"));
 check("category pills top6 + more, period visible", home.includes("HOME_CATEGORY_LINKS.slice(0, 6)") && home.includes("More tips") && home.includes("HOME_PERIOD_LINKS.map"));
 
 // --- Companion field: same call, stored in analysisJson, no extra row ------
