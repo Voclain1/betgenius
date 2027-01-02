@@ -29,7 +29,10 @@ const BLURB = "One pick a day — the strongest call we have at a price worth ta
  * the price, the book count and the market's implied probability, which the
  * generic category page has no concept of.
  */
-export const revalidate = 60;
+// Fresh on every request: this single-pick page must move the moment the tag
+// moves. ISR left it showing yesterday's settled pick while the dynamic
+// homepage and API already showed today's pick (1-2 Jan 2027).
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const data = await getBetOfTheDay();

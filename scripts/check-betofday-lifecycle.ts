@@ -29,7 +29,7 @@ type Row = { id: string; status: string; outcome: string; kickoff: Date | null; 
 
 (async () => {
   const { prisma } = await import("../src/lib/prisma");
-  const { betOfTheDayState, isCurrentBetOfTheDay } = await import("../src/lib/betOfTheDayStatus");
+  const { betOfTheDayState, chooseBetOfTheDayRow, isCurrentBetOfTheDay } = await import("../src/lib/betOfTheDayStatus");
 
   const NOW = new Date("2026-09-22T12:00:00Z");
   const hour = 3_600_000;
@@ -46,16 +46,15 @@ type Row = { id: string; status: string; outcome: string; kickoff: Date | null; 
   // In-memory stand-in for the two reads getBetOfTheDay makes.
   const rows: Row[] = [];
   const db = prisma as unknown as Record<string, Record<string, unknown>>;
-  db.prediction.findFirst = async (args: { where: { status?: string; categories?: { some: { category: string } } } }) => {
+  db.prediction.findMany = async (args: { where: { status?: string; categories?: { some: { category: string } } } }) => {
     const tag = args.where.categories?.some.category;
-    const row = rows.find((r) => (!args.where.status || r.status === args.where.status) && (!tag || r.tags.includes(tag)));
-    return row
-      ? {
+    return rows
+      .filter((r) => (!args.where.status || r.status === args.where.status) && (!tag || r.tags.includes(tag)))
+      .map((row) => ({
           id: row.id, homeTeam: "Home", awayTeam: "Away", leagueApiId: 39, leagueName: "Premier League", kickoff: row.kickoff,
           market: "Goals", pick: "Over 2.5", marketType: "OVER_UNDER", selection: null, confidence: 70, reasoning: "",
           matchPreview: null, outcome: row.outcome, category: "FEATURED", homeTeamApiId: 1, awayTeamApiId: 2, betOfDayPinnedAt: row.pinned ? NOW : null,
-        }
-      : null;
+        }));
   };
   db.fixtureOddsCache.findUnique = async () => null;
 
@@ -118,6 +117,16 @@ type Row = { id: string; status: string; outcome: string; kickoff: Date | null; 
   rows.length = 0;
   check("nothing tagged is null", (await getCurrentBetOfTheDay(evening)) === null);
 
+  console.log("\nduplicate-tag regression (dedicated page showed settled pick, homepage/API showed today's):");
+  check("today's live pick beats yesterday's settled tagged row", chooseBetOfTheDayRow([
+    { id: "settled-yesterday", outcome: "WON", kickoff: new Date(NOW.getTime() - 20 * hour), status: "PUBLISHED" },
+    { id: "live-today", outcome: "PENDING", kickoff: new Date(NOW.getTime() + 5 * hour), status: "PUBLISHED" },
+  ], NOW)?.id === "live-today");
+  check("with no live pick, latest history is shown honestly", chooseBetOfTheDayRow([
+    { id: "older", outcome: "LOST", kickoff: new Date(NOW.getTime() - 44 * hour), status: "PUBLISHED" },
+    { id: "latest", outcome: "WON", kickoff: new Date(NOW.getTime() - 20 * hour), status: "PUBLISHED" },
+  ], NOW)?.id === "latest");
+
   console.log("\nwiring:");
   const gen = readFileSync("src/lib/ai/generate.ts", "utf8");
   check("generation never persists the Bet of the Day tag", /input\.categories\.filter\(\(c\) => c !== "BET_OF_THE_DAY"\)/.test(gen));
@@ -134,6 +143,7 @@ type Row = { id: string; status: string; outcome: string; kickoff: Date | null; 
   check("the current-only read never writes or deletes", !/delete|update|create/i.test(current.replace(/\/\*\*[\s\S]*?\*\//g, "")));
   const page = readFileSync("src/app/(public)/predictions/bet-of-the-day/page.tsx", "utf8");
   check("the dedicated page labels a finished pick", page.includes("has finished — result:") && page.includes("inactive={!live}"));
+  check("the dedicated page renders fresh, never ISR-stale", page.includes('export const dynamic = "force-dynamic"') && !page.includes("export const revalidate"));
   check("...and does not index it as a recommendation", /!isCurrentBetOfTheDay\(row\)[\s\S]*?index: false/.test(page));
   const sitemap = readFileSync("src/lib/sitemapEntries.ts", "utf8");
   check("...and the sitemap lists the page only while the pick is current (same gate as its noindex)",
