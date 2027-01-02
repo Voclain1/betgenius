@@ -2,7 +2,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { MIXED_REASSESSMENT_VISIBLE, FREE_REASSESSMENT_VISIBLE } from "@/lib/reassessment/visibility";
 import { lagosTodayBounds } from "@/lib/lagosDate";
-import { betOfTheDayState, isCurrentBetOfTheDay, showBetOfTheDayOnHomepage, type BetOfTheDayState } from "@/lib/betOfTheDayStatus";
+import { betOfTheDayState, chooseBetOfTheDayRow, isCurrentBetOfTheDay, showBetOfTheDayOnHomepage, type BetOfTheDayState } from "@/lib/betOfTheDayStatus";
 import { compareFreeEditorialRank } from "@/lib/predictionOrdering";
 import { matchKey } from "@/lib/slug";
 import { qualifiesForBetOfDay, affordsBetOfDayPrice, MIN_ODDS, MAX_ODDS, type FixtureOdds, type OddsGateResult } from "@/lib/odds";
@@ -121,10 +121,12 @@ export async function getOddsForPrediction(row: {
  * pick as today's recommendation must use getCurrentBetOfTheDay instead.
  */
 export const getBetOfTheDay = cache(async (): Promise<BetOfTheDayView | null> => {
-  const row = await prisma.prediction.findFirst({
+  const rows = await prisma.prediction.findMany({
     where: { ...MIXED_REASSESSMENT_VISIBLE, status: "PUBLISHED", categories: { some: { category: BET_OF_THE_DAY } } },
     select: ROW_SELECT,
+    orderBy: [{ kickoff: "desc" }, { id: "desc" }],
   });
+  const row = chooseBetOfTheDayRow(rows);
   if (!row) return null;
 
   const { odds, fetchedAt } = await getOddsForPrediction(row);

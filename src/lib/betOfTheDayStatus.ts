@@ -53,3 +53,30 @@ export function showBetOfTheDayOnHomepage(row: { outcome: string; kickoff: Date 
   // Every state, upcoming included, is limited to today's kickoff.
   return kicksOffToday(row, now);
 }
+
+/**
+ * Choose the row to present if legacy/corrupt data ever leaves more than one
+ * BET_OF_THE_DAY tag behind. The single-slot writer should prevent this, but
+ * an unordered findFirst made the dedicated page able to keep showing an old
+ * settled pick while today's pick was already tagged and visible elsewhere.
+ * Preference: today's live pick, then today's started/settled pick, then the
+ * nearest future pick, then the latest past pick.
+ */
+export function chooseBetOfTheDayRow<T extends { outcome: string; kickoff: Date | null; status?: string }>(rows: T[], now: Date = new Date()): T | null {
+  const rank = (row: T) => {
+    const state = betOfTheDayState(row, now);
+    if (state === "LIVE" && kicksOffToday(row, now)) return 0;
+    if (state !== "WITHDRAWN" && kicksOffToday(row, now)) return 1;
+    if (state === "LIVE") return 2;
+    if (state !== "WITHDRAWN") return 3;
+    return 4;
+  };
+  return [...rows].sort((a, b) => {
+    const byRank = rank(a) - rank(b);
+    if (byRank) return byRank;
+    const ak = a.kickoff ? new Date(a.kickoff).getTime() : 0;
+    const bk = b.kickoff ? new Date(b.kickoff).getTime() : 0;
+    // Future picks: nearest first. Past/today history: latest first.
+    return rank(a) === 2 ? ak - bk : bk - ak;
+  })[0] ?? null;
+}
