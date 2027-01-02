@@ -47,8 +47,32 @@ function promoCopy(placement?: string) {
 
 export function PromoBanner({ placement, variant = "inline" }: { placement?: string; variant?: "inline" | "hero" | "compact" }) {
   const copy = promoCopy(placement);
+  if (variant === "compact") {
+    // Homepage advert (Voclain, 2 Jan 2027): one slim band, materially
+    // shorter than the hero/inline banner — headline, one line, CTAs and
+    // the small price line only.
+    return (
+      <section aria-label="VIP and Premium plans" data-promo-copy={copy.headline} className="brand-surface overflow-hidden rounded-2xl px-4 py-4 shadow-xl sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium — {copy.kicker}</p>
+            <h2 className="mt-1 text-lg font-extrabold leading-tight text-gray-100 sm:text-xl">{copy.headline}</h2>
+            <p className="mt-1 text-xs leading-5 text-gray-400">
+              Daily ranked picks · Odds shown · Clear reasoning · Private Telegram channel · Results settled in public
+            </p>
+            <p className="mt-1 text-xs text-gray-400">VIP <span data-local-price={PLAN_PRICING.VIP.ngn}>{formatNgn(PLAN_PRICING.VIP.ngn)}</span>/month{" · "}Premium <span data-local-price={PLAN_PRICING.PREMIUM.ngn}>{formatNgn(PLAN_PRICING.PREMIUM.ngn)}</span>/month · 2-week, 6-month and yearly plans available · no auto-renewal · {copy.foot}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {copy.ctas.map((cta) => (
+              <Link key={cta.label} href="/pricing" className={`btn justify-center px-4 py-2 text-sm font-bold hover:opacity-90 ${cta.tier === "VIP" ? "bg-vip text-black" : "bg-premium text-white"}`}>{cta.label}</Link>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
-    <section aria-label="VIP and Premium plans" data-promo-copy={copy.headline} className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : variant === "compact" ? "py-5" : "py-6"}`}>
+    <section aria-label="VIP and Premium plans" data-promo-copy={copy.headline} className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : "py-6"}`}>
       <p className="text-xs font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium — {copy.kicker}</p>
       <h2 className={`mt-2 font-extrabold leading-tight text-gray-100 ${variant === "hero" ? "mx-auto max-w-2xl text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{copy.headline}</h2>
       <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>{copy.body}</p>

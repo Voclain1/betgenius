@@ -440,32 +440,9 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
         </section>
       )}
 
-      {/* Directly above Featured, and rendered only when a pick actually holds
-          the slot — an empty "Bet of the Day" heading would advertise a
-          promise the page is not keeping. It stays through the rest of its
-          kickoff day, in play and then with its result (getHomepageBetOfTheDay). */}
-      {betOfTheDay && (
-        <PremiumPanel
-          kicker="One pick a day"
-          title="Bet of the Day"
-          id="home-botd"
-          aside={
-            <Link href="/predictions/bet-of-the-day" className={ARROW}>
-              Full reasoning →
-            </Link>
-          }
-          bare
-        >
-          <BetOfTheDayCard
-            data={betOfTheDay}
-            variant="hero"
-            state={betOfTheDay.state}
-            crests={{ home: botdContext?.homeTeamLogo, away: botdContext?.awayTeamLogo }}
-          />
-        </PremiumPanel>
-      )}
-
-      <div className="my-8 space-y-4"><PromoBanner placement="homepage" variant="hero" /><TelegramBanner /></div>
+      {/* Order (Voclain, 2 Jan 2027): Genius, then the compact VIP/Premium
+          advert, then Featured with its booking codes, then Telegram. */}
+      <PromoBanner placement="homepage" variant="compact" />
 
       <section aria-labelledby="home-featured">
         {/* Keep the heading/actions separate from the swipe rail at every
@@ -499,6 +476,33 @@ export default async function HomePage({ searchParams }: { searchParams?: { date
             Featured itself carries no codes. */}
         {day === "today" && <HomepageFeaturedCodes />}
       </section>
+
+      <TelegramBanner />
+
+      {/* Below Featured/codes/Telegram, and rendered only when a pick actually holds
+          the slot — an empty "Bet of the Day" heading would advertise a
+          promise the page is not keeping. It stays through the rest of its
+          kickoff day, in play and then with its result (getHomepageBetOfTheDay). */}
+      {betOfTheDay && (
+        <PremiumPanel
+          kicker="One pick a day"
+          title="Bet of the Day"
+          id="home-botd"
+          aside={
+            <Link href="/predictions/bet-of-the-day" className={ARROW}>
+              Full reasoning →
+            </Link>
+          }
+          bare
+        >
+          <BetOfTheDayCard
+            data={betOfTheDay}
+            variant="hero"
+            state={betOfTheDay.state}
+            crests={{ home: botdContext?.homeTeamLogo, away: botdContext?.awayTeamLogo }}
+          />
+        </PremiumPanel>
+      )}
 
       {/* The competitions with tips on the day being browsed, headline ones
           first, ten at most; a quiet day is topped up to three from the
