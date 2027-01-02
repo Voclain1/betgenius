@@ -72,7 +72,7 @@ export function PromoBanner({ placement, variant = "inline" }: { placement?: str
     );
   }
   return (
-    <section aria-label="VIP and Premium plans" data-promo-copy={copy.headline} className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : variant === "compact" ? "py-5" : "py-6"}`}>
+    <section aria-label="VIP and Premium plans" data-promo-copy={copy.headline} className={`brand-surface overflow-hidden rounded-3xl px-5 shadow-xl sm:px-8 ${variant === "hero" ? "py-8 text-center" : "py-6"}`}>
       <p className="text-xs font-bold uppercase tracking-widest text-brand">★ VIP · ◆ Premium — {copy.kicker}</p>
       <h2 className={`mt-2 font-extrabold leading-tight text-gray-100 ${variant === "hero" ? "mx-auto max-w-2xl text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{copy.headline}</h2>
       <p className={`mt-2 text-sm leading-6 text-gray-300 ${variant === "hero" ? "mx-auto max-w-xl" : "max-w-2xl"}`}>{copy.body}</p>
